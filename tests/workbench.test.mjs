@@ -1285,7 +1285,8 @@ test('book-flip 画卷 (时序 ↔ 手札), cover on every entry, 远山志 rang
   assert.match(repTask.deadline_at, /T18:30:00\+08:00$/);
   assert.ok(app.find('[data-open-scroll="xieyi"]'), 'reply includes direct jump to 待办卷');
   app.click('[data-open-scroll="xieyi"]');
-  await settle(60);
+  // On a Sunday 「明天」 is next week: the jump changes week and the calendar recomputes (250 ms debounce), so wait it out.
+  await settle(500);
 
   // Open per-day ledger strip inside 写意 and log study + leisure sessions
   app.click('[data-xy-day-log-toggle]');
@@ -1334,7 +1335,9 @@ test('book-flip 画卷 (时序 ↔ 手札), cover on every entry, 远山志 rang
   app.click('#restoreVaultCode');
   await settle(250);
   assert.match(app.find('.xy-colophon').textContent, /完成本周文献精读/);
-  assert.match(app.find('.cal-folio-ledger').textContent, /砚耕 45分 · 闲暇 30分/);
+  // the logs come back with the bundle (on a Sunday they sit in next week, so check the restored state, not the shown week)
+  const restored = JSON.parse(app.window.localStorage.getItem('sixu.xieyi.v1'));
+  assert.deepEqual(restored.logs.map(l => [l.kind, l.minutes, l.title]).sort(), [['leisure', 30, '操场慢跑'], ['study', 45, '三维视觉阅读']]);
 });
 
 test('观澜 is its own page: 案头伴读 opens from it, needs >=60s to log, a preset sets the incense, and the 群峰 rise with each log', async t => {

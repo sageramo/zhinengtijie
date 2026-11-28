@@ -2495,6 +2495,9 @@ $('inkThread').addEventListener('click', event => {
       scrollFlipDir = mode === 'xieyi' ? 'is-flip-next' : 'is-flip-prev';
       commitXieyi(setScrollMode(xieyiState, mode));
     }
+    // 「去手札卷查看」要看的是卷里的事，不是封面：这一跳直接展开卷面。
+    rolledByMode[mode] = false;
+    renderCalendar();
     window.SixuRouter?.go('calendar');
     return;
   }
