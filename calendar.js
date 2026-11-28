@@ -44,6 +44,12 @@ export function weekNumber(start) {
 }
 
 /** Only the conflicts whose overlap or deadline falls inside the displayed week [start, start + 7d). */
+/** 已过截止 of a light to-do (its deadline hidden from the week) is not a 叠墨. */
+export function visibleConflicts(conflicts, hiddenDeadlineIds) {
+  if (!hiddenDeadlineIds?.size) return conflicts;
+  return conflicts.filter(conflict => !(conflict.type === 'overdue' && conflict.items?.length && conflict.items.every(item => hiddenDeadlineIds.has(item.id))));
+}
+
 export function conflictsInWeek(conflicts, start) {
   if (!Array.isArray(conflicts) || !Number.isFinite(start)) return Array.isArray(conflicts) ? conflicts : [];
   const end = start + 7 * DAY;
@@ -338,12 +344,15 @@ export function weeklyBrief(items, start, now) {
  * banner is the 重排卡 above the week, sideTop opens 本周解析 (full width), sideToday heads its right column, alertLabel badges the 解析画卷 button.
  */
 export function calendarMarkup({ result, start, now, loading = false, error = '', undo = '', note = '', changes = [], plans = null, weighs = {}, focus = '', rolled = false, unrolling = false, fresh = false, analyzed = true, curveOpen = false, futureRef = '', listView = false, scrollMode = 'gongbi', xieyiBoard = '', xieyiPainting = '', xieyiCoverMeta = '', weekLedgerBrief = '', focusCurve = '', hiddenDeadlineIds = null, band = null, ribbon = null, energy = [], bandLegend = '', banner = '', sideTop = '', sideToday = '', alertLabel = '' }) {
-  const weekConflicts = conflictsInWeek(result?.conflicts || [], start);
+  const weekConflicts = visibleConflicts(conflictsInWeek(result?.conflicts || [], start), hiddenDeadlineIds);
   const weekUndefined = undefinedInWeek(result, start);
   const items = calendarItems(result, start);
   const days = Array.from({ length: 7 }, (_, index) => start + index * DAY);
   const end = start + 7 * DAY;
-  const inWeek = items.filter(item => (isLine(item) ? item.start >= start && item.start < end : item.end > start && item.start < end));
+  // One list for every view of the week (grid, list, 山水 cover, counts): a light to-do's deadline that the grid
+  // hides is hidden everywhere, so the cover never shows a 金星 the week does not have.
+  const inWeek = items.filter(item => (isLine(item) ? item.start >= start && item.start < end : item.end > start && item.start < end))
+    .filter(item => !(item.type === 'deadline' && hiddenDeadlineIds?.has(item.id)));
   let first = 8;
   let last = 22;
   for (const item of inWeek) {

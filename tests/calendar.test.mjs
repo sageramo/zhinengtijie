@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { weekStart, weekRange, calendarItems, calendarMarkup, conflictsInWeek, digestChanges, resultDigest } from '../calendar.js';
+import { weekStart, weekRange, calendarItems, calendarMarkup, conflictsInWeek, digestChanges, resultDigest, visibleConflicts } from '../calendar.js';
 
 const { result } = JSON.parse(readFileSync(new URL('./fixtures/calendar-v3.json', import.meta.url), 'utf8'));
 const monday = Date.parse('2026-11-09T00:00:00+08:00');
@@ -144,6 +144,18 @@ test('weekly scoping excludes conflicts from other weeks and solo view hides the
   assert.match(soloHtml, /data-cal-analyze aria-expanded="false"[^>]*>.*解析画卷.*1 处叠墨/);
 });
 
+test('the 山水 cover shows exactly the 截止 the grid shows: a hidden light to-do deadline is no 金星 (.101)', () => {
+  const now = Date.parse('2026-11-09T10:00:00+08:00');
+  const stars = html => (html.match(/class="ss-star"/g) || []).length;
+  const all = calendarMarkup({ result, start: monday, now, rolled: true });
+  const deadlines = calendarItems(result, monday).filter(item => item.type === 'deadline');
+  assert.ok(deadlines.length > 0 && stars(all) > 0, 'the fixture has 截止 stars to begin with');
+  const hidden = new Set(deadlines.map(item => item.id));
+  const html = calendarMarkup({ result, start: monday, now, rolled: true, hiddenDeadlineIds: hidden });
+  assert.equal(stars(html), 0, 'no star for a deadline the grid hides');
+  assert.doesNotMatch(calendarMarkup({ result, start: monday, now, hiddenDeadlineIds: hidden }), /class="cal-deadline(?! is-start)/);
+});
+
 test('本周解析 (.82): a clean week is one line, no second 回到画卷, no repeated counts, 待书 says where it leads', () => {
   const clean = structuredClone(result);
   clean.conflicts = [];
@@ -168,4 +180,14 @@ test('这周还能接多少 names the longest stretch, and without 作息 says w
   assert.match(blank, /data-cal-goto="time" data-cal-roll="free">去铺纸设置作息 →<\/button>/);
   // a past week asks nothing
   assert.doesNotMatch(calendarMarkup({ result, start: monday, now: monday + 8 * 86400000 }), /cal-capacity/);
+});
+
+test('a light to-do past its slot is no 叠墨: overdue conflicts of hidden deadlines drop out (.101)', () => {
+  const conflicts = [
+    { type: 'overdue', items: [{ layer: 'work', id: 'light' }] },
+    { type: 'overdue', items: [{ layer: 'work', id: 'real' }] },
+    { type: 'fixed_overlap', items: [{ layer: 'work', id: 'light' }, { layer: 'routine', id: 'r1' }] },
+  ];
+  assert.deepEqual(visibleConflicts(conflicts, new Set(['light'])).map(c => c.items[0].id + ':' + c.type), ['real:overdue', 'light:fixed_overlap']);
+  assert.equal(visibleConflicts(conflicts, new Set()).length, 3);
 });

@@ -4208,3 +4208,57 @@ html[data-current="import"] [data-page="import"] {
 }
 @media (max-width: 1180px) { .xy-wave { display: none; } }
 .xy-range svg { max-width: 300px; max-height: 112px; margin: 0 auto; }
+
+
+/* ==== UI .101 · 导航：作画三步 + 观澜；时序｜手札 是画卷的两页 =================================== */
+[data-app] .site-header .page-tabs { align-items: center; }
+.tab-calendar-wrap { gap: 0; padding: 0 6px 0 0; border: 1px solid rgba(29, 70, 96, .12); border-radius: 12px; background: rgba(255, 253, 248, .45); }
+.tab-calendar-wrap.is-current { background: rgba(29, 70, 96, .06); border-color: rgba(29, 70, 96, .22); }
+.tab-scroll-switch { gap: 2px; margin-left: 2px; padding: 0 0 0 8px; border-left: 1px solid rgba(29, 70, 96, .16); border-radius: 0; background: none; font-family: var(--font-serif); }
+.tab-scroll-switch i { display: none; }
+.tab-scroll-switch button { position: relative; min-height: 30px; padding: 2px 8px 4px; border-radius: 6px; background: none; color: #7a858e; font-family: var(--font-kai); font-size: .92rem; font-weight: 400; letter-spacing: .12em; }
+.tab-scroll-switch button:hover { color: var(--qing, #1d4660); background: rgba(29, 70, 96, .06); }
+.tab-scroll-switch button[aria-pressed="true"] { background: none; color: var(--mo, #1e2a35); }
+.tab-calendar-wrap.is-current .tab-scroll-switch button[aria-pressed="true"] { color: var(--zhu, #a8372c); }
+.tab-calendar-wrap.is-current .tab-scroll-switch button[aria-pressed="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 1px; height: 2px; border-radius: 2px; background: var(--zhu, #a8372c); }
+.tab-divider { flex: none; width: 1px; height: 26px; margin: 0 10px; background: linear-gradient(180deg, transparent, rgba(29, 70, 96, .28), transparent); }
+.page-tabs .tab-guanlan { color: var(--qing, #1d4660); }
+.page-tabs .tab-guanlan .tab-glyph { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(29, 70, 96, .1); color: var(--qing, #1d4660); }
+.page-tabs .tab-guanlan[aria-current="page"] .tab-glyph { background: var(--qing, #1d4660); color: #f6f1e6; }
+@media (max-width: 760px) {
+  .tab-divider { margin: 0 4px; height: 20px; }
+  .tab-scroll-switch { padding-left: 4px; }
+  .tab-scroll-switch button { padding: 2px 5px 4px; font-size: .8rem; letter-spacing: .04em; }
+}
+
+
+/* ==== UI .101 · 远山志题跋：远山小景 + 竖题 + 已成计数 ============================================ */
+.xy-colophon { padding: 0; overflow: hidden; border-top: 0; background: #fbf8f1; box-shadow: 0 0 0 1px rgba(29, 70, 96, .12), 0 24px 48px -30px rgba(29, 70, 96, .55); }
+.xy-colo-scene { position: relative; }
+.xy-colo-scene .xy-range { margin: 0; }
+.xy-colo-scene .xy-range svg { display: block; width: 100%; max-width: none; height: 168px; max-height: none; margin: 0; }
+.xy-colo-mark { position: absolute; left: 12px; top: 12px; margin: 0; writing-mode: vertical-rl; font-family: var(--font-kai); font-size: 1.55rem; font-weight: 400; letter-spacing: .32em; color: var(--mo, #1e2a35); text-shadow: 0 1px 0 rgba(255, 255, 255, .8); }
+.xy-colo-mark::after { content: ""; display: block; width: 6px; height: 6px; margin: 6px auto 0; border-radius: 1px; background: var(--zhu, #a8372c); }
+.xy-colo-period { position: absolute; right: 10px; top: 10px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 253, 248, .78); color: #5d6873; font-size: .7rem; letter-spacing: .06em; }
+.xy-range-moon { fill: rgba(168, 55, 44, .78); }
+.xy-range-far { fill: rgba(127, 154, 163, .26); }
+.xy-range-mist { fill: rgba(255, 255, 255, .85); }
+.xy-range-peak.is-done { fill: url(#xyColoDone); stroke: #163a50; stroke-width: .8; }
+.xy-range-peak.is-open { fill: url(#xyColoOpen); stroke: rgba(29, 70, 96, .45); stroke-width: .9; }
+.xy-range-peak.is-blank { fill: rgba(143, 165, 173, .2); stroke: rgba(29, 70, 96, .28); stroke-width: .9; stroke-dasharray: 3 3; }
+.xy-range-ripple { fill: none; stroke: rgba(29, 70, 96, .18); stroke-width: 1; }
+.xy-colo-progress { padding: 12px 14px 10px; border-bottom: 1px solid rgba(29, 70, 96, .08); }
+.xy-colo-progress p { display: flex; align-items: baseline; gap: 6px; margin: 0 0 8px; }
+.xy-colo-progress b { font-family: var(--font-serif); font-size: 2.1rem; line-height: 1; color: var(--qing, #1d4660); }
+.xy-colo-progress span { color: #5d6873; font-size: .82rem; letter-spacing: .06em; }
+.xy-colo-progress em { margin-left: auto; font-style: normal; font-size: .75rem; color: var(--zhu, #a8372c); letter-spacing: .08em; }
+.xy-colo-bar { display: block; height: 4px; border-radius: 4px; background: rgba(29, 70, 96, .1); overflow: hidden; }
+.xy-colo-bar b { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--qing, #1d4660), var(--lv, #5f9a83)); }
+.xy-colo-body { display: grid; gap: 10px; padding: 12px 14px 14px; }
+.xy-colophon .xy-colo-head, .xy-colophon > .xy-range { display: none; }
+@media (min-width: 1081px) { .xy-layout { grid-template-columns: 228px minmax(0, 1fr); } }
+
+/* 远山志题签横排于天空，不与山形相叠 */
+.xy-colo-mark { left: 14px; top: 12px; writing-mode: horizontal-tb; font-size: 1.35rem; letter-spacing: .42em; display: inline-flex; align-items: center; gap: 2px; }
+.xy-colo-mark::after { width: 7px; height: 7px; margin: 0 0 0 2px; }
+.xy-colo-period { top: 14px; }

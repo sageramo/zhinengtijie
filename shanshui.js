@@ -174,8 +174,9 @@ function bambooLeaf(x, y, angleDeg, len = 26, scaleY = 1) {
 }
 
 /** 四时烟水（墨竹扁舟图）：以茶纸、青竹、烟波、扁舟与点朱绘写意四时手卷，从统一事项池取每日定日事项。 */
-export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = 'ss-xy', weekGoals = [] } = {}) {
-  const days = Array.from({ length: 7 }, (_, idx) => {
+export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = 'ss-xy', weekGoals = [], dayNotes = null } = {}) {
+  // dayNotes (7 lists of { slot, done }) is what the 手札卷 grid lists; without it, fall back to the old reading.
+  const days = Array.isArray(dayNotes) && dayNotes.length === 7 ? dayNotes.map((notes, idx) => ({ ymd: dayYmd(start + idx * DAY), notes })) : Array.from({ length: 7 }, (_, idx) => {
     const ymd = dayYmd(start + idx * DAY);
     const notes = [];
     if (snapshot?.tasks) {

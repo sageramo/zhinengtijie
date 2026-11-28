@@ -205,3 +205,16 @@ test('xieyiBoardMarkup renders vertical colophon, unified day tasks with duratio
   assert.match(blank, /还没有起势/);
   assert.doesNotMatch(blank, /NaN|undefined/);
 });
+
+test('手札烟水 paints exactly the items the 手札卷 grid lists (dayNotes), and 远山志 is a 题跋 scene with a count (.101)', () => {
+  const MON = Date.parse('2026-11-23T00:00:00+08:00');
+  const notes = [[{ slot: 'chen', done: false }, { slot: 'wu', done: false }], [], [], [], [], [], [{ slot: 'chen', done: true }, { slot: 'wu', done: false }]];
+  const svg = xieyiShanshuiMarkup({ state: normalizeXieyiState({}), snapshot: { tasks: [] }, start: MON, now: MON + 6 * DAY, dayNotes: notes });
+  assert.match(svg, /手札烟水：周一2笔，周二0笔，周三0笔，周四0笔，周五0笔，周六0笔，周日2笔/);
+  assert.equal((svg.match(/class="xy-blossom"/g) || []).length, 1, 'one 点朱 for the one finished item');
+  const state = normalizeXieyiState({ goalTab: 'week', goals: [] });
+  const board = xieyiBoardMarkup({ state, result: null, start: MON, now: MON + DAY, snapshot: { tasks: [] } });
+  assert.match(board, /class="xy-colo-mark">远山志</);
+  assert.match(board, /class="xy-colo-progress"/);
+  assert.match(board, /xy-range-peak is-blank/);
+});

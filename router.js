@@ -105,8 +105,9 @@
   }
   window.SixuVeil = { intro: done => (veil && !calm.matches ? playIntro(done) : (done(), () => {})) };
 
-  // The three workbench pages in painting order; inside 画卷, arrows also flip 工笔 ↔ 写意.
-  const ORDER = ['import', 'time', 'calendar', 'focus'];
+  // 作画 in painting order (研墨 → 铺纸 → 画卷); inside 画卷, arrows also flip 时序 ↔ 手札. 观澜 stands apart:
+  // it is reached from the header and has no side arrows.
+  const ORDER = ['import', 'time', 'calendar'];
   const WORKBENCH = ['import', 'time', 'calendar', 'focus'];
   const NAMES = { time: '铺纸', import: '研墨', calendar: '画卷', focus: '观澜' };
 

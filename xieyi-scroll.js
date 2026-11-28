@@ -642,26 +642,41 @@ export function weekDayItems(snapshot, state, weekStartMs) {
 }
 
 
-/** 远山志：每条志向是一座远山；已成者山色转石青，峰顶钤一枚朱印。 */
+/** 远山志：一幅远山小景，每条志向是一座近峰；已成者山色转石青、峰顶钤朱印，未成者淡墨勾勒。 */
 function goalRangeMarkup(goals, label) {
-  const W = 240;
-  const H = 96;
+  const W = 260;
+  const H = 168;
+  const base = H - 22;
   const shown = goals.slice(0, 6);
   const n = Math.max(shown.length, 3);
-  const step = (W - 24) / n;
+  const step = (W - 20) / n;
   const peaks = (shown.length ? shown : [{ id: 'a' }, { id: 'b' }, { id: 'c' }]).map((g, i) => {
-    const cx = 12 + step * (i + 0.5);
-    const h = 38 + ((i * 37) % 23) + (g.done ? 10 : 0);
-    const w = step * 0.95;
-    const d = `M${(cx - w).toFixed(1)} ${H - 14} Q${(cx - w * 0.45).toFixed(1)} ${(H - 14 - h * 0.55).toFixed(1)} ${(cx - w * 0.12).toFixed(1)} ${(H - 14 - h * 0.92).toFixed(1)} L${cx.toFixed(1)} ${(H - 14 - h).toFixed(1)} Q${(cx + w * 0.3).toFixed(1)} ${(H - 14 - h * 0.7).toFixed(1)} ${(cx + w).toFixed(1)} ${H - 14} Z`;
+    const cx = 10 + step * (i + 0.5);
+    const h = 44 + ((i * 41) % 26) + (g.done ? 14 : 0);
+    const w = step * 0.9;
+    const top = base - h;
+    const d = `M${(cx - w).toFixed(1)} ${base} C${(cx - w * 0.62).toFixed(1)} ${(base - h * 0.42).toFixed(1)} ${(cx - w * 0.3).toFixed(1)} ${(top + h * 0.2).toFixed(1)} ${(cx - w * 0.08).toFixed(1)} ${(top + 4).toFixed(1)} Q${cx.toFixed(1)} ${(top - 3).toFixed(1)} ${(cx + w * 0.1).toFixed(1)} ${(top + 6).toFixed(1)} C${(cx + w * 0.34).toFixed(1)} ${(top + h * 0.3).toFixed(1)} ${(cx + w * 0.6).toFixed(1)} ${(base - h * 0.35).toFixed(1)} ${(cx + w).toFixed(1)} ${base} Z`;
     const cls = !shown.length ? 'is-blank' : g.done ? 'is-done' : 'is-open';
-    const seal = g.done ? `<rect x="${(cx - 5).toFixed(1)}" y="${(H - 14 - h - 13).toFixed(1)}" width="10" height="10" rx="1.5" class="xy-range-seal"/>` : '';
+    const seal = g.done ? `<rect x="${(cx - 6).toFixed(1)}" y="${(top - 17).toFixed(1)}" width="12" height="12" rx="2" class="xy-range-seal"/>` : '';
     return `<path d="${d}" class="xy-range-peak ${cls}"/>${seal}`;
   }).join('');
   const done = shown.filter(g => g.done).length;
   return `<figure class="xy-range" aria-label="${escapeHTML(label)}：${shown.length ? `已成 ${done} / ${shown.length}` : '尚未题写'}">
-    <svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="M0 ${H - 14} Q${W / 2} ${H - 18} ${W} ${H - 14}" class="xy-range-ground"/>${peaks}</svg>
-    <figcaption>${shown.length ? `<b>${done}</b> / ${shown.length} 已成` : '题一座远山'}</figcaption>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="xyColoSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe8e6"/><stop offset="1" stop-color="#f5efe2"/></linearGradient>
+        <linearGradient id="xyColoDone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4660"/><stop offset=".55" stop-color="#2c6a68"/><stop offset="1" stop-color="#7fae98" stop-opacity=".55"/></linearGradient>
+        <linearGradient id="xyColoOpen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ea5ad" stop-opacity=".55"/><stop offset="1" stop-color="#e9e4d6" stop-opacity=".2"/></linearGradient>
+        <filter id="xyColoMist"><feGaussianBlur stdDeviation="6"/></filter>
+      </defs>
+      <rect width="${W}" height="${H}" fill="url(#xyColoSky)"/>
+      <circle cx="${Math.round(W * 0.66)}" cy="58" r="10" class="xy-range-moon"/>
+      <path d="M0 ${base - 40} Q40 ${base - 70} 86 ${base - 50} T170 ${base - 56} T${W} ${base - 44} L${W} ${base} L0 ${base}Z" class="xy-range-far"/>
+      <ellipse cx="${W / 2}" cy="${base - 30}" rx="${W * 0.55}" ry="10" class="xy-range-mist" filter="url(#xyColoMist)"/>
+      ${peaks}
+      <path d="M0 ${base} Q${W / 2} ${base - 4} ${W} ${base}" class="xy-range-ground"/>
+      <path d="M14 ${base + 9} Q${W / 2} ${base + 6} ${W - 14} ${base + 9}" class="xy-range-ripple"/>
+    </svg>
   </figure>`;
 }
 
@@ -744,20 +759,29 @@ export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snaps
       </div>`
     : '';
 
+  const goalsDone = matchingGoals.filter(g => g.done).length;
+  const goalsPct = matchingGoals.length ? Math.round((goalsDone / matchingGoals.length) * 100) : 0;
   const colophon = `<aside class="xy-colophon" aria-label="远山志">
-    <header class="xy-colo-head">
-      <div class="xy-colo-title"><p class="cal-eyebrow">远山志</p><small>${escapeHTML(pKey)}</small></div>
+    <div class="xy-colo-scene">
+      ${goalRangeMarkup(matchingGoals, activeHorizon.name)}
+      <h3 class="xy-colo-mark">远山志</h3>
+      <small class="xy-colo-period">${escapeHTML(pKey)}</small>
+    </div>
+    <div class="xy-colo-progress" aria-label="${escapeHTML(activeHorizon.name)}已成 ${goalsDone} / ${matchingGoals.length}">
+      <p><b>${goalsDone}</b><span>/ ${matchingGoals.length} 已成</span><em>${matchingGoals.length ? `${goalsPct}%` : escapeHTML(activeHorizon.gloss)}</em></p>
+      <i class="xy-colo-bar"><b style="width:${goalsPct}%"></b></i>
+    </div>
+    <div class="xy-colo-body">
       <div class="xy-goal-tabs" role="tablist" aria-label="目标尺度">${horizonTabs}</div>
-    </header>
-    ${goalRangeMarkup(matchingGoals, activeHorizon.name)}
-    ${goalList}
-    <form class="xy-goal-form" data-xy-goal-form>
-      <input type="hidden" name="horizon" value="${activeHorizon.key}">
-      <input type="hidden" name="periodKey" value="${escapeHTML(pKey)}">
-      <input name="title" type="text" maxlength="80" aria-label="题写${activeHorizon.name}" placeholder="＋ 题${activeHorizon.name}" required>
-      <button type="submit">立志</button>
-    </form>
-    ${pendingBlock}
+      ${goalList}
+      <form class="xy-goal-form" data-xy-goal-form>
+        <input type="hidden" name="horizon" value="${activeHorizon.key}">
+        <input type="hidden" name="periodKey" value="${escapeHTML(pKey)}">
+        <input name="title" type="text" maxlength="80" aria-label="题写${activeHorizon.name}" placeholder="＋ 题${activeHorizon.name}" required>
+        <button type="submit">立志</button>
+      </form>
+      ${pendingBlock}
+    </div>
   </aside>`;
 
   const dayColumns = days.map((dayMs, idx) => {

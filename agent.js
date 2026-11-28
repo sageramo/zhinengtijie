@@ -6,7 +6,7 @@ import {
   addAdjustment, addTimetable, setReferenceTime, setRoutinesConfirmed, skipRoutineDate, isPersonal, isRoughPersonalBounds, personalDay, addPersonalTask, setPersonalDay, setTaskDeadline, slotBounds,
 } from './time-state.js';
 import { agendaReply, hasPersonalClock, isConversation, parseActivities } from './agenda.js';
-import { calendarMarkup, conflictKey, conflictsInWeek, digestChanges, minutesLabel, resultDigest, weekStart, weekRange } from './calendar.js';
+import { calendarMarkup, conflictKey, conflictsInWeek, visibleConflicts, digestChanges, minutesLabel, resultDigest, weekStart, weekRange } from './calendar.js';
 import { xieyiShanshuiMarkup } from './shanshui.js';
 import { LEADS, dueReminders, icsCalendar, reminderText, upcomingCount } from './reminders.js';
 import { createBellToggle } from './bell-toggle.js';
@@ -227,6 +227,16 @@ function commitXieyi(next) {
 
 // ---- 观澜 · 专注与学休（.99）: its own page, with the 案头伴读 entrance ------------------------
 const SCENE_ART = { day: './assets/study-desk-day.webp', dusk: './assets/study-desk-dusk.webp', night: './assets/study-desk-night.webp' };
+// Light to-dos (a 晨/午/晡/暮 slot, no real deadline): their deadline line is hidden from 时序卷, and with it any 金星
+// on the 山水 cover and any 已过截止 叠墨. One set, used by the render and by the header badge.
+function lightDeadlineIds() {
+  const ids = new Set();
+  const scheduledWorkIds = new Set((calendarResult?.layers?.work || []).map(w => w.task_id).filter(Boolean));
+  for (const t of snapshot.tasks || []) {
+    if (isPersonal(t) && isRoughPersonalBounds(t) && (t.estimate_minutes === null || scheduledWorkIds.has(t.id))) ids.add(t.id);
+  }
+  return ids;
+}
 function renderFocusPage() {
   const view = $('focusView');
   if (!view) return;
@@ -440,15 +450,10 @@ function renderCalendar() {
     return sum + daySum;
   }, 0) : 0;
   const xieyiGoalsInWeek = (xieyiState.goals || []).filter(g => g.horizon === 'week' && g.periodKey === periodKeyFor('week', startMs));
-  const xieyiPainting = isXieyi ? xieyiShanshuiMarkup({ state: xieyiState, snapshot, start: startMs, now: nowMs, id: rolled ? 'ss-xy-cover' : 'ss-xy-board', weekGoals: xieyiGoalsInWeek.map(g => g.title) }) : '';
+  const xieyiDayNotes = xieyiWeek ? Array.from(xieyiWeek.byDay.values()).map(map => Array.from(map.entries()).flatMap(([slot, list]) => list.map(entry => ({ slot, done: entry.done })))) : null;
+  const xieyiPainting = isXieyi ? xieyiShanshuiMarkup({ state: xieyiState, snapshot, start: startMs, now: nowMs, id: rolled ? 'ss-xy-cover' : 'ss-xy-board', weekGoals: xieyiGoalsInWeek.map(g => g.title), dayNotes: xieyiDayNotes }) : '';
   const xieyiCoverMeta = [xieyiGoalsInWeek.length ? `${xieyiGoalsInWeek.length} 条周志` : '', xieyiCount ? `${xieyiCount} 笔手札` : ''].filter(Boolean).join(' · ');
-  const hiddenDeadlineIds = new Set();
-  const scheduledWorkIds = new Set((calendarResult?.layers?.work || []).map(w => w.task_id).filter(Boolean));
-  for (const t of snapshot.tasks || []) {
-    if (isPersonal(t) && isRoughPersonalBounds(t) && (t.estimate_minutes === null || scheduledWorkIds.has(t.id))) {
-      hiddenDeadlineIds.add(t.id);
-    }
-  }
+  const hiddenDeadlineIds = lightDeadlineIds();
   $('calendarView').innerHTML = calendarMarkup({ result: calendarResult, start: startMs, now: nowMs, loading: calendarLoading && !calendarResult, error: calendarError, undo: strategyUndo?.replan ? '' : strategyUndo?.label || '', note: strategyUndo?.note || '', changes: strategyUndo?.changes || [], focus: calendarFocus, plans: solveState, weighs, rolled, unrolling: Boolean(unrollTimer), fresh: !coverPaintedByMode[xieyiState.mode], analyzed: calendarAnalyzed, curveOpen: false, futureRef, listView: calendarListView,
     scrollMode: xieyiState.mode,
     xieyiBoard: isXieyi ? xieyiBoardMarkup({ state: xieyiState, result: calendarResult, start: startMs, now: nowMs, snapshot, openLogDate, openDurTaskId }) : '',
@@ -558,7 +563,7 @@ function renderBadges() {
       ? `落笔 ${activeTasks} 件 · 点墨 ${activeEvents} 处`
       : '查看与管理导入事项';
   }
-  const weekClashCount = calendarResult ? conflictsInWeek(calendarResult.conflicts, shownWeek()).length : 0;
+  const weekClashCount = calendarResult ? visibleConflicts(conflictsInWeek(calendarResult.conflicts, shownWeek()), lightDeadlineIds()).length : 0;
   $('conflictCount').textContent = weekClashCount ? String(weekClashCount) : '';
 }
 function evidenceMarkup(item) {
