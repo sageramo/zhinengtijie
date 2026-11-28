@@ -237,7 +237,8 @@ test('手札烟水 paints exactly the items the 手札卷 grid lists (dayNotes),
   for (const t of ['一', '二', '三', '四']) wide = addGoal(wide, { horizon: 'week', periodKey: periodKeyFor('week', MON), title: t });
   const xs = [...xingyunSceneMarkup({ state: wide, start: MON }).matchAll(/class="yun-cloud is-open is-week" transform="translate\(([\d.]+)/g)].map(m => Number(m[1]));
   assert.equal(xs.length, 4);
-  assert.ok(xs[0] < 250 && xs[3] > 750, `spread: ${xs}`);
+  assert.ok(xs[3] - xs[0] >= 480 && xs.every((v, i) => !i || v - xs[i - 1] >= 140), `spread: ${xs}`);
+  assert.ok(xs[0] >= 100 && xs[3] <= 900, 'stays inside the sky');
   // the old page names still open page 3
   assert.equal(setScrollMode(normalizeXieyiState({}), 'yuanshan').mode, 'xingyun');
   assert.equal(setScrollMode(normalizeXieyiState({}), 'beichen').mode, 'xingyun');

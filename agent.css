@@ -4277,23 +4277,23 @@ html[data-current="import"] [data-page="import"] {
 
 /* 远山志封面与卷面山景 */
 .xingyun { display: block; width: 100%; height: 100%; }
-.yun-wind { fill: none; stroke: rgba(44, 106, 104, .5); stroke-width: 1; }
-.yun-band line { stroke: rgba(29, 70, 96, .35); stroke-width: 1; }
-.yun-band text { fill: rgba(29, 70, 96, .55); font-family: var(--font-kai); font-size: 12px; letter-spacing: .2em; }
-.yun-tail { fill: none; stroke: rgba(44, 106, 104, .45); stroke-width: 2.2; stroke-linecap: round; }
-.yun-tail.is-thin { stroke-width: 1.2; opacity: .7; }
-.yun-edge circle { fill: #2c6a68; stroke: #2c6a68; stroke-width: 3.2; }
-.yun-body circle { fill: #fbf8f0; }
-.yun-curl { fill: none; stroke: #2c6a68; stroke-width: 1.6; stroke-linecap: round; opacity: .85; }
-.yun-curl.is-small { stroke-width: 1.3; }
-.yun-cloud.is-term .yun-edge circle { fill: #5f8f88; stroke: #5f8f88; }
-.yun-cloud.is-term .yun-curl, .yun-cloud.is-term .yun-tail { stroke: #5f8f88; }
-.yun-cloud.is-done .yun-edge circle { fill: #b8743f; stroke: #b8743f; }
-.yun-cloud.is-done .yun-curl, .yun-cloud.is-done .yun-tail { stroke: #a8372c; }
-.yun-cloud.is-ghost { opacity: .32; }
-.yun-cloud.is-ghost .yun-edge circle { stroke-dasharray: 3 4; }
+.yun-sun { fill: #e9a070; opacity: .22; }
+.yun-goose { fill: none; stroke: rgba(30, 42, 53, .55); stroke-width: 1.3; stroke-linecap: round; }
+.yun-mist { fill: #ffffff; }
+.yun-sea.is-far { fill: rgba(255, 255, 255, .72); }
+.yun-sea.is-near { fill: rgba(250, 247, 240, .95); }
+.yun-shadow { fill: rgba(29, 70, 96, .16); }
+.yun-edge circle { fill: #3d6f6c; stroke: #3d6f6c; stroke-width: 2.6; }
+.yun-curl { fill: none; stroke: #3d6f6c; stroke-width: 1.5; stroke-linecap: round; opacity: .75; }
+.yun-curl.is-small { stroke-width: 1.2; }
+.yun-cloud.is-term { opacity: .82; }
+.yun-cloud.is-term .yun-edge circle { fill: #6b958f; stroke: #6b958f; }
+.yun-cloud.is-term .yun-curl { stroke: #6b958f; }
+.yun-cloud.is-done .yun-edge circle { fill: #b9773f; stroke: #b9773f; }
+.yun-cloud.is-done .yun-curl { stroke: #a8372c; opacity: .7; }
+.yun-cloud.is-ghost { opacity: .28; }
 .yun-seal { fill: var(--zhu, #a8372c); stroke: #fdf3e7; stroke-width: 1.2; }
-.yun-title { fill: #1e2a35; font-family: var(--font-kai); font-size: 14px; letter-spacing: .06em; text-anchor: middle; paint-order: stroke; stroke: rgba(245, 238, 225, .9); stroke-width: 4px; }
+.yun-title { fill: #1e2a35; font-family: var(--font-kai); font-size: 14px; letter-spacing: .06em; text-anchor: middle; paint-order: stroke; stroke: rgba(248, 244, 236, .92); stroke-width: 4px; }
 .yun-title.is-term { font-size: 13px; fill: #3f6560; }
 .yun-title.is-done { fill: var(--zhu, #a8372c); }
 @media (prefers-reduced-motion: no-preference) {
@@ -4304,7 +4304,7 @@ html[data-current="import"] [data-page="import"] {
 @keyframes yun-drift { from { translate: -6px 0; } to { translate: 8px 0; } }
 .ss-seal.is-xingyun rect { fill: var(--zhu, #a8372c); }
 .ss-seal.is-xingyun text { fill: #fdf3e7; font-family: var(--font-kai); font-size: 14px; text-anchor: middle; }
-.cover-legend.is-xingyun li::before { content: ""; display: inline-block; width: 16px; height: 9px; margin-right: 6px; border-radius: 9px; vertical-align: middle; box-sizing: border-box; background: #fbf8f0; }
+.cover-legend.is-xingyun li::before { content: ""; display: inline-block; width: 16px; height: 9px; margin-right: 6px; border-radius: 9px; vertical-align: middle; box-sizing: border-box; background: linear-gradient(180deg, #fff, #cfdcd8); }
 .cover-legend.is-xingyun .lg-far::before { border: 1.6px solid #5f8f88; }
 .cover-legend.is-xingyun .lg-mid::before, .cover-legend.is-xingyun .lg-near::before { border: 1.6px solid #2c6a68; }
 .cover-legend.is-xingyun .lg-near::before { width: 20px; height: 11px; }
