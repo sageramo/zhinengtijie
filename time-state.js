@@ -264,10 +264,16 @@ export const PERSONAL_NOTE = '个人任务';
 export const isPersonal = task => Array.isArray(task.notes) && task.notes.includes(PERSONAL_NOTE);
 export const SLOT_WINDOWS = {
   chen: { start: '06:00:00', end: '12:00:00' },
-  wu: { start: '12:00:00', end: '14:00:00' },
-  bu: { start: '14:00:00', end: '18:30:00' },
-  mu: { start: '18:30:00', end: '23:59:00' },
+  wu: { start: '12:00:00', end: '13:30:00' },
+  bu: { start: '13:30:00', end: '18:00:00' },
+  mu: { start: '18:00:00', end: '23:59:00' },
 };
+// The windows before .103; a light to-do saved with them is still a light to-do.
+const LEGACY_SLOT_WINDOWS = [
+  { start: '12:00:00', end: '14:00:00' },
+  { start: '14:00:00', end: '18:30:00' },
+  { start: '18:30:00', end: '23:59:00' },
+];
 const dayBounds = day => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) fail('请选一天');
   return { earliest_start_at: `${day}T00:00:00+08:00`, deadline_at: `${day}T23:59:00+08:00` };
@@ -292,7 +298,7 @@ export function isRoughPersonalBounds(task) {
   const sTime = hhmmInBeijing(task.earliest_start_at);
   const eTime = hhmmInBeijing(task.deadline_at);
   if (sTime === '00:00' && eTime === '23:59') return true;
-  return Object.values(SLOT_WINDOWS).some(w => w.start.slice(0, 5) === sTime && w.end.slice(0, 5) === eTime);
+  return [...Object.values(SLOT_WINDOWS), ...LEGACY_SLOT_WINDOWS].some(w => w.start.slice(0, 5) === sTime && w.end.slice(0, 5) === eTime);
 }
 /** The Beijing day a personal task is set for: its 最早开始, else its 截止; '' when none. */
 export function personalDay(task) {

@@ -343,7 +343,7 @@ export function weeklyBrief(items, start, now) {
  * inside each day column on the week's time axis, bandLegend explains them,
  * banner is the 重排卡 above the week, sideTop opens 本周解析 (full width), sideToday heads its right column, alertLabel badges the 解析画卷 button.
  */
-export function calendarMarkup({ result, start, now, loading = false, error = '', undo = '', note = '', changes = [], plans = null, weighs = {}, focus = '', rolled = false, unrolling = false, fresh = false, analyzed = true, curveOpen = false, futureRef = '', listView = false, scrollMode = 'gongbi', xieyiBoard = '', xieyiPainting = '', xieyiCoverMeta = '', yuanshanBoard = '', yuanshanPainting = '', yuanshanCoverMeta = '', weekLedgerBrief = '', focusCurve = '', hiddenDeadlineIds = null, band = null, ribbon = null, energy = [], bandLegend = '', banner = '', sideTop = '', sideToday = '', alertLabel = '' }) {
+export function calendarMarkup({ result, start, now, loading = false, error = '', undo = '', note = '', changes = [], plans = null, weighs = {}, focus = '', rolled = false, unrolling = false, fresh = false, analyzed = true, curveOpen = false, futureRef = '', listView = false, scrollMode = 'gongbi', xieyiBoard = '', xieyiPainting = '', xieyiCoverMeta = '', beichenBoard = '', beichenPainting = '', beichenCoverMeta = '', weekLedgerBrief = '', focusCurve = '', hiddenDeadlineIds = null, band = null, ribbon = null, energy = [], bandLegend = '', banner = '', sideTop = '', sideToday = '', alertLabel = '' }) {
   const weekConflicts = visibleConflicts(conflictsInWeek(result?.conflicts || [], start), hiddenDeadlineIds);
   const weekUndefined = undefinedInWeek(result, start);
   const items = calendarItems(result, start);
@@ -444,10 +444,10 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   const layerStrip = result ? `<div class="cal-layers"><ul aria-label="四层时间，点一层只看这一层">${layerButton('routine', '底色', '每周照例的课与例会', count('routine'))}${layerButton('free', '留白', '自己支配的时间', `${Math.round(freeMinutes / 60)} 小时`)}${layerButton('work', '落笔', '约定与截止之事', count('work') + count('appointment'))}${layerButton('temporary', '点墨', '临时、突发事项', count('temporary'))}${layerButton('conflict', '叠墨', '两件事相撞', weekConflicts.filter(conflict => conflict.start).length)}</ul><p>${focus ? '再点一次，恢复全部图层' : '点一层，只看这一层'}</p></div>` : '';
   // 本周山水: 工笔 reflects scheduled calendar hours, while 写意 has its own non-conflicting 写意山水 painting.
   const isXieyi = scrollMode === 'xieyi';
-  const isYuan = scrollMode === 'yuanshan';
-  const isPaper = isXieyi || isYuan; // 手札卷 and 远山志 need no computed week to open
+  const isBei = scrollMode === 'beichen';
+  const isPaper = isXieyi || isBei; // 手札卷 and 北辰 need no computed week to open
   const painting = result ? shanshuiMarkup({ items: inWeek, start, now, conflicts: weekConflicts, energy, id: rolled ? 'ss-cover' : 'ss-board' }) : '';
-  const activePainting = isYuan ? (yuanshanPainting || painting) : isXieyi ? (xieyiPainting || painting) : painting;
+  const activePainting = isBei ? (beichenPainting || painting) : isXieyi ? (xieyiPainting || painting) : painting;
   const analyzeBadge = !analyzed && (weekConflicts.length || alertLabel) ? `<em class="cal-analyze-badge">${[weekConflicts.length ? `${weekConflicts.length} 处叠墨` : '', alertLabel].filter(Boolean).join(' · ')}</em>` : '';
   const analyzeBtn = `<button type="button" class="cal-analyze-btn${analyzed ? ' is-open' : ''}${weekConflicts.length ? ' has-alert' : ''}" data-cal-analyze aria-expanded="${analyzed}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7M17 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${analyzed ? '回到画卷' : '解析画卷'}</span>${analyzeBadge}</button>`;
   // 本周还可用: the one number the week is for, up in the bar on every view of 画卷: what is left of
@@ -463,17 +463,17 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   const refBtn = futureRef ? `<button type="button" class="cal-ref-btn" data-use-now>自 ${escape(futureRef)} 起排 · 改用现在</button>` : '';
   const viewBtn = result && !rolled && !isPaper ? `<button type="button" class="cal-view-btn" data-cal-view aria-pressed="${listView}">${listView ? '周网格' : '列表'}</button>` : '';
   const rollUpBtn = !rolled && !analyzed && (result || isPaper) ? '<button type="button" class="text-button cal-roll-up" data-scroll-roll>卷起画卷</button>' : '';
-  const coverEyebrow = isYuan ? (yuanshanCoverMeta ? `远山志 · ${escape(yuanshanCoverMeta)}` : '远山志') : isXieyi ? (xieyiCoverMeta ? `手札烟水 · ${escape(xieyiCoverMeta)}` : '手札烟水') : '时序山水';
-  const coverTitle = isYuan ? '山远志长，一峰一愿' : isXieyi ? '竹影随心，烟波留白' : '峰高是忙，云白是留白';
-  const coverLegend = isYuan
-    ? '<ul class="cover-legend is-yuanshan" aria-label="远山志图例"><li class="lg-near">近峰 · 周志</li><li class="lg-mid">中山 · 月志</li><li class="lg-far">远岭 · 学期志</li><li class="lg-seal">朱印 · 已成</li></ul>'
+  const coverEyebrow = isBei ? (beichenCoverMeta ? `北辰 · ${escape(beichenCoverMeta)}` : '北辰') : isXieyi ? (xieyiCoverMeta ? `手札烟水 · ${escape(xieyiCoverMeta)}` : '手札烟水') : '时序山水';
+  const coverTitle = isBei ? '居其所而众星共之' : isXieyi ? '竹影随心，烟波留白' : '峰高是忙，云白是留白';
+  const coverLegend = isBei
+    ? '<ul class="cover-legend is-beichen" aria-label="北辰图例"><li class="lg-pole">北辰 · 居中</li><li class="lg-near">外环 · 周志</li><li class="lg-mid">中环 · 月志</li><li class="lg-far">内环 · 学期志</li><li class="lg-seal">朱星 · 已成</li></ul>'
     : isXieyi
     ? '<ul class="cover-legend is-xieyi" aria-label="手札烟水图例"><li class="lg-bamboo">墨竹 · 本日手札</li><li class="lg-blossom">点朱 · 已印「成」</li><li class="lg-skiff">扁舟 · 今日所在</li><li class="lg-mist">烟波 · 无事留白</li></ul>'
     : `<ul class="cover-legend" aria-label="山水图例"><li class="lg-peak">近处深色的峰 · 这天排了多少</li><li class="lg-cloud">云 · 留白</li><li class="lg-dot">墨点 · 点墨</li><li class="lg-star">金星 · 截止</li><li class="lg-bleed">朱晕 · 叠墨</li><li class="lg-moon">朱日 · 今天</li><li class="lg-far">淡远山 · 远景，不计时</li>${energy.length ? '<li class="lg-glow">暖光 · 专注时段</li><li class="lg-haze">灰雾 · 精力偏低</li>' : ''}</ul>`;
   const PAGES = [
     { mode: 'gongbi', short: '时序卷 · 精确排期', full: '时序卷（精确排期）' },
     { mode: 'xieyi', short: '手札卷 · 四时轻记', full: '手札卷（四时轻记）' },
-    { mode: 'yuanshan', short: '远山志 · 周月学期', full: '远山志（周 · 月 · 学期）' },
+    { mode: 'beichen', short: '北辰 · 周月学期', full: '北辰（周 · 月 · 学期志）' },
   ];
   const pageIndex = Math.max(0, PAGES.findIndex(page => page.mode === scrollMode));
   const folioPageText = `第 ${pageIndex + 1} / ${PAGES.length} 页 · ${PAGES[pageIndex].full}`;
@@ -490,7 +490,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
       <div class="cover-painting">${activePainting || (error ? `<p class="cover-wait is-error" role="status">${escape(error)}</p>` : '<p class="cover-wait">正在铺开这一周…</p>')}</div>
       ${coverLegend}
       <div class="cover-actions">
-        <button type="button" class="primary-button cover-open" data-scroll-open${!isPaper && !result ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5v14M20 5v14M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>${isYuan ? '展开远山志' : isXieyi ? '展开手札卷' : '展开时序卷'}</button>
+        <button type="button" class="primary-button cover-open" data-scroll-open${!isPaper && !result ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5v14M20 5v14M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>${isBei ? '展开北辰' : isXieyi ? '展开手札卷' : '展开时序卷'}</button>
         <button type="button" class="cover-analyze" data-cal-analyze aria-expanded="${analyzed}">${analyzed ? '收起本周解析' : `解析画卷${weekConflicts.length ? `（${weekConflicts.length} 处叠墨）` : ''}`}</button>
       </div>
       ${folio}
@@ -511,7 +511,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
         ${analyzeBtn}
       </div>
     </header>`;
-  return `<div class="scroll${rolled ? ' is-rolled' : ''}${rolled && fresh ? ' is-fresh' : ''}${unrolling ? ' is-unrolling' : ''}${analyzed ? ' is-analyzed' : ' is-solo'}${listView ? ' is-list' : ''}${scrollMode === 'xieyi' ? ' is-xieyi' : ''}${isYuan ? ' is-yuanshan' : ''}">
+  return `<div class="scroll${rolled ? ' is-rolled' : ''}${rolled && fresh ? ' is-fresh' : ''}${unrolling ? ' is-unrolling' : ''}${analyzed ? ' is-analyzed' : ' is-solo'}${listView ? ' is-list' : ''}${scrollMode === 'xieyi' ? ' is-xieyi' : ''}${isBei ? ' is-beichen' : ''}">
     ${docked ? '' : bar}
     <div class="scroll-body">
       <aside class="scroll-side" aria-label="本周解析"${analyzed ? '' : ' hidden'}>
@@ -527,8 +527,8 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
           ${brief.length ? `<ul class="cal-brief" aria-label="本周提要">${brief.map(line => `<li>${line}</li>`).join('')}</ul>` : ''}
         </div>
       </aside>
-      ${rolled ? cover.replace('<section class="scroll-cover" aria-labelledby="coverHeading">', head => head + bar) : (isYuan && yuanshanBoard
-        ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${yuanshanBoard}${folio}</div></div>`
+      ${rolled ? cover.replace('<section class="scroll-cover" aria-labelledby="coverHeading">', head => head + bar) : (isBei && beichenBoard
+        ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${beichenBoard}${folio}</div></div>`
         : scrollMode === 'xieyi' && xieyiBoard
         ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${xieyiBoard}${folio}</div></div>`
         : `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${layerStrip}${bandLegend}

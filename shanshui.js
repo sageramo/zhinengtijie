@@ -289,9 +289,9 @@ export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = '
       </g>`
     : '';
 
-  const goalText = weekGoals.length
-    ? `远山志 · ${weekGoals.slice(0, 2).join(' / ')}`
-    : '四时清闲 · 随意落笔';
+  // 手札烟水 speaks only of the week's 手札; goals live on their own page.
+  const noteCount = days.reduce((sum, d) => sum + d.notes.length, 0);
+  const goalText = noteCount ? `四时轻记 · 本周 ${noteCount} 笔` : '四时清闲 · 随意落笔';
   const inscription = `<text x="58" y="54" class="xy-inscribe">${escapeXML(goalText.slice(0, 38))}</text>`;
   const labels = NAMES.map((name, index) => `<text x="${fixed(LEFT + index * STEP)}" y="${H - 12}" class="ss-day xy-day-lbl${index === today ? ' is-today' : ''}">${name}</text>`).join('');
   const summary = `手札烟水：${days.map((d, index) => `周${NAMES[index]}${d.notes.length}笔`).join('，')}。`;

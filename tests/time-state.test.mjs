@@ -135,3 +135,14 @@ test('one routine date can be skipped without touching the rest of the series', 
   assert.deepEqual(snapshot.routines[0].skip_dates, ['2026-11-09']);
   assert.throws(() => skipRoutineDate(snapshot, id, '11月9日'), /日期/);
 });
+
+test('四时 windows (.103): 午 12:00–13:30, 晡 13:30–18:00, 暮 18:00–; a light to-do saved with the old windows is still light', async () => {
+  const { slotBounds, isRoughPersonalBounds, SLOT_WINDOWS } = await import('../time-state.js');
+  assert.deepEqual(Object.fromEntries(Object.entries(SLOT_WINDOWS).map(([k, w]) => [k, `${w.start.slice(0, 5)}-${w.end.slice(0, 5)}`])),
+    { chen: '06:00-12:00', wu: '12:00-13:30', bu: '13:30-18:00', mu: '18:00-23:59' });
+  assert.deepEqual(slotBounds('2026-11-30', 'bu'), { earliest_start_at: '2026-11-30T13:30:00+08:00', deadline_at: '2026-11-30T18:00:00+08:00' });
+  const light = bounds => isRoughPersonalBounds({ notes: ['个人任务'], ...bounds });
+  assert.equal(light(slotBounds('2026-11-30', 'wu')), true);
+  assert.equal(light({ earliest_start_at: '2026-11-30T14:00:00+08:00', deadline_at: '2026-11-30T18:30:00+08:00' }), true, 'old 晡 window');
+  assert.equal(light({ earliest_start_at: '2026-11-30T14:00:00+08:00', deadline_at: '2026-11-30T19:30:00+08:00' }), false, 'a real deadline');
+});

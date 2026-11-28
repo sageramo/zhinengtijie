@@ -4276,36 +4276,50 @@ html[data-current="import"] [data-page="import"] {
 .xy-ref-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 远山志封面与卷面山景 */
-.yuanshan { display: block; width: 100%; height: 100%; }
-.ys-peak.is-open { stroke: rgba(29, 70, 96, .4); stroke-width: 1; }
-.ys-peak.is-done { stroke: #163a50; stroke-width: 1; }
-.ys-peak.is-ghost { stroke: rgba(29, 70, 96, .18); stroke-width: 1; stroke-dasharray: 4 4; opacity: .7; }
-.ys-mist { fill: rgba(255, 255, 255, .8); }
-.ys-seal { fill: var(--zhu, #a8372c); }
-.ys-seal-text { fill: #fdf3e7; font-family: var(--font-kai); font-size: 11px; text-anchor: middle; }
-.ys-peak-title { fill: #1e2a35; font-family: var(--font-kai); font-size: 15px; text-anchor: middle; letter-spacing: .08em; paint-order: stroke; stroke: rgba(248, 244, 236, .85); stroke-width: 4px; }
-.ys-peak-title.is-term { font-size: 13px; fill: #4a5a64; }
-.ys-sun-halo { fill: rgba(168, 55, 44, .12); }
-.ys-sun-disc { fill: var(--zhu, #a8372c); }
-.ys-water { fill: rgba(212, 224, 218, .7); }
-.ys-ripple { fill: none; stroke: rgba(29, 70, 96, .18); stroke-width: 1; }
-.ss-seal.is-yuanshan rect { fill: var(--zhu, #a8372c); }
-.ss-seal.is-yuanshan text { fill: #fdf3e7; font-family: var(--font-kai); font-size: 14px; text-anchor: middle; }
-.cover-legend.is-yuanshan li::before { content: ""; display: inline-block; width: 14px; height: 9px; margin-right: 6px; border-radius: 3px; vertical-align: middle; }
-.cover-legend.is-yuanshan .lg-near::before { background: #5d7882; }
-.cover-legend.is-yuanshan .lg-mid::before { background: #7b97a0; opacity: .8; }
-.cover-legend.is-yuanshan .lg-far::before { background: #9fb3ba; opacity: .7; }
-.cover-legend.is-yuanshan .lg-seal::before { width: 10px; height: 10px; border-radius: 2px; background: var(--zhu, #a8372c); }
+.beichen { display: block; width: 100%; height: 100%; }
+.bc-river { fill: rgba(44, 106, 104, .16); }
+.bc-ecliptic { fill: none; stroke: rgba(184, 116, 63, .32); stroke-width: 1; stroke-dasharray: 2 7; }
+.bc-dust { fill: rgba(29, 70, 96, .32); }
+.bc-rim { fill: none; stroke: rgba(29, 70, 96, .28); stroke-width: 1.2; }
+.bc-tick { stroke: rgba(29, 70, 96, .3); stroke-width: 1; }
+.bc-tick.is-major { stroke: rgba(168, 55, 44, .55); stroke-width: 1.6; }
+.bc-ring { fill: none; stroke: rgba(29, 70, 96, .26); stroke-width: 1; }
+.bc-ring.is-month { stroke: rgba(44, 106, 104, .3); }
+.bc-ring.is-term { stroke: rgba(184, 116, 63, .38); }
+.bc-ring.is-empty { stroke-dasharray: 3 6; opacity: .7; }
+.bc-spoke { stroke: rgba(29, 70, 96, .14); stroke-width: 1; stroke-dasharray: 2 5; }
+.bc-link { fill: none; stroke: rgba(29, 70, 96, .38); stroke-width: 1.1; }
+.bc-link.is-month { stroke: rgba(44, 106, 104, .42); }
+.bc-link.is-term { stroke: rgba(184, 116, 63, .5); }
+.bc-glow { fill: rgba(168, 55, 44, .16); }
+.bc-star.is-done { fill: var(--zhu, #a8372c); stroke: #fdf3e7; stroke-width: 1.5; }
+.bc-star.is-open { fill: #f8f3e8; stroke: var(--qing, #1d4660); stroke-width: 1.6; }
+.bc-star.is-open.is-month { stroke: var(--qing-2, #2c6a68); }
+.bc-star.is-open.is-term { stroke: var(--zhe, #b8743f); }
+.bc-pole { fill: #c9962e; stroke: #fdf3e7; stroke-width: 1; }
+.bc-pole-name { fill: #6b4f1d; font-family: var(--font-kai); font-size: 13px; letter-spacing: .3em; text-anchor: middle; }
+.bc-title { fill: #1e2a35; font-family: var(--font-kai); font-size: 14px; letter-spacing: .06em; paint-order: stroke; stroke: rgba(246, 241, 229, .92); stroke-width: 4px; }
+.bc-title.is-term { fill: #7a4f2a; font-size: 13px; }
+.bc-title.is-month { fill: #24504e; }
+.bc-title.is-done { fill: var(--zhu, #a8372c); }
+.ss-seal.is-beichen rect { fill: var(--zhu, #a8372c); }
+.ss-seal.is-beichen text { fill: #fdf3e7; font-family: var(--font-kai); font-size: 14px; text-anchor: middle; }
+.cover-legend.is-beichen li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: middle; box-sizing: border-box; }
+.cover-legend.is-beichen .lg-pole::before { background: #c9962e; }
+.cover-legend.is-beichen .lg-near::before { border: 1.6px solid #1d4660; }
+.cover-legend.is-beichen .lg-mid::before { border: 1.6px solid #2c6a68; }
+.cover-legend.is-beichen .lg-far::before { border: 1.6px solid #b8743f; }
+.cover-legend.is-beichen .lg-seal::before { background: var(--zhu, #a8372c); box-shadow: 0 0 0 3px rgba(168, 55, 44, .18); }
 
 /* 远山志卷面 */
 .ys-board { display: grid; gap: 18px; padding: 4px 2px 8px; }
-.ys-hero { overflow: hidden; height: clamp(260px, 30vw, 380px); border-radius: 16px; box-shadow: 0 0 0 1px rgba(29, 70, 96, .1), 0 24px 50px -36px rgba(29, 70, 96, .6); }
-.ys-hero .yuanshan { height: 100%; }
+.ys-hero { overflow: hidden; height: clamp(320px, 34vw, 460px); background: #ece5d4; border-radius: 16px; box-shadow: 0 0 0 1px rgba(29, 70, 96, .1), 0 24px 50px -36px rgba(29, 70, 96, .6); }
+.ys-hero .beichen { height: 100%; }
 .ys-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .ys-col, .ys-pending { display: grid; align-content: start; gap: 10px; padding: 16px 16px 14px; border-radius: 14px; background: rgba(255, 253, 248, .9); box-shadow: 0 0 0 1px rgba(29, 70, 96, .1); }
-.ys-col.is-week { border-top: 3px solid #5d7882; }
-.ys-col.is-month { border-top: 3px solid #7b97a0; }
-.ys-col.is-term { border-top: 3px solid #9fb3ba; }
+.ys-col.is-week { border-top: 3px solid #1d4660; }
+.ys-col.is-month { border-top: 3px solid #2c6a68; }
+.ys-col.is-term { border-top: 3px solid #b8743f; }
 .ys-col-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
 .ys-col-name { margin: 0; font-family: var(--font-kai); font-size: 1.15rem; letter-spacing: .2em; color: var(--mo, #1e2a35); }
 .ys-col-head small, .ys-pending small { color: #7a858e; font-size: .74rem; letter-spacing: .04em; }
@@ -4316,3 +4330,21 @@ html[data-current="import"] [data-page="import"] {
 .ys-pending li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(29, 70, 96, .05); }
 @media (max-width: 960px) { .ys-columns { grid-template-columns: minmax(0, 1fr); } }
 .ys-hero .ss-seal { display: none; }
+
+/* ==== UI .103 · 四页各有其象：时序是山、手札是竹与烟水、北辰是星、观澜是水 =========================== */
+.gl-wave-echo { fill: none; stroke: rgba(236, 244, 240, .9); stroke-width: 1.2; }
+.gl-echoes.is-empty { opacity: .35; }
+.gl-front-line { stroke: #0f2c40; opacity: .7; }
+.gl-foam path { fill: none; stroke: #f7f4ec; stroke-width: 2.4; stroke-linecap: round; }
+.gl-foam circle { fill: #f7f4ec; }
+.gl-foam .gl-foam-line { stroke-width: 1.4; opacity: .8; }
+.gl-foam.is-empty { opacity: .45; }
+.gl-refl { opacity: .9; }
+.gl-refl-line { fill: none; stroke: #8f5426; stroke-width: 1.2; opacity: .6; }
+.gl-legend .is-peak::before { background: linear-gradient(180deg, #1d4660, #2c6a68); }
+.gl-legend .is-ghost::before { background: none; border-top: 1.5px dashed #6f8b95; height: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .gl-foam { animation: gl-foam-in 1.6s ease-out .6s both; }
+}
+@keyframes gl-foam-in { from { opacity: 0; } to { opacity: 1; } }
+
