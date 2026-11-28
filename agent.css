@@ -4262,3 +4262,57 @@ html[data-current="import"] [data-page="import"] {
 .xy-colo-mark { left: 14px; top: 12px; writing-mode: horizontal-tb; font-size: 1.35rem; letter-spacing: .42em; display: inline-flex; align-items: center; gap: 2px; }
 .xy-colo-mark::after { width: 7px; height: 7px; margin: 0 0 0 2px; }
 .xy-colo-period { top: 14px; }
+
+
+/* ==== UI .102 · 远山志成为画卷第三页；手札卷独占全宽；日列不再被挤掉日期 ============================ */
+.xy-layout.is-solo { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1081px) { .xy-layout.is-solo { grid-template-columns: minmax(0, 1fr); } }
+.xy-day { min-width: 0; }
+.xy-day-head { flex-wrap: nowrap; min-width: 0; }
+.xy-day-head strong { flex: none; }
+.xy-day-head span { margin-left: auto; padding-right: 26px; white-space: nowrap; }
+.xy-slot-head { min-width: 0; }
+.xy-refs { min-width: 0; }
+.xy-ref-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 远山志封面与卷面山景 */
+.yuanshan { display: block; width: 100%; height: 100%; }
+.ys-peak.is-open { stroke: rgba(29, 70, 96, .4); stroke-width: 1; }
+.ys-peak.is-done { stroke: #163a50; stroke-width: 1; }
+.ys-peak.is-ghost { stroke: rgba(29, 70, 96, .18); stroke-width: 1; stroke-dasharray: 4 4; opacity: .7; }
+.ys-mist { fill: rgba(255, 255, 255, .8); }
+.ys-seal { fill: var(--zhu, #a8372c); }
+.ys-seal-text { fill: #fdf3e7; font-family: var(--font-kai); font-size: 11px; text-anchor: middle; }
+.ys-peak-title { fill: #1e2a35; font-family: var(--font-kai); font-size: 15px; text-anchor: middle; letter-spacing: .08em; paint-order: stroke; stroke: rgba(248, 244, 236, .85); stroke-width: 4px; }
+.ys-peak-title.is-term { font-size: 13px; fill: #4a5a64; }
+.ys-sun-halo { fill: rgba(168, 55, 44, .12); }
+.ys-sun-disc { fill: var(--zhu, #a8372c); }
+.ys-water { fill: rgba(212, 224, 218, .7); }
+.ys-ripple { fill: none; stroke: rgba(29, 70, 96, .18); stroke-width: 1; }
+.ss-seal.is-yuanshan rect { fill: var(--zhu, #a8372c); }
+.ss-seal.is-yuanshan text { fill: #fdf3e7; font-family: var(--font-kai); font-size: 14px; text-anchor: middle; }
+.cover-legend.is-yuanshan li::before { content: ""; display: inline-block; width: 14px; height: 9px; margin-right: 6px; border-radius: 3px; vertical-align: middle; }
+.cover-legend.is-yuanshan .lg-near::before { background: #5d7882; }
+.cover-legend.is-yuanshan .lg-mid::before { background: #7b97a0; opacity: .8; }
+.cover-legend.is-yuanshan .lg-far::before { background: #9fb3ba; opacity: .7; }
+.cover-legend.is-yuanshan .lg-seal::before { width: 10px; height: 10px; border-radius: 2px; background: var(--zhu, #a8372c); }
+
+/* 远山志卷面 */
+.ys-board { display: grid; gap: 18px; padding: 4px 2px 8px; }
+.ys-hero { overflow: hidden; height: clamp(260px, 30vw, 380px); border-radius: 16px; box-shadow: 0 0 0 1px rgba(29, 70, 96, .1), 0 24px 50px -36px rgba(29, 70, 96, .6); }
+.ys-hero .yuanshan { height: 100%; }
+.ys-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ys-col, .ys-pending { display: grid; align-content: start; gap: 10px; padding: 16px 16px 14px; border-radius: 14px; background: rgba(255, 253, 248, .9); box-shadow: 0 0 0 1px rgba(29, 70, 96, .1); }
+.ys-col.is-week { border-top: 3px solid #5d7882; }
+.ys-col.is-month { border-top: 3px solid #7b97a0; }
+.ys-col.is-term { border-top: 3px solid #9fb3ba; }
+.ys-col-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+.ys-col-name { margin: 0; font-family: var(--font-kai); font-size: 1.15rem; letter-spacing: .2em; color: var(--mo, #1e2a35); }
+.ys-col-head small, .ys-pending small { color: #7a858e; font-size: .74rem; letter-spacing: .04em; }
+.ys-col-count { display: flex; align-items: baseline; gap: 4px; margin: 0; }
+.ys-col-count b { font-family: var(--font-serif); font-size: 1.9rem; line-height: 1; color: var(--qing, #1d4660); }
+.ys-col-count span { color: #6b7781; font-size: .85rem; }
+.ys-pending ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ys-pending li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(29, 70, 96, .05); }
+@media (max-width: 960px) { .ys-columns { grid-template-columns: minmax(0, 1fr); } }
+.ys-hero .ss-seal { display: none; }

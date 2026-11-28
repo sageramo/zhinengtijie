@@ -10,6 +10,8 @@ import {
   createXieyiState,
   focusCurveMarkup,
   guanlanMarkup,
+  yuanshanBoardMarkup,
+  yuanshanSceneMarkup,
   inferSlotFromText,
   itemTier,
   ledgerMarkup,
@@ -99,7 +101,7 @@ test('slotSummary projects real free capacity and busy items per classical perio
   assert.equal(slotSummary(null, MONDAY, SLOTS[0]).label, '');
 });
 
-test('xieyiBoardMarkup renders vertical colophon, unified day tasks with duration popover, and per-day ledger strips', () => {
+test('xieyiBoardMarkup renders the full-width week (远山志 is page 3), unified day tasks with duration popover, and per-day ledger strips', () => {
   let state = setScrollMode(createXieyiState(), 'xieyi');
   state = addGoal(state, { horizon: 'week', periodKey: periodKeyFor('week', MONDAY), title: '梳理智能体闭环' });
   state = addTimeLog(state, { kind: 'study', title: '读控制论论文', minutes: 45, date: '2026-11-11' });
@@ -127,10 +129,11 @@ test('xieyiBoardMarkup renders vertical colophon, unified day tasks with duratio
   assert.match(weeklyLedgerBrief(state, MONDAY), /本周 砚耕 45分/);
 
   const html = xieyiBoardMarkup({ state, result: fixture.result, start: MONDAY, now: MONDAY + DAY, snapshot: snap, openLogDate: '2026-11-11', openDurTaskId: dayTask.id });
-  assert.match(html, /xy-colophon/);
-  assert.match(html, /远山志/);
-  assert.match(html, /xy-pending/);
-  assert.match(html, /待定文献整理/);
+  assert.doesNotMatch(html, /xy-colophon/);
+  assert.doesNotMatch(html, /xy-slot-cap/);
+  // 待定 (no day yet) is listed on 远山志, page 3, not in the week grid
+  assert.doesNotMatch(html, /待定文献整理/);
+  assert.match(yuanshanBoardMarkup({ state, start: MONDAY, now: MONDAY + DAY, snapshot: snap }), /class="ys-pending"[\s\S]*待定文献整理/);
   assert.match(html, /整理摄影社报名资料/);
   // Scheduled personal task stays visible in 待办卷 with a compact duration pill instead of vanishing!
   assert.match(html, /午间背单词/);
@@ -212,9 +215,16 @@ test('手札烟水 paints exactly the items the 手札卷 grid lists (dayNotes),
   const svg = xieyiShanshuiMarkup({ state: normalizeXieyiState({}), snapshot: { tasks: [] }, start: MON, now: MON + 6 * DAY, dayNotes: notes });
   assert.match(svg, /手札烟水：周一2笔，周二0笔，周三0笔，周四0笔，周五0笔，周六0笔，周日2笔/);
   assert.equal((svg.match(/class="xy-blossom"/g) || []).length, 1, 'one 点朱 for the one finished item');
-  const state = normalizeXieyiState({ goalTab: 'week', goals: [] });
-  const board = xieyiBoardMarkup({ state, result: null, start: MON, now: MON + DAY, snapshot: { tasks: [] } });
-  assert.match(board, /class="xy-colo-mark">远山志</);
-  assert.match(board, /class="xy-colo-progress"/);
-  assert.match(board, /xy-range-peak is-blank/);
+  // 远山志 (page 3): three ranges — 周志 near, 月志 middle, 学期志 far — one peak per goal, done ones sealed
+  let ys = normalizeXieyiState({});
+  ys = addGoal(ys, { horizon: 'week', periodKey: periodKeyFor('week', MON), title: '读完一篇论文' });
+  ys = addGoal(ys, { horizon: 'term', periodKey: periodKeyFor('term', MON), title: '学完深度学习' });
+  ys = toggleGoal(ys, ys.goals[0].id);
+  const scene = yuanshanSceneMarkup({ state: ys, start: MON, titles: true });
+  assert.match(scene, /远山志：周志、月志、学期志共 2 条，已成 1 条/);
+  assert.equal((scene.match(/class="ys-seal"/g) || []).length, 1);
+  assert.match(scene, /class="ys-peak-title is-week">读完一篇论文</);
+  const page = yuanshanBoardMarkup({ state: ys, start: MON, now: MON + DAY, snapshot: { tasks: [] } });
+  assert.deepEqual([...page.matchAll(/class="ys-col is-(\w+)"/g)].map(m => m[1]), ['week', 'month', 'term']);
+  assert.match(page, /待定 · 未落哪天/);
 });

@@ -108,7 +108,7 @@ export function createXieyiState() {
 export function normalizeXieyiState(raw) {
   const base = createXieyiState();
   if (!raw || typeof raw !== 'object') return base;
-  if (raw.mode === 'gongbi' || raw.mode === 'xieyi') base.mode = raw.mode;
+  if (['gongbi', 'xieyi', 'yuanshan'].includes(raw.mode)) base.mode = raw.mode;
   if (HORIZON_KEYS.has(raw.goalTab)) base.goalTab = raw.goalTab;
   if (raw.slots && typeof raw.slots === 'object' && !Array.isArray(raw.slots)) {
     const cleanSlots = {};
@@ -234,7 +234,7 @@ export function periodKeyFor(horizon, weekStartMs) {
 }
 
 export function setScrollMode(state, mode) {
-  return mode === 'gongbi' || mode === 'xieyi' ? { ...state, mode } : state;
+  return ['gongbi', 'xieyi', 'yuanshan'].includes(mode) ? { ...state, mode } : state;
 }
 
 export function setGoalTab(state, goalTab) {
@@ -825,7 +825,6 @@ export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snaps
       return `<div class="xy-slot xy-slot-${slot.key}">
         <div class="xy-slot-head">
           <span class="xy-slot-name"><strong>${slot.name}</strong><small>${slot.gloss}</small></span>
-          ${info.label && (info.density === 'is-tight' || info.density === 'is-full') ? `<span class="xy-slot-cap ${info.density}">${escapeHTML(info.label)}</span>` : ''}
         </div>
         ${fixedTags ? `<div class="xy-refs" aria-label="已有底色与点墨">${fixedTags}${moreFixed}</div>` : ''}
         ${itemRows ? `<ul class="xy-notes">${itemRows}</ul>` : ''}
@@ -879,8 +878,7 @@ export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snaps
     </article>`;
   }).join('');
 
-  return `<div class="xy-layout">
-    ${colophon}
+  return `<div class="xy-layout is-solo">
     <div class="xy-main">
       ${weekWaveMarkup(byDay, days, todayYmd)}
       <div class="xy-grid" aria-label="手札卷 · 四时轻记">${dayColumns}</div>
@@ -1127,5 +1125,109 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
       </section>
     </div>
     ${journal}
+  </div>`;
+}
+
+// ==== 远山志 · 画卷第三页（.102）==================================================================
+// 周志、月志、学期志三重山：近峰是本周之志，中山是本月，远岭是本学期。每条志向一座山，已成者转石青、峰顶钤朱印。
+// 封面与卷面共用这一幅山景（卷面上峰顶题写志名）；卷面下方三栏分别题写、勾成与删改，另列「待定 · 未落哪天」。
+
+const YS_W = 1000;
+const YS_H = 420;
+const YS_LAYERS = [
+  { key: 'term', name: '学期志', base: 300, amp: [70, 120], fill: 'Far', label: '远岭' },
+  { key: 'month', name: '月志', base: 336, amp: [80, 140], fill: 'Mid', label: '中山' },
+  { key: 'week', name: '周志', base: 376, amp: [92, 168], fill: 'Near', label: '近峰' },
+];
+
+function goalsFor(state, horizon, start) {
+  const key = periodKeyFor(horizon, start);
+  return (state.goals || []).filter(g => g.horizon === horizon && g.periodKey === key);
+}
+
+export function yuanshanSceneMarkup({ state, start, now = Date.now(), id = 'ys', titles = false } = {}) {
+  const jitter = (i, k) => ((((i + 3) * 9301 + k * 49297) % 233280) / 233280);
+  const layers = YS_LAYERS.map((layer, li) => {
+    const goals = goalsFor(state, layer.key, start).slice(0, 7);
+    const n = Math.max(goals.length, 3);
+    const step = (YS_W - 80) / n;
+    const peaks = (goals.length ? goals : Array.from({ length: 3 }, (_, i) => ({ id: `${layer.key}-ghost-${i}`, ghost: true }))).map((g, i) => {
+      const cx = 40 + step * (i + 0.5) + (jitter(i, li) - 0.5) * step * 0.3;
+      const h = layer.amp[0] + jitter(i + 5, li + 2) * (layer.amp[1] - layer.amp[0]) + (g.done ? 18 : 0);
+      const w = step * (0.72 + jitter(i + 9, li) * 0.3);
+      const top = layer.base - h;
+      const d = `M${(cx - w).toFixed(1)} ${layer.base} C${(cx - w * 0.6).toFixed(1)} ${(layer.base - h * 0.4).toFixed(1)} ${(cx - w * 0.28).toFixed(1)} ${(top + h * 0.22).toFixed(1)} ${(cx - w * 0.06).toFixed(1)} ${(top + 5).toFixed(1)} Q${cx.toFixed(1)} ${(top - 4).toFixed(1)} ${(cx + w * 0.09).toFixed(1)} ${(top + 7).toFixed(1)} C${(cx + w * 0.34).toFixed(1)} ${(top + h * 0.32).toFixed(1)} ${(cx + w * 0.62).toFixed(1)} ${(layer.base - h * 0.36).toFixed(1)} ${(cx + w).toFixed(1)} ${layer.base} Z`;
+      const cls = g.ghost ? 'is-ghost' : g.done ? 'is-done' : 'is-open';
+      const seal = g.done ? `<rect x="${(cx - 8).toFixed(1)}" y="${(top - 24).toFixed(1)}" width="16" height="16" rx="2.5" class="ys-seal"/><text x="${cx.toFixed(1)}" y="${(top - 12).toFixed(1)}" class="ys-seal-text">成</text>` : '';
+      const title = titles && !g.ghost ? `<text x="${cx.toFixed(1)}" y="${(top + (g.done ? 22 : 18)).toFixed(1)}" class="ys-peak-title is-${layer.key}">${escapeHTML(String(g.title || '').slice(0, 10))}</text>` : '';
+      return `<path d="${d}" class="ys-peak ys-${layer.fill.toLowerCase()} ${cls}" fill="url(#${id}-${g.done ? 'done' : layer.fill})"/>${seal}${title}`;
+    }).join('');
+    return `<g class="ys-layer is-${layer.key}">${peaks}</g><ellipse cx="${YS_W / 2}" cy="${layer.base - 6}" rx="${YS_W * 0.6}" ry="12" class="ys-mist" filter="url(#${id}-blur)"/>`;
+  }).join('');
+  const all = YS_LAYERS.flatMap(layer => goalsFor(state, layer.key, start));
+  const done = all.filter(g => g.done).length;
+  const summary = `远山志：周志、月志、学期志共 ${all.length} 条，已成 ${done} 条。`;
+  return `<svg class="yuanshan" viewBox="0 0 ${YS_W} ${YS_H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${escapeHTML(summary)}">
+    <defs>
+      <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe8e7"/><stop offset=".6" stop-color="#f3ecdc"/><stop offset="1" stop-color="#efe5d0"/></linearGradient>
+      <linearGradient id="${id}-Far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb3ba" stop-opacity=".55"/><stop offset="1" stop-color="#ebe5d6" stop-opacity="0"/></linearGradient>
+      <linearGradient id="${id}-Mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7b97a0" stop-opacity=".62"/><stop offset="1" stop-color="#e9e3d3" stop-opacity=".05"/></linearGradient>
+      <linearGradient id="${id}-Near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d7882" stop-opacity=".66"/><stop offset="1" stop-color="#e6dfcd" stop-opacity=".12"/></linearGradient>
+      <linearGradient id="${id}-done" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4660"/><stop offset=".5" stop-color="#2c6a68"/><stop offset="1" stop-color="#7fae98" stop-opacity=".5"/></linearGradient>
+      <filter id="${id}-blur" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="10"/></filter>
+      <filter id="${id}-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="13"/><feColorMatrix values="0 0 0 0 .4  0 0 0 0 .36  0 0 0 0 .28  0 0 0 .05 0"/></filter>
+    </defs>
+    <rect width="${YS_W}" height="${YS_H}" fill="url(#${id}-sky)"/>
+    <g class="ys-sun"><circle cx="${YS_W - 170}" cy="86" r="34" class="ys-sun-halo"/><circle cx="${YS_W - 170}" cy="86" r="16" class="ys-sun-disc"/></g>
+    ${layers}
+    <path d="M0 ${YS_H - 30} Q${YS_W / 2} ${YS_H - 36} ${YS_W} ${YS_H - 30} L${YS_W} ${YS_H} L0 ${YS_H}Z" class="ys-water"/>
+    <path d="M60 ${YS_H - 18} Q${YS_W / 2} ${YS_H - 22} ${YS_W - 60} ${YS_H - 18}" class="ys-ripple"/>
+    <g class="ss-seal is-yuanshan" transform="translate(${YS_W - 58} 26)"><rect width="30" height="44" rx="3"/><text x="15" y="19">远</text><text x="15" y="37">山</text></g>
+    <rect width="${YS_W}" height="${YS_H}" filter="url(#${id}-paper)" pointer-events="none"/>
+  </svg>`;
+}
+
+export function yuanshanCoverMeta(state, start) {
+  const all = YS_LAYERS.flatMap(layer => goalsFor(state, layer.key, start));
+  if (!all.length) return '';
+  return `${all.filter(g => g.done).length} / ${all.length} 已成`;
+}
+
+export function yuanshanBoardMarkup({ state, start, now = Date.now(), snapshot = null } = {}) {
+  const todayYmd = dateStr(now);
+  const targetDropDate = Array.from({ length: 7 }, (_, i) => dateStr(start + i * DAY)).includes(todayYmd) ? todayYmd : dateStr(start);
+  const columns = [...YS_LAYERS].reverse().map(layer => {
+    const horizon = GOAL_HORIZONS.find(h => h.key === layer.key);
+    const pKey = periodKeyFor(layer.key, start);
+    const goals = goalsFor(state, layer.key, start);
+    const done = goals.filter(g => g.done).length;
+    const pct = goals.length ? Math.round((done / goals.length) * 100) : 0;
+    const list = goals.length
+      ? `<ul class="xy-goal-list">${goals.map(g => `<li class="xy-goal-chip${g.done ? ' is-done' : ''}">
+          <button type="button" class="xy-goal-check" data-xy-goal-toggle="${escapeHTML(g.id)}" aria-pressed="${g.done}"><i class="xy-seal">${g.done ? '成' : ''}</i><span>${escapeHTML(g.title)}</span></button>
+          <span class="xy-goal-ops">${layer.key === 'week' ? `<button type="button" class="xy-goal-drop" data-xy-goal-drop="${escapeHTML(g.id)}" title="落入 ${shortDate(targetDropDate)} 晡（下午）">落今日</button>` : ''}<button type="button" class="xy-del" data-xy-goal-del="${escapeHTML(g.id)}" aria-label="删除目标">×</button></span>
+        </li>`).join('')}</ul>`
+      : `<p class="xy-empty-hint">${escapeHTML(horizon.name)}尚未题写</p>`;
+    return `<section class="ys-col is-${layer.key}" aria-label="${escapeHTML(horizon.name)}">
+      <header class="ys-col-head"><div><p class="ys-col-name">${layer.label} · ${escapeHTML(horizon.name)}</p><small>${escapeHTML(horizon.gloss)} · ${escapeHTML(pKey)}</small></div><p class="ys-col-count"><b>${done}</b><span>/ ${goals.length}</span></p></header>
+      <i class="xy-colo-bar"><b style="width:${pct}%"></b></i>
+      ${list}
+      <form class="xy-goal-form" data-xy-goal-form>
+        <input type="hidden" name="horizon" value="${layer.key}">
+        <input type="hidden" name="periodKey" value="${escapeHTML(pKey)}">
+        <input name="title" type="text" maxlength="80" aria-label="题写${escapeHTML(horizon.name)}" placeholder="＋ 题${escapeHTML(horizon.name)}" required>
+        <button type="submit">立志</button>
+      </form>
+    </section>`;
+  }).join('');
+  const pendingTasks = weekDayItems(snapshot, state, start).pendingTasks;
+  const pending = `<section class="ys-pending" aria-label="待定 · 未落哪天">
+    <header><p class="ys-col-name">待定 · 未落哪天</p><small>还没定哪一天的事，点「落今日」放进今天的晡（下午）</small></header>
+    ${pendingTasks.length ? `<ul>${pendingTasks.slice(0, 12).map(t => `<li><span>${escapeHTML(t.title)}</span><button type="button" class="xy-goal-drop" data-xy-pending-drop="${escapeHTML(t.id)}">落今日</button></li>`).join('')}</ul>` : '<p class="xy-empty-hint">没有待定的事。</p>'}
+  </section>`;
+  return `<div class="ys-board">
+    <section class="ys-hero" aria-label="远山志 · 三重山">${yuanshanSceneMarkup({ state, start, now, id: 'ys-board-hero', titles: true })}</section>
+    <div class="ys-columns">${columns}</div>
+    ${pending}
   </div>`;
 }

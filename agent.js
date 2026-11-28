@@ -16,7 +16,7 @@ import { parseChatAction, findTask, starterReply, nextChips, planCardMarkup, pro
 import { readFocus, writeFocus, pruneStates, setMark, setCommonWindows, addStates, removeState, parseStateSentence, draftLabel, previewRequest, confirmRequest, replanRange, lockedRests, daySegments, bandMarkup, ribbonMarkup, bandUsed, bandLegend, todayStateMarkup, replanMarkup, spanText, dayLabel, isoAt } from './focus.js';
 import { parseJwTimetable, termStartFrom } from './jw-timetable.js';
 import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorage, sealVault, supportsLocalFileSync, writeLocalBackupFile } from './vault.js';
-import { addGoal, addNote, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup } from './xieyi-scroll.js';
+import { addGoal, addNote, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, yuanshanBoardMarkup, yuanshanCoverMeta, yuanshanSceneMarkup } from './xieyi-scroll.js';
 import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
 
 /*
@@ -88,7 +88,9 @@ const hasSeenCoverToday = () => {
 };
 // 画卷's resting state is its rolled cover: every entry shows the week as a 山水 first (.99).
 const initialCoverRolled = () => true;
-let rolledByMode = { gongbi: initialCoverRolled(), xieyi: initialCoverRolled() };
+// 画卷's three pages in book order: 时序卷, 手札卷, 远山志.
+const SCROLL_PAGES = ['gongbi', 'xieyi', 'yuanshan'];
+let rolledByMode = { gongbi: initialCoverRolled(), xieyi: initialCoverRolled(), yuanshan: initialCoverRolled() };
 const isScrollRolled = () => rolledByMode[xieyiState.mode];
 let openLogDate = '';
 let openDurTaskId = '';
@@ -99,7 +101,7 @@ let focusSettings = pruneStates(readFocus(storage), Date.now()); // 专注时段
 let replanState = null; // the 重排卡: { loading, draft } | { error } | { preview, draft, body, range, revision, chosen } | { applied, label, starter }
 let replanClock = null; // the 5-minute start: { left, timer }
 let flipFrom = null; // work-block rectangles before a replan, so the blocks glide to their new places
-let coverPaintedByMode = { gongbi: false, xieyi: false }; // the 山水 brushes in once per cover, not on every recalculation
+let coverPaintedByMode = { gongbi: false, xieyi: false, yuanshan: false }; // the 山水 brushes in once per cover, not on every recalculation
 let unrollTimer = null;
 let parseSequence = 0;
 let lastTaskId = null;
@@ -442,6 +444,7 @@ function renderCalendar() {
   const waiting = Boolean(replanState?.preview && (replanState.preview.needs_decision || replanState.preview.status === 'infeasible'));
   const rolled = isScrollRolled();
   const isXieyi = xieyiState.mode === 'xieyi';
+  const isYuan = xieyiState.mode === 'yuanshan';
   const startMs = shownWeek();
   const xieyiWeek = isXieyi ? weekDayItems(snapshot, xieyiState, startMs) : null;
   const xieyiCount = xieyiWeek ? Array.from(xieyiWeek.byDay.values()).reduce((sum, map) => {
@@ -459,6 +462,9 @@ function renderCalendar() {
     xieyiBoard: isXieyi ? xieyiBoardMarkup({ state: xieyiState, result: calendarResult, start: startMs, now: nowMs, snapshot, openLogDate, openDurTaskId }) : '',
     xieyiPainting,
     xieyiCoverMeta,
+    yuanshanBoard: isYuan ? yuanshanBoardMarkup({ state: xieyiState, start: startMs, now: nowMs, snapshot }) : '',
+    yuanshanPainting: isYuan ? yuanshanSceneMarkup({ state: xieyiState, start: startMs, now: nowMs, id: rolled ? 'ys-cover' : 'ys-board' }) : '',
+    yuanshanCoverMeta: isYuan ? yuanshanCoverMeta(xieyiState, startMs) : '',
     weekLedgerBrief: weeklyLedgerBrief(xieyiState, startMs),
     hiddenDeadlineIds,
     band: showBand ? (dayStart, first, last) => bandMarkup(focusSettings, snapshot, dayStart, first, last, pending) : null,
@@ -480,7 +486,7 @@ function renderCalendar() {
     scrollFlipDir = '';
   }
   window.SixuRouter?.refreshArrows?.();
-  if (rolled && (calendarResult || isXieyi)) coverPaintedByMode[xieyiState.mode] = true;
+  if (rolled && (calendarResult || isXieyi || isYuan)) coverPaintedByMode[xieyiState.mode] = true;
   $('calendarView').querySelector('.cal-remind-slot')?.append(remindBar);
   fitCalendar();
   if (flipFrom && calendarResult && !calendarLoading) glideBlocks();
@@ -1752,29 +1758,28 @@ $('timetablePreview').addEventListener('click', event => {
 // ---- Calendar interactions ------------------------------------------------
 function flipScrollMode(nextMode, dir = '') {
   if (xieyiState.mode === nextMode) return false;
-  scrollFlipDir = dir || (nextMode === 'xieyi' ? 'is-flip-next' : 'is-flip-prev');
+  scrollFlipDir = dir || (SCROLL_PAGES.indexOf(nextMode) > SCROLL_PAGES.indexOf(xieyiState.mode) ? 'is-flip-next' : 'is-flip-prev');
   commitXieyi(setScrollMode(xieyiState, nextMode));
   if (xieyiState.mode === 'gongbi') (window.requestAnimationFrame || window.setTimeout)(fitCalendar);
   return true;
 }
 
+const PAGE_LABEL = { gongbi: '时序卷 · 精确排期', xieyi: '手札卷 · 四时轻记', yuanshan: '远山志 · 周月学期' };
 window.SixuCalendarFlip = {
   arrows() {
-    if (xieyiState.mode === 'xieyi') {
-      return {
-        prev: { label: '时序卷 · 精确排期', flip: 'gongbi', route: 'calendar' },
-        next: null,
-      };
-    }
+    const at = Math.max(0, SCROLL_PAGES.indexOf(xieyiState.mode));
+    const prev = SCROLL_PAGES[at - 1];
+    const next = SCROLL_PAGES[at + 1];
     return {
-      prev: { label: '铺纸 · 底色与留白', route: 'time' },
-      next: { label: '手札卷 · 四时轻记', flip: 'xieyi', route: 'calendar' },
+      prev: prev ? { label: PAGE_LABEL[prev], flip: prev, route: 'calendar' } : { label: '铺纸 · 底色与留白', route: 'time' },
+      next: next ? { label: PAGE_LABEL[next], flip: next, route: 'calendar' } : null,
     };
   },
   step(step) {
-    if (step > 0 && xieyiState.mode === 'gongbi') return flipScrollMode('xieyi', 'is-flip-next');
-    if (step < 0 && xieyiState.mode === 'xieyi') return flipScrollMode('gongbi', 'is-flip-prev');
-    return false;
+    const at = Math.max(0, SCROLL_PAGES.indexOf(xieyiState.mode));
+    const target = SCROLL_PAGES[at + (step > 0 ? 1 : -1)];
+    if (!target) return false;
+    return flipScrollMode(target, step > 0 ? 'is-flip-next' : 'is-flip-prev');
   },
 };
 
@@ -2754,7 +2759,7 @@ document.addEventListener('click', event => {
   }
 });
 function syncNavScrollSwitch() {
-  const mode = xieyiState.mode === 'xieyi' ? 'xieyi' : 'gongbi';
+  const mode = SCROLL_PAGES.includes(xieyiState.mode) ? xieyiState.mode : 'gongbi';
   const wrap = document.querySelector('[data-tab-wrap="calendar"]');
   if (wrap) wrap.dataset.activeScroll = mode;
   for (const btn of document.querySelectorAll('[data-nav-scroll]')) {
@@ -2764,26 +2769,26 @@ function syncNavScrollSwitch() {
 document.addEventListener('click', event => {
   const navScrollBtn = event.target.closest('[data-nav-scroll]');
   if (!navScrollBtn) return;
-  const targetMode = navScrollBtn.dataset.navScroll === 'xieyi' ? 'xieyi' : 'gongbi';
+  const targetMode = SCROLL_PAGES.includes(navScrollBtn.dataset.navScroll) ? navScrollBtn.dataset.navScroll : 'gongbi';
   if (document.documentElement.dataset.current === 'calendar') {
     flipScrollMode(targetMode);
     return;
   }
   if (xieyiState.mode !== targetMode) {
-    scrollFlipDir = targetMode === 'xieyi' ? 'is-flip-next' : 'is-flip-prev';
+    scrollFlipDir = SCROLL_PAGES.indexOf(targetMode) > SCROLL_PAGES.indexOf(xieyiState.mode) ? 'is-flip-next' : 'is-flip-prev';
     commitXieyi(setScrollMode(xieyiState, targetMode));
   }
   window.SixuRouter?.go('calendar');
 });
 document.addEventListener('sixu:route', event => {
   if (event.detail !== 'calendar') {
-    rolledByMode = { gongbi: true, xieyi: true };
-    coverPaintedByMode = { gongbi: false, xieyi: false };
+    rolledByMode = { gongbi: true, xieyi: true, yuanshan: true };
+    coverPaintedByMode = { gongbi: false, xieyi: false, yuanshan: false };
     return;
   }
-  coverPaintedByMode = { gongbi: false, xieyi: false }; // paint the 山水 when the page is actually entered, even if it was redrawn off screen
+  coverPaintedByMode = { gongbi: false, xieyi: false, yuanshan: false }; // paint the 山水 when the page is actually entered, even if it was redrawn off screen
   window.SixuRouter?.refreshArrows?.();
-  if (calendarResult || xieyiState.mode === 'xieyi') renderCalendar();
+  if (calendarResult || xieyiState.mode !== 'gongbi') renderCalendar();
   (window.requestAnimationFrame || window.setTimeout)(fitCalendar);
   if (!calendarResult && !calendarLoading) computeCalendar();
 });

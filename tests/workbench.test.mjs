@@ -1178,7 +1178,7 @@ test('encrypted recovery code seals in-browser snapshot, survives clear, and res
   assert.match(app.find('#vaultStatus').textContent, /已从加密恢复码还原/);
 });
 
-test('book-flip 画卷 (时序 ↔ 手札), cover on every entry, 远山志 range, 七日烟波, unified 定日/笔墨 & per-day ledger work end-to-end', async t => {
+test('book-flip 画卷 (时序 → 手札 → 远山志), cover on every entry, 七日烟波, 远山志 as page 3, unified 定日/笔墨 & per-day ledger work end-to-end', async t => {
   const app = await imported(t);
   app.window.location.hash = '#/calendar';
   await settle(200);
@@ -1195,18 +1195,18 @@ test('book-flip 画卷 (时序 ↔ 手札), cover on every entry, 远山志 rang
   assert.ok(app.find('.scroll.is-rolled.is-xieyi'), 'xieyi keeps its own rolled cover');
   assert.ok(app.find('.shanshui-xieyi'), 'xieyi renders distinct bamboo-skiff painting');
   assert.match(app.find('#coverHeading').textContent, /竹影随心/);
-  assert.equal(app.window.SixuCalendarFlip.arrows().next, null, 'the next page after 手札卷 is 观澜 (router order)');
+  assert.equal(app.window.SixuCalendarFlip.arrows().next.label, '远山志 · 周月学期', 'page 3 follows 手札卷');
   assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^手札烟水/);
   assert.equal(app.window.SixuCalendarFlip.arrows().prev.label, '时序卷 · 精确排期');
   assert.ok(app.find('.page-dogear.is-prev'), 'dogear corner flips back to 时序卷');
 
-  // Unrolling xieyi opens .xy-layout with vertical .xy-colophon + .xy-grid and records seenDay
+  // Unrolling xieyi opens the full-width week grid (远山志 moved to page 3) and records seenDay
   app.click('[data-scroll-open]');
   await settle(80);
-  assert.ok(app.find('.xy-layout .xy-colophon'), 'vertical 远山志 colophon rendered');
+  assert.equal(app.find('.xy-layout .xy-colophon'), null, '手札卷 has no left 远山志 column any more');
+  assert.equal(app.find('.xy-slot-cap'), null, 'no 有底色 · 余… badge on slot heads');
   assert.ok(app.find('.xy-layout .xy-grid'), 'xieyi grid rendered');
   assert.ok(app.find('.xy-layout .xy-wave svg'), '七日烟波 drawn over the grid');
-  assert.ok(app.find('.xy-colophon .xy-range svg'), '远山志 drawn as a range of peaks');
   assert.ok(app.window.localStorage.getItem('sixu.cover.seenDay'), 'saved once-per-day cover marker');
   assert.doesNotMatch(app.find('.xy-layout').textContent, /未定作息/);
 
@@ -1231,12 +1231,25 @@ test('book-flip 画卷 (时序 ↔ 手札), cover on every entry, 远山志 rang
   app.click('[data-scroll-open]');
   await settle(60);
 
-  // Add 周志 goal in vertical .xy-colophon
-  const goalForm = app.find('[data-xy-goal-form]');
+  // Page 3, 远山志: its own cover, then 周志 / 月志 / 学期志 columns; a 周志 becomes a titled peak
+  assert.equal(app.window.SixuCalendarFlip.step(1), true);
+  await settle(80);
+  assert.ok(app.find('.scroll.is-rolled.is-yuanshan svg.yuanshan'), '远山志 has its own rolled cover');
+  assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^远山志/);
+  assert.match(app.find('.cal-folio-index').textContent, /第 3 \/ 3 页/);
+  assert.equal(app.window.SixuCalendarFlip.arrows().next, null, 'no page after 远山志');
+  app.click('[data-scroll-open]');
+  await settle(60);
+  assert.equal(app.all('.ys-col').length, 3, '周志、月志、学期志');
+  const goalForm = app.find('.ys-col.is-week [data-xy-goal-form]');
   goalForm.querySelector('input[name="title"]').value = '完成本周文献精读';
   goalForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
   await settle(60);
-  assert.match(app.find('.xy-colophon').textContent, /完成本周文献精读/);
+  assert.match(app.find('.ys-col.is-week').textContent, /完成本周文献精读/);
+  assert.match(app.find('.ys-hero').innerHTML, /class="ys-peak-title is-week">完成本周文献精读</);
+  assert.equal(app.window.SixuCalendarFlip.step(-1), true);
+  await settle(80);
+  assert.ok(app.find('.xy-layout .xy-grid'), 'back on 手札卷, still unrolled');
 
   // Add a unified 定日 item in 待办卷 — creates task with slot-specific bounds (NOT 23:59 for 晨/午/晡)
   const beforeTasks = app.stored().tasks.length;
@@ -1334,9 +1347,9 @@ test('book-flip 画卷 (时序 ↔ 手札), cover on every entry, 远山志 rang
   app.set('#vaultCodeBox', code, 'input');
   app.click('#restoreVaultCode');
   await settle(250);
-  assert.match(app.find('.xy-colophon').textContent, /完成本周文献精读/);
-  // the logs come back with the bundle (on a Sunday they sit in next week, so check the restored state, not the shown week)
+  // the goal and the logs come back with the bundle (on a Sunday they sit in next week, so check the restored state, not the shown week)
   const restored = JSON.parse(app.window.localStorage.getItem('sixu.xieyi.v1'));
+  assert.ok(restored.goals.some(g => g.title === '完成本周文献精读'));
   assert.deepEqual(restored.logs.map(l => [l.kind, l.minutes, l.title]).sort(), [['leisure', 30, '操场慢跑'], ['study', 45, '三维视觉阅读']]);
 });
 
