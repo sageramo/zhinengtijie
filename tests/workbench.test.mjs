@@ -1178,7 +1178,7 @@ test('encrypted recovery code seals in-browser snapshot, survives clear, and res
   assert.match(app.find('#vaultStatus').textContent, /已从加密恢复码还原/);
 });
 
-test('book-flip 画卷 (时序 → 手札 → 北辰), cover on every entry, 七日烟波, 北辰 as page 3, unified 定日/笔墨 & per-day ledger work end-to-end', async t => {
+test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七日烟波, 行云卷 as page 3, unified 定日/笔墨 & per-day ledger work end-to-end', async t => {
   const app = await imported(t);
   app.window.location.hash = '#/calendar';
   await settle(200);
@@ -1195,12 +1195,12 @@ test('book-flip 画卷 (时序 → 手札 → 北辰), cover on every entry, 七
   assert.ok(app.find('.scroll.is-rolled.is-xieyi'), 'xieyi keeps its own rolled cover');
   assert.ok(app.find('.shanshui-xieyi'), 'xieyi renders distinct bamboo-skiff painting');
   assert.match(app.find('#coverHeading').textContent, /竹影随心/);
-  assert.equal(app.window.SixuCalendarFlip.arrows().next.label, '北辰 · 周月学期', 'page 3 follows 手札卷');
+  assert.equal(app.window.SixuCalendarFlip.arrows().next.label, '行云卷 · 周月学期', 'page 3 follows 手札卷');
   assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^手札烟水/);
   assert.equal(app.window.SixuCalendarFlip.arrows().prev.label, '时序卷 · 精确排期');
   assert.ok(app.find('.page-dogear.is-prev'), 'dogear corner flips back to 时序卷');
 
-  // Unrolling xieyi opens the full-width week grid (志向 moved to page 3, 北辰) and records seenDay
+  // Unrolling xieyi opens the full-width week grid (志向 moved to page 3, 行云卷) and records seenDay
   app.click('[data-scroll-open]');
   await settle(80);
   assert.equal(app.find('.xy-layout .xy-colophon'), null, '手札卷 has no left goal column any more');
@@ -1231,13 +1231,13 @@ test('book-flip 画卷 (时序 → 手札 → 北辰), cover on every entry, 七
   app.click('[data-scroll-open]');
   await settle(60);
 
-  // Page 3, 北辰: its own cover, then 周志 / 月志 / 学期志 columns; a 周志 becomes a titled star on the outer ring
+  // Page 3, 行云卷: its own cover, then 周志 / 月志 / 学期志 columns; a 周志 becomes a titled low cloud
   assert.equal(app.window.SixuCalendarFlip.step(1), true);
   await settle(80);
-  assert.ok(app.find('.scroll.is-rolled.is-beichen svg.beichen'), '北辰 has its own rolled cover');
-  assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^北辰/);
+  assert.ok(app.find('.scroll.is-rolled.is-xingyun svg.xingyun'), '行云卷 has its own rolled cover');
+  assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^行云/);
   assert.match(app.find('.cal-folio-index').textContent, /第 3 \/ 3 页/);
-  assert.equal(app.window.SixuCalendarFlip.arrows().next, null, 'no page after 北辰');
+  assert.equal(app.window.SixuCalendarFlip.arrows().next, null, 'no page after 行云卷');
   app.click('[data-scroll-open]');
   await settle(60);
   assert.equal(app.all('.ys-col').length, 3, '周志、月志、学期志');
@@ -1246,7 +1246,7 @@ test('book-flip 画卷 (时序 → 手札 → 北辰), cover on every entry, 七
   goalForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
   await settle(60);
   assert.match(app.find('.ys-col.is-week').textContent, /完成本周文献精读/);
-  assert.match(app.find('.ys-hero').innerHTML, /class="bc-title is-week"[^>]*>完成本周文献精读</);
+  assert.match(app.find('.ys-hero').innerHTML, /class="yun-title is-week">完成本周文献精读</);
   assert.equal(app.window.SixuCalendarFlip.step(-1), true);
   await settle(80);
   assert.ok(app.find('.xy-layout .xy-grid'), 'back on 手札卷, still unrolled');

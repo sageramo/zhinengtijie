@@ -10,8 +10,8 @@ import {
   createXieyiState,
   focusCurveMarkup,
   guanlanMarkup,
-  beichenBoardMarkup,
-  beichenSceneMarkup,
+  xingyunBoardMarkup,
+  xingyunSceneMarkup,
   inferSlotFromText,
   itemTier,
   ledgerMarkup,
@@ -101,7 +101,7 @@ test('slotSummary projects real free capacity and busy items per classical perio
   assert.equal(slotSummary(null, MONDAY, SLOTS[0]).label, '');
 });
 
-test('xieyiBoardMarkup renders the full-width week (北辰 is page 3), unified day tasks with duration popover, and per-day ledger strips', () => {
+test('xieyiBoardMarkup renders the full-width week (行云卷 is page 3), unified day tasks with duration popover, and per-day ledger strips', () => {
   let state = setScrollMode(createXieyiState(), 'xieyi');
   state = addGoal(state, { horizon: 'week', periodKey: periodKeyFor('week', MONDAY), title: '梳理智能体闭环' });
   state = addTimeLog(state, { kind: 'study', title: '读控制论论文', minutes: 45, date: '2026-11-11' });
@@ -131,9 +131,9 @@ test('xieyiBoardMarkup renders the full-width week (北辰 is page 3), unified d
   const html = xieyiBoardMarkup({ state, result: fixture.result, start: MONDAY, now: MONDAY + DAY, snapshot: snap, openLogDate: '2026-11-11', openDurTaskId: dayTask.id });
   assert.doesNotMatch(html, /xy-colophon/);
   assert.doesNotMatch(html, /xy-slot-cap/);
-  // 待定 (no day yet) is listed on 北辰, page 3, not in the week grid
+  // 待定 (no day yet) is listed on 行云卷, page 3, not in the week grid
   assert.doesNotMatch(html, /待定文献整理/);
-  assert.match(beichenBoardMarkup({ state, start: MONDAY, now: MONDAY + DAY, snapshot: snap }), /class="ys-pending"[\s\S]*待定文献整理/);
+  assert.match(xingyunBoardMarkup({ state, start: MONDAY, now: MONDAY + DAY, snapshot: snap }), /class="ys-pending"[\s\S]*待定文献整理/);
   assert.match(html, /整理摄影社报名资料/);
   // Scheduled personal task stays visible in 待办卷 with a compact duration pill instead of vanishing!
   assert.match(html, /午间背单词/);
@@ -199,7 +199,7 @@ test('xieyiBoardMarkup renders the full-width week (北辰 is page 3), unified d
   const gl = guanlanMarkup({ state, now: MONDAY + DAY, weekStart: MONDAY, scene: 'dusk', sceneSrc: './assets/study-desk-dusk.webp', snapshot: fixture.snapshot });
   assert.match(gl, /class="gl-panorama"/);
   assert.match(gl, /class="gl-front"/);
-  assert.match(gl, /class="gl-wave-echo"/);
+  assert.equal((gl.match(/class="gl-wave-line/g) || []).length, 15, '十五道水纹');
   assert.match(gl, /class="gl-foam"/);
   assert.match(gl, /class="gl-ridgeline"/);
   assert.match(gl, /本周砚耕 <b>/);
@@ -213,31 +213,36 @@ test('xieyiBoardMarkup renders the full-width week (北辰 is page 3), unified d
   assert.doesNotMatch(blank, /NaN|undefined/);
 });
 
-test('手札烟水 paints exactly the items the 手札卷 grid lists (dayNotes), and 北辰 is a centred star chart (.103)', () => {
+test('手札烟水 paints exactly the items the 手札卷 grid lists (dayNotes), and 行云卷 spreads three layers of clouds (.104)', () => {
   const MON = Date.parse('2026-11-23T00:00:00+08:00');
   const notes = [[{ slot: 'chen', done: false }, { slot: 'wu', done: false }], [], [], [], [], [], [{ slot: 'chen', done: true }, { slot: 'wu', done: false }]];
   const svg = xieyiShanshuiMarkup({ state: normalizeXieyiState({}), snapshot: { tasks: [] }, start: MON, now: MON + 6 * DAY, dayNotes: notes });
   assert.match(svg, /手札烟水：周一2笔，周二0笔，周三0笔，周四0笔，周五0笔，周六0笔，周日2笔/);
   assert.equal((svg.match(/class="xy-blossom"/g) || []).length, 1, 'one 点朱 for the one finished item');
-  // 北辰 (page 3): 北辰 at the centre, 学期志 inner ring, 月志 middle, 周志 outer; one star per goal, done ones 朱
+  // 行云卷 (page 3): 学期志 high clouds, 月志 middle, 周志 low; one cloud per goal, done ones 霞 with a 朱 dot
   let ys = normalizeXieyiState({});
   ys = addGoal(ys, { horizon: 'week', periodKey: periodKeyFor('week', MON), title: '读完一篇论文' });
   ys = addGoal(ys, { horizon: 'term', periodKey: periodKeyFor('term', MON), title: '学完深度学习' });
   ys = toggleGoal(ys, ys.goals[0].id);
-  const scene = beichenSceneMarkup({ state: ys, start: MON, titles: true });
-  assert.match(scene, /北辰：周志、月志、学期志共 2 条，已成 1 条/);
-  assert.equal((scene.match(/class="bc-star is-done"/g) || []).length, 1);
-  assert.equal((scene.match(/class="bc-star is-open is-term"/g) || []).length, 1);
-  assert.match(scene, /class="bc-title is-week is-done"[^>]*>读完一篇论文</);
-  assert.equal((scene.match(/class="bc-tick/g) || []).length, 28, '二十八宿度');
-  // stars sit around the centre, not clustered on one side
-  const xs = [...scene.matchAll(/class="bc-star[^"]*"/g)].length;
-  assert.equal(xs, 2);
-  assert.doesNotMatch(scene, /ys-peak|远山/);
-  // the old page name still opens page 3
-  assert.equal(setScrollMode(normalizeXieyiState({}), 'yuanshan').mode, 'beichen');
-  assert.equal(normalizeXieyiState({ mode: 'yuanshan' }).mode, 'beichen');
-  const page = beichenBoardMarkup({ state: ys, start: MON, now: MON + DAY, snapshot: { tasks: [] } });
+  const scene = xingyunSceneMarkup({ state: ys, start: MON, titles: true });
+  assert.match(scene, /行云：周志、月志、学期志共 2 条，已成 1 条/);
+  assert.equal((scene.match(/class="yun-cloud is-done is-week"/g) || []).length, 1);
+  assert.equal((scene.match(/class="yun-cloud is-open is-term"/g) || []).length, 1);
+  assert.equal((scene.match(/class="yun-cloud is-ghost is-month"/g) || []).length, 1, 'an empty layer keeps a faint cloud');
+  assert.equal((scene.match(/class="yun-seal"/g) || []).length, 1);
+  assert.match(scene, /class="yun-title is-week is-done">读完一篇论文</);
+  assert.doesNotMatch(scene, /ys-peak|远山|北辰|bc-star/);
+  // clouds of one layer spread across the sky instead of crowding the left
+  let wide = normalizeXieyiState({});
+  for (const t of ['一', '二', '三', '四']) wide = addGoal(wide, { horizon: 'week', periodKey: periodKeyFor('week', MON), title: t });
+  const xs = [...xingyunSceneMarkup({ state: wide, start: MON }).matchAll(/class="yun-cloud is-open is-week" transform="translate\(([\d.]+)/g)].map(m => Number(m[1]));
+  assert.equal(xs.length, 4);
+  assert.ok(xs[0] < 250 && xs[3] > 750, `spread: ${xs}`);
+  // the old page names still open page 3
+  assert.equal(setScrollMode(normalizeXieyiState({}), 'yuanshan').mode, 'xingyun');
+  assert.equal(setScrollMode(normalizeXieyiState({}), 'beichen').mode, 'xingyun');
+  assert.equal(normalizeXieyiState({ mode: 'beichen' }).mode, 'xingyun');
+  const page = xingyunBoardMarkup({ state: ys, start: MON, now: MON + DAY, snapshot: { tasks: [] } });
   assert.deepEqual([...page.matchAll(/class="ys-col is-(\w+)"/g)].map(m => m[1]), ['week', 'month', 'term']);
   assert.match(page, /待定 · 未落哪天/);
 });

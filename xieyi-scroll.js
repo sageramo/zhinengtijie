@@ -108,8 +108,8 @@ export function createXieyiState() {
 export function normalizeXieyiState(raw) {
   const base = createXieyiState();
   if (!raw || typeof raw !== 'object') return base;
-  if (['gongbi', 'xieyi', 'beichen'].includes(raw.mode)) base.mode = raw.mode;
-  if (raw.mode === 'yuanshan') base.mode = 'beichen'; // the page's name in .102
+  if (['gongbi', 'xieyi', 'xingyun'].includes(raw.mode)) base.mode = raw.mode;
+  if (raw.mode === 'yuanshan' || raw.mode === 'beichen') base.mode = 'xingyun'; // the page's names in .102 / .103
   if (HORIZON_KEYS.has(raw.goalTab)) base.goalTab = raw.goalTab;
   if (raw.slots && typeof raw.slots === 'object' && !Array.isArray(raw.slots)) {
     const cleanSlots = {};
@@ -235,8 +235,8 @@ export function periodKeyFor(horizon, weekStartMs) {
 }
 
 export function setScrollMode(state, mode) {
-  const page = mode === 'yuanshan' ? 'beichen' : mode;
-  return ['gongbi', 'xieyi', 'beichen'].includes(page) ? { ...state, mode: page } : state;
+  const page = mode === 'yuanshan' || mode === 'beichen' ? 'xingyun' : mode;
+  return ['gongbi', 'xieyi', 'xingyun'].includes(page) ? { ...state, mode: page } : state;
 }
 
 export function setGoalTab(state, goalTab) {
@@ -599,7 +599,7 @@ export function focusCurveMarkup({ state, result, start, now = Date.now(), snaps
 }
 
 /**
- * 将统一事项池投影到手札卷四时格与北辰页的待定队列。
+ * 将统一事项池投影到手札卷四时格与行云页的待定队列。
  * 互为表里：个人任务无论是否填预计用时都留在手札卷对应时段中，有预计用时则同步排入时序卷。
  */
 export function weekDayItems(snapshot, state, weekStartMs) {
@@ -689,7 +689,7 @@ const DUR_PRESETS = [
 ];
 
 /**
- * 渲染「手札 · 四时手卷」：七日烟波 + 七日四时格 + 每日底部学休账条（志向在画卷第三页「北辰」）。
+ * 渲染「手札 · 四时手卷」：七日烟波 + 七日四时格 + 每日底部学休账条（志向在画卷第三页「行云」）。
  */
 export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snapshot = null, openLogDate = '', openDurTaskId = '' } = {}) {
   const days = Array.from({ length: 7 }, (_, idx) => start + idx * DAY);
@@ -804,9 +804,9 @@ export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snaps
 }
 
 // ==== 观澜 · 专注与学休（.99）=======================================================================
-// 一页独立的「专注曲线」（.103 起为水）：本周七日砚耕化作石青潮头，浪身有层层水纹、浪顶卷起白沫；
-// 闲暇是贴着潮脚的赭色浅浪；上周潮势以虚线对照。右侧「四周潮势」把近四周叠成波线，左侧是案头伴读的入口。
-// 时序卷是山、手札卷是竹与烟水、北辰是星，观澜是水，四页各有其象。
+// 一页独立的「专注曲线」（.104 起为线描水纹，取马远《水图》之意）：十五道细线层层推涌，浪头落在每日正中，
+// 砚耕越久浪起越高，浪顶几笔卷沫；闲暇是水面上的赭色波光；上周潮势以虚线对照。右侧「四周潮势」把近四周叠成波线，左侧是案头伴读的入口。
+// 时序卷是山、手札卷是竹与烟水、行云是天上的云，观澜是水，四页各有其象。
 
 const GL_W = 1200;
 const GL_H = 440;
@@ -859,90 +859,92 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
 
   const x0 = 150;
   const step = (GL_W - 300) / 6;
-  const SEA = GL_H - 70; // 潮水之底；其下留一条宣纸写日名
-  const SWELL = 300; // 静水面
-  // 无记录时，潮以一道静静的示意浪形出现，等第一炷香把它推高。
+  const SURFACE = 286; // 静水面（最上一道水纹的基线）
+  const LINES = 15;
+  const GAP = 7;
+  const SEA = SURFACE + (LINES - 1) * GAP + 8; // 水纹最下沿；其下留一条宣纸写日名
+  // 无记录时，水以一道静静的示意波纹出现，等第一炷香把它推高。
   const shown = empty ? [22, 34, 26, 44, 30, 38, 24] : study;
   const shownMax = empty ? 60 : max;
-  /** 七日数值 → 一道涌浪：背坡缓、前坡陡，浪头向前探出（浪唇），浪间有谷，首尾落回静水面。 */
-  const wavePts = (values, vmax, { base = SWELL, amp = 200, floor = 8, lean = 0.12 } = {}) => {
-    const h = v => (v > 0 ? Math.max(floor + 10, (v / vmax) * amp) : floor);
-    const hs = values.map(h);
-    const pts = [{ x: 20, y: base }, { x: x0 - step * 0.62, y: base - floor * 0.6 }];
-    hs.forEach((hv, i) => {
-      const cx = x0 + i * step;
-      pts.push({ x: cx - step * 0.32, y: base - hv * 0.46 });
-      pts.push({ x: cx + step * lean * 0.5, y: base - hv });
-      pts.push({ x: cx + step * (lean + 0.06), y: base - hv * 0.86 });
-      pts.push({ x: cx + step * (lean + 0.12), y: base - hv * 0.4 });
-      if (i < hs.length - 1) pts.push({ x: cx + step * 0.5, y: base - Math.min(hv, hs[i + 1]) * 0.1 });
-    });
-    pts.push({ x: x0 + 6 * step + step * 0.62, y: base - floor * 0.6 }, { x: GL_W - 20, y: base });
-    return pts;
+  /** 每日数值在横向上平滑过渡（余弦插值），日与日之间不出现台阶。 */
+  const field = (values, vmax, amp, floor) => x => {
+    const t = Math.min(6, Math.max(0, (x - x0) / step));
+    const i = Math.min(5, Math.floor(t));
+    const f = (1 - Math.cos((t - i) * Math.PI)) / 2;
+    const v = values[i] * (1 - f) + values[i + 1] * f;
+    const edge = Math.min(1, Math.max(0, Math.min(x - 30, GL_W - 30 - x) / (step * 0.9)));
+    return (floor + (v / vmax) * amp) * edge;
   };
-  const front = wavePts(shown, shownMax);
-  const frontLine = freeCurvePath(front);
-  const frontArea = `${frontLine} L${GL_W - 20} ${SEA} L20 ${SEA} Z`;
-  // 水纹：浪身里一层层回环的细线，越往下越平（海水纹的画法）。
-  const echoes = [1, 2, 3, 4, 5].map(k => {
-    const pts = front.map(p => ({ x: p.x, y: SWELL + (p.y - SWELL) * (1 - k * 0.17) + k * 13 }));
-    return `<path d="${freeCurvePath(pts)}" class="gl-wave-echo" style="opacity:${(0.62 - k * 0.09).toFixed(2)}"/>`;
-  }).join('');
-  // 浪花：每个有砚耕的浪头卷起一朵白沫。
+  const A = field(shown, shownMax, 168, 7);
+  /** 一道水纹：浪头落在每日正中；越往下的纹越平，且相位逐层后移，层层叠叠像马远《水图》里推涌的水。 */
+  const waveLine = (k, amp = A, base = SURFACE + k * GAP, lag = 0.022) => {
+    const decay = Math.max(0.1, 1 - k * 0.068);
+    let d = '';
+    for (let x = 24; x <= GL_W - 24; x += 5) {
+      const phase = ((x - x0) / step) * Math.PI * 2 - k * lag * Math.PI * 2;
+      const crest = Math.pow((1 + Math.cos(phase)) / 2, 2.6); // 尖顶宽谷：浪头层层套叠，像海水纹
+      const lean = Math.sin(phase) * 0.1;                     // 浪头微向前倾
+      const ripple = Math.sin(x * 0.05 + k * 1.7) * 2.4 * (1 - crest) * (k ? 1 : 0.5); // 谷里细碎的涟漪
+      const y = base - amp(x) * decay * (crest + lean * crest) + ripple;
+      d += `${d ? 'L' : 'M'}${x} ${y.toFixed(1)}`;
+    }
+    return d;
+  };
+  const lines = Array.from({ length: LINES }, (_, k) => `<path d="${waveLine(k)}" class="gl-wave-line${k === 0 ? ' is-crest' : ''}" style="opacity:${(k === 0 ? 1 : 0.78 - k * 0.042).toFixed(2)};stroke-width:${(k === 0 ? 2.2 : Math.max(0.7, 1.5 - k * 0.06)).toFixed(2)}"/>`).join('');
+  // 浪身一层很淡的石青水色，只为让线有所依托。
+  const crestPath = waveLine(0);
+  const body = `${crestPath} L${GL_W - 24} ${SEA} L24 ${SEA} Z`;
+  // 浪花：有砚耕的浪头，以几笔卷曲的细线和水沫点出。
   const foam = shown.map((v, i) => {
     if (!(v > 0)) return '';
-    const crest = front[3 + i * 5];
-    const s = Math.min(1.3, 0.75 + (v / shownMax) * 0.6);
-    return `<g class="gl-foam${empty ? ' is-empty' : ''}" transform="translate(${crest.x.toFixed(1)} ${(crest.y + 2).toFixed(1)}) scale(${s.toFixed(2)})"><path d="M-26 6C-16 -4 4 -6 16 2C26 9 25 24 16 26C9 28 5 21 9 17C12 14 16 16 15 19"/><path d="M-30 14C-20 8 -8 8 2 12" class="gl-foam-line"/><circle cx="24" cy="-3" r="2.2"/><circle cx="30" cy="5" r="1.5"/><circle cx="6" cy="-9" r="1.6"/></g>`;
+    const x = x0 + i * step;
+    const y = SURFACE - A(x);
+    const s = Math.min(1.25, 0.7 + (v / shownMax) * 0.6);
+    return `<g class="gl-foam${empty ? ' is-empty' : ''}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)})"><path d="M-14 3C-8 -7 6 -9 13 -1C18 5 14 12 8 11C4 10 4 6 7 5"/><path d="M-26 9C-18 3 -10 2 -4 4"/><circle cx="20" cy="-8" r="1.8"/><circle cx="26" cy="-2" r="1.3"/><circle cx="-2" cy="-14" r="1.4"/><circle cx="9" cy="-17" r="1"/></g>`;
   }).join('');
-  const ghost = wavePts(last.map(d => d.study), max, { floor: 14 });
-  const ghostLine = freeCurvePath(ghost);
-  // 远海：天边一道很浅的长涌。
-  const farLine = freeCurvePath(Array.from({ length: 13 }, (_, i) => ({ x: 20 + i * ((GL_W - 40) / 12), y: SWELL - 64 - (i % 2 ? 10 : 0) - ((i * 37) % 7) })));
-  const farArea = `${farLine} L${GL_W - 20} ${SWELL} L20 ${SWELL} Z`;
-
-  // 闲暇：贴着潮脚的一道赭色浅浪。
+  const ghost = lastTotal ? `<path d="${waveLine(0, field(last.map(d => d.study), max, 168, 7))}" class="gl-ghost-line"/>` : '';
+  // 闲暇：浪谷水面上的赭色波光，一道道短横；日闲越多，波光越多越长。
   const leisureMax = Math.max(45, ...leisure);
-  const reflPts = wavePts(leisure, leisureMax, { base: SEA, amp: 70, floor: 3, lean: 0.18 });
-  const reflLine = freeCurvePath(reflPts);
-  const reflArea = `${reflLine} L${GL_W - 20} ${SEA} L20 ${SEA} Z`;
+  const glints = leisure.map((v, i) => {
+    if (!(v > 0)) return '';
+    const n = Math.max(2, Math.round((v / leisureMax) * 7));
+    const cx = x0 + i * step;
+    return Array.from({ length: n }, (_, j) => {
+      const r = (((i + 3) * 9301 + j * 49297) % 233280) / 233280;
+      const y = SEA - 6 - j * 9;
+      const len = (18 + (v / leisureMax) * 46) * (1 - j * 0.08) * (0.7 + r * 0.5);
+      const x = cx + (r - 0.5) * step * 0.4;
+      return `<line x1="${(x - len / 2).toFixed(1)}" y1="${y}" x2="${(x + len / 2).toFixed(1)}" y2="${y}" style="opacity:${(0.85 - j * 0.09).toFixed(2)}"/>`;
+    }).join('');
+  }).join('');
 
   const peakIdx = study.reduce((best, v, i) => (v > study[best] ? i : best), 0);
   const peakX = x0 + peakIdx * step;
-  const peakPt = front[3 + peakIdx * 5];
+  const peakY = SURFACE - A(peakX);
   const peakSeal = !empty && study[peakIdx] > 0
-    ? `<g class="gl-peak-seal" transform="translate(${peakX.toFixed(1)} ${Math.max(46, peakPt.y - 40).toFixed(1)})"><rect x="-38" y="-15" width="76" height="26" rx="3"/><text y="3">${minutesLabel(study[peakIdx])}</text></g>`
+    ? `<g class="gl-peak-seal" transform="translate(${peakX.toFixed(1)} ${Math.max(40, peakY - 40).toFixed(1)})"><rect x="-38" y="-15" width="76" height="26" rx="3"/><text y="3">${minutesLabel(study[peakIdx])}</text></g>`
     : '';
   const sunX = todayIdx >= 0 ? x0 + todayIdx * step : -1;
   const sun = todayIdx >= 0
-    ? `<g class="gl-sun"><circle cx="${sunX.toFixed(1)}" cy="64" r="34" class="gl-sun-halo"/><circle cx="${sunX.toFixed(1)}" cy="64" r="15" class="gl-sun-disc"/></g>`
+    ? `<g class="gl-sun"><circle cx="${sunX.toFixed(1)}" cy="58" r="30" class="gl-sun-halo"/><circle cx="${sunX.toFixed(1)}" cy="58" r="13" class="gl-sun-disc"/></g>`
     : '';
   const dayVal = d => (d.study || d.leisure ? `${d.study ? `学 ${minutesLabel(d.study)}` : ''}${d.study && d.leisure ? ' · ' : ''}${d.leisure ? `休 ${minutesLabel(d.leisure)}` : ''}` : '—');
-  const dayLabels = daily.map((d, i) => `<g class="gl-day${i === todayIdx ? ' is-today' : ''}"><text x="${(x0 + i * step).toFixed(1)}" y="${GL_H - 40}" class="gl-day-name">${d.weekday.replace('周', '')}</text><text x="${(x0 + i * step).toFixed(1)}" y="${GL_H - 16}" class="gl-day-val">${dayVal(d)}</text></g>`).join('');
+  const dayLabels = daily.map((d, i) => `<g class="gl-day${i === todayIdx ? ' is-today' : ''}"><text x="${(x0 + i * step).toFixed(1)}" y="${GL_H - 32}" class="gl-day-name">${d.weekday.replace('周', '')}</text><text x="${(x0 + i * step).toFixed(1)}" y="${GL_H - 10}" class="gl-day-val">${dayVal(d)}</text></g>`).join('');
   const summary = `本周七日砚耕：${daily.map(d => `${d.weekday}${minutesLabel(d.study)}`).join('，')}；闲暇共${minutesLabel(leisureTotal)}。`;
 
   const hero = `<svg class="gl-panorama" viewBox="0 0 ${GL_W} ${GL_H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHTML(summary)}">
     <defs>
-      <linearGradient id="glSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6ece8"/><stop offset=".7" stop-color="#f4eddf"/><stop offset="1" stop-color="#efe5d1"/></linearGradient>
-      <linearGradient id="glFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4660"/><stop offset=".45" stop-color="#245a6a"/><stop offset=".8" stop-color="#2c6a68" stop-opacity=".9"/><stop offset="1" stop-color="#5f9a83" stop-opacity=".75"/></linearGradient>
-      <linearGradient id="glFar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9db4b6" stop-opacity=".42"/><stop offset="1" stop-color="#d9e2dc" stop-opacity=".2"/></linearGradient>
-      <linearGradient id="glRefl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98a52" stop-opacity=".85"/><stop offset="1" stop-color="#b8743f" stop-opacity=".55"/></linearGradient>
-      <filter id="glWash" x="-5%" y="-10%" width="110%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".012 .06" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter>
+      <linearGradient id="glSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef0ea"/><stop offset=".7" stop-color="#f5eee1"/><stop offset="1" stop-color="#f1e7d4"/></linearGradient>
+      <linearGradient id="glBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c6a68" stop-opacity=".16"/><stop offset="1" stop-color="#1d4660" stop-opacity=".05"/></linearGradient>
       <filter id="glPaper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="5"/><feColorMatrix values="0 0 0 0 .4  0 0 0 0 .36  0 0 0 0 .28  0 0 0 .05 0"/></filter>
-      <filter id="glBlur" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="14"/></filter>
-      <clipPath id="glBody"><path d="${frontArea}"/></clipPath>
     </defs>
     <rect width="${GL_W}" height="${GL_H}" fill="url(#glSky)"/>
     ${sun}
-    <path d="${farArea}" fill="url(#glFar)" filter="url(#glWash)"/>
-    <g class="gl-mists" filter="url(#glBlur)"><ellipse class="gl-mist m1" cx="300" cy="${SWELL - 40}" rx="220" ry="18"/><ellipse class="gl-mist m2" cx="860" cy="${SWELL - 60}" rx="260" ry="16"/></g>
-    ${lastTotal ? `<path d="${ghostLine}" class="gl-ghost-line"/>` : ''}
-    <path d="${frontArea}" fill="url(#glFront)" filter="url(#glWash)" class="gl-front${empty ? ' is-empty' : ''}"/>
-    <g clip-path="url(#glBody)" class="gl-echoes${empty ? ' is-empty' : ''}">${echoes}</g>
-    <path d="${frontLine}" class="gl-front-line${empty ? ' is-empty' : ''}"/>
+    <path d="${body}" fill="url(#glBody)" class="gl-front${empty ? ' is-empty' : ''}"/>
+    ${ghost}
+    <g class="gl-waves${empty ? ' is-empty' : ''}">${lines}</g>
+    ${leisureTotal ? `<g class="gl-refl gl-glints">${glints}</g>` : ''}
     ${foam}
-    ${leisureTotal ? `<path d="${reflArea}" fill="url(#glRefl)" class="gl-refl"/><path d="${reflLine}" class="gl-refl-line"/>` : ''}
-    <line x1="20" y1="${SEA}" x2="${GL_W - 20}" y2="${SEA}" class="gl-horizon"/>
     ${peakSeal}
     ${dayLabels}
     ${empty ? `<text x="${GL_W / 2}" y="104" class="gl-empty-note">开一炷香，潮自起</text>` : ''}
@@ -1035,7 +1037,7 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
   return `<div class="guanlan${empty ? ' is-empty' : ''}">
     <section class="gl-hero" aria-labelledby="glHeading">
       <header class="gl-head"><div><p class="gl-eyebrow">观 澜 · 七 日 学 休</p><div id="glHeading" class="gl-headline">${headline}</div></div>
-        <ul class="gl-legend" aria-label="图例"><li class="is-peak">石青潮头 · 每日砚耕</li><li class="is-refl">赭色浅浪 · 每日闲暇</li>${lastTotal ? '<li class="is-ghost">虚线 · 上周潮势</li>' : ''}<li class="is-sun">朱日 · 今天</li></ul>
+        <ul class="gl-legend" aria-label="图例"><li class="is-peak">石青水纹 · 每日砚耕</li><li class="is-refl">赭色波光 · 每日闲暇</li>${lastTotal ? '<li class="is-ghost">虚线 · 上周潮势</li>' : ''}<li class="is-sun">朱日 · 今天</li></ul>
       </header>
       <div class="gl-stage">${hero}</div>
     </section>
@@ -1051,16 +1053,17 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
   </div>`;
 }
 
-// ==== 北辰 · 画卷第三页（.103）====================================================================
-// 「为政以德，譬如北辰，居其所而众星共之」：北辰居中，志向为星。学期志在内环、月志在中环、周志在外环；
-// 已成之星点朱发光。封面与卷面共用这幅星盘（卷面在星旁题写志名），卷面下方三栏题写、勾成、删改，另列「待定 · 未落哪天」。
+// ==== 行云 · 画卷第三页（.104）====================================================================
+// 山水、烟水都在地上，志向在其上：一片天，三层祥云。学期志是最高最远的云，月志居中，周志是低而近的云；
+// 每条志向一朵如意云头，未成者白云勾青线，已成者染作霞云、钤一点朱。云从左向右「行」，各层错开排布，
+// 不会挤在一边。封面与卷面共用这片天（卷面在云下题写志名），卷面下方三栏题写、勾成、删改，另列「待定 · 未落哪天」。
 
-const BC_W = 1000;
-const BC_H = 420;
-const BC_RINGS = [
-  { key: 'week', name: '周志', r: 168, size: 6, offset: 18, label: '外环' },
-  { key: 'month', name: '月志', r: 116, size: 7, offset: -32, label: '中环' },
-  { key: 'term', name: '学期志', r: 64, size: 8, offset: 64, label: '内环' },
+const YUN_W = 1000;
+const YUN_H = 420;
+const YUN_LAYERS = [
+  { key: 'week', name: '周志', label: '低云', y: 322, scale: 1.3, max: 6, shift: 0 },
+  { key: 'month', name: '月志', label: '中云', y: 196, scale: 1.06, max: 5, shift: 0.32 },
+  { key: 'term', name: '学期志', label: '高云', y: 90, scale: 0.84, max: 4, shift: 0.62 },
 ];
 
 function goalsFor(state, horizon, start) {
@@ -1068,106 +1071,77 @@ function goalsFor(state, horizon, start) {
   return (state.goals || []).filter(g => g.horizon === horizon && g.periodKey === key);
 }
 
-export function beichenSceneMarkup({ state, start, now = Date.now(), id = 'bc', titles = false } = {}) {
-  // 北辰居中；学期志在内环、月志在中环、周志在外环。每条志向一颗星：已成者点朱发光，未成者墨圈；
-  // 同环之星以细线相连成宿，各星以虚线遥拱北辰（众星共之）。外圈刻二十八道宿度。
-  const CX = BC_W / 2;
-  const CY = 212;
-  const rand = (i, k) => ((((i + 7) * 9301 + k * 49297) % 233280) / 233280);
-  const dust = Array.from({ length: 150 }, (_, i) => {
-    const x = (rand(i, 1) * 3 - 1) * BC_W;
-    const y = rand(i, 2) * BC_H;
-    if (Math.hypot(x - CX, y - CY) < BC_RINGS[0].r + 30) return '';
-    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(0.6 + rand(i, 3) * 1.3).toFixed(2)}" class="bc-dust"/>`;
-  }).join('');
-  const outer = BC_RINGS[0].r + 26;
-  const ticks = Array.from({ length: 28 }, (_, i) => {
-    const a = (i / 28) * Math.PI * 2 - Math.PI / 2;
-    const r1 = outer;
-    const r2 = outer + (i % 7 === 0 ? 12 : 6);
-    return `<line x1="${(CX + Math.cos(a) * r1).toFixed(1)}" y1="${(CY + Math.sin(a) * r1).toFixed(1)}" x2="${(CX + Math.cos(a) * r2).toFixed(1)}" y2="${(CY + Math.sin(a) * r2).toFixed(1)}" class="bc-tick${i % 7 === 0 ? ' is-major' : ''}"/>`;
-  }).join('');
-  const placed = [];
-  const rings = BC_RINGS.map(ring => {
-    const goals = goalsFor(state, ring.key, start).slice(0, 9);
-    const circle = `<circle cx="${CX}" cy="${CY}" r="${ring.r}" class="bc-ring is-${ring.key}${goals.length ? '' : ' is-empty'}"/>`;
-    if (!goals.length) return circle;
-    const offset = ring.offset * Math.PI / 180;
-    const pts = goals.map((g, i) => {
-      const a = offset + (i / goals.length) * Math.PI * 2 - Math.PI / 2;
-      return { g, a, x: CX + Math.cos(a) * ring.r, y: CY + Math.sin(a) * ring.r };
+// 一朵如意云头：几团相叠的圆作云身（先描边、再填色，只留外轮廓），身上两个回卷的云纹，身后一缕行云的尾气。
+const YUN_PUFFS = [[-40, 6, 15], [-20, -6, 20], [4, -11, 23], [28, -3, 19], [44, 8, 13], [-6, 9, 17], [22, 10, 15]];
+function yunCloud(x, y, s, cls, bodyFill = '') {
+  const puffs = YUN_PUFFS.map(([dx, dy, r]) => `<circle cx="${dx}" cy="${dy}" r="${r}"/>`).join('');
+  const curl = (cx, cy, r) => `M${cx + r} ${cy}A${r} ${r} 0 1 0 ${cx - r} ${cy}A${r * 0.62} ${r * 0.62} 0 0 0 ${cx + r * 0.24} ${cy}`;
+  return `<g class="yun-cloud ${cls}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)})">
+    <path class="yun-tail" d="M-44 17C-70 21 -96 13 -128 18"/><path class="yun-tail is-thin" d="M-40 22C-60 28 -80 25 -100 28"/>
+    <g class="yun-edge">${puffs}</g><g class="yun-body"${bodyFill ? ` fill="${bodyFill}"` : ''}>${puffs}</g>
+    <path class="yun-curl" d="${curl(-20, -4, 9)}"/><path class="yun-curl" d="${curl(6, -9, 11)}"/><path class="yun-curl is-small" d="${curl(30, -1, 7)}"/>
+  </g>`;
+}
+
+export function xingyunSceneMarkup({ state, start, now = Date.now(), id = 'yun', titles = false } = {}) {
+  const clouds = [];
+  const labels = [];
+  YUN_LAYERS.forEach(layer => {
+    const goals = goalsFor(state, layer.key, start).slice(0, layer.max);
+    const slots = Math.max(goals.length, 1);
+    const span = YUN_W - 160;
+    const gap = span / slots;
+    if (!goals.length) {
+      const x = 80 + span * (0.3 + layer.shift * 0.6);
+      clouds.push(yunCloud(x, layer.y, layer.scale, `is-ghost is-${layer.key}`));
+      return;
+    }
+    goals.forEach((g, i) => {
+      // 每层整体错开，层内略有高低，像风里行进的云阵。
+      const x = 80 + gap * (i + 0.5) + (goals.length > 1 ? (layer.shift - 0.3) * gap * 0.5 : 0);
+      const y = layer.y + (i % 2 ? -10 : 8) * layer.scale;
+      clouds.push(yunCloud(x, y, layer.scale, `${g.done ? 'is-done' : 'is-open'} is-${layer.key}`, g.done ? `url(#${id}-xia)` : ''));
+      if (g.done) clouds.push(`<circle cx="${(x + 30 * layer.scale).toFixed(1)}" cy="${(y - 22 * layer.scale).toFixed(1)}" r="${(4.5 * layer.scale + 1).toFixed(1)}" class="yun-seal"/>`);
+      if (titles) {
+        const text = String(g.title || '').slice(0, Math.max(6, Math.floor(gap / 15)));
+        labels.push(`<text x="${x.toFixed(1)}" y="${(y + 40 * layer.scale + 8).toFixed(1)}" class="yun-title is-${layer.key}${g.done ? ' is-done' : ''}">${escapeHTML(text)}</text>`);
+      }
     });
-    const spokes = pts.map(p => `<line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${CX}" y2="${CY}" class="bc-spoke"/>`).join('');
-    const links = pts.length > 1 ? `<polyline points="${[...pts, ...(pts.length > 2 ? [pts[0]] : [])].map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" class="bc-link is-${ring.key}"/>` : '';
-    const stars = pts.map(p => {
-      const star = p.g.done
-        ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${ring.size * 2.4}" class="bc-glow"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${ring.size}" class="bc-star is-done"/>`
-        : `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${ring.size}" class="bc-star is-open is-${ring.key}"/>`;
-      placed.push({ ...p, ring });
-      return star;
-    }).join('');
-    return `${circle}${spokes}${links}${stars}`;
-  }).join('');
-  // 题名：先试星外侧，再试上、下、内侧，取第一处不与已题之名、诸星和北辰相撞的位置。
-  const boxes = placed.map(p => ({ x0: p.x - p.ring.size - 2, x1: p.x + p.ring.size + 2, y0: p.y - p.ring.size - 2, y1: p.y + p.ring.size + 2 }));
-  boxes.push({ x0: CX - 24, x1: CX + 24, y0: CY - 16, y1: CY + 36 });
-  const hit = b => boxes.some(o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
-  const titleMarks = !titles ? '' : placed.map(p => {
-    const text = String(p.g.title || '').slice(0, 12);
-    const fs = p.ring.key === 'term' ? 13 : 14;
-    const w = text.length * fs * 1.08;
-    const gap = p.ring.size + 8;
-    const out = Math.cos(p.a) >= 0 ? 1 : -1;
-    const tries = [
-      { x: p.x + out * gap, y: p.y + 5, anchor: out > 0 ? 'start' : 'end' },
-      { x: p.x, y: p.y - gap - 2, anchor: 'middle' },
-      { x: p.x, y: p.y + gap + 12, anchor: 'middle' },
-      { x: p.x - out * gap, y: p.y + 5, anchor: out > 0 ? 'end' : 'start' },
-    ];
-    const boxFor = t => {
-      const x0 = t.anchor === 'start' ? t.x : t.anchor === 'end' ? t.x - w : t.x - w / 2;
-      return { x0: x0 - 3, x1: x0 + w + 3, y0: t.y - fs, y1: t.y + 4 };
-    };
-    const pick = tries.find(t => !hit(boxFor(t))) || tries[0];
-    boxes.push(boxFor(pick));
-    return `<text x="${pick.x.toFixed(1)}" y="${pick.y.toFixed(1)}" text-anchor="${pick.anchor}" class="bc-title is-${p.ring.key}${p.g.done ? ' is-done' : ''}">${escapeHTML(text)}</text>`;
-  }).join('');
-  const all = BC_RINGS.flatMap(ring => goalsFor(state, ring.key, start));
+  });
+  const bands = YUN_LAYERS.map(layer => `<g class="yun-band"><line x1="22" y1="${layer.y}" x2="40" y2="${layer.y}"/><text x="22" y="${layer.y - 8}">${layer.name}</text></g>`).join('');
+  // 风：几道很长的细线贯穿画面，是「行」的方向。
+  const winds = [[150, 0.2], [262, 0.5], [372, 0.3]].map(([y, o], i) => `<path class="yun-wind" style="opacity:${o}" d="M${-YUN_W * 0.5} ${y}C${YUN_W * 0.2} ${y - 18 - i * 6} ${YUN_W * 0.6} ${y + 16} ${YUN_W * 1.5} ${y - 6}"/>`).join('');
+  const all = YUN_LAYERS.flatMap(layer => goalsFor(state, layer.key, start));
   const done = all.filter(g => g.done).length;
-  const summary = `北辰：周志、月志、学期志共 ${all.length} 条，已成 ${done} 条。`;
-  const pole = 'M0 -13Q1.6 -1.6 13 0Q1.6 1.6 0 13Q-1.6 1.6 -13 0Q-1.6 -1.6 0 -13Z';
-  return `<svg class="beichen" viewBox="0 0 ${BC_W} ${BC_H}" preserveAspectRatio="xMidYMid meet" overflow="visible" role="img" aria-label="${escapeHTML(summary)}">
+  const summary = `行云：周志、月志、学期志共 ${all.length} 条，已成 ${done} 条。`;
+  return `<svg class="xingyun" viewBox="0 0 ${YUN_W} ${YUN_H}" preserveAspectRatio="xMidYMid meet" overflow="visible" role="img" aria-label="${escapeHTML(summary)}">
     <defs>
-      <radialGradient id="${id}-sky" cx="50%" cy="50%" r="40%"><stop offset="0" stop-color="#f6f1e5"/><stop offset=".7" stop-color="#ece5d4"/><stop offset="1" stop-color="#ded8c6"/></radialGradient>
-      <radialGradient id="${id}-pole" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#e9c77b" stop-opacity=".75"/><stop offset="1" stop-color="#e9c77b" stop-opacity="0"/></radialGradient>
-      <filter id="${id}-blur" x="-10%" y="-80%" width="120%" height="260%"><feGaussianBlur stdDeviation="16"/></filter>
-      <filter id="${id}-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="23"/><feColorMatrix values="0 0 0 0 .4  0 0 0 0 .36  0 0 0 0 .28  0 0 0 .05 0"/></filter>
+      <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d7e4e2"/><stop offset=".45" stop-color="#ebeee6"/><stop offset=".8" stop-color="#f5ecdc"/><stop offset="1" stop-color="#f1e2c9"/></linearGradient>
+      <radialGradient id="${id}-glow" cx="78%" cy="18%" r="45%"><stop offset="0" stop-color="#f3cfa0" stop-opacity=".55"/><stop offset="1" stop-color="#f3cfa0" stop-opacity="0"/></radialGradient>
+      <linearGradient id="${id}-xia" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe7cf"/><stop offset="1" stop-color="#eeb990"/></linearGradient>
+      <filter id="${id}-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="31"/><feColorMatrix values="0 0 0 0 .4  0 0 0 0 .36  0 0 0 0 .28  0 0 0 .05 0"/></filter>
     </defs>
-    <rect x="${-BC_W}" y="-60" width="${BC_W * 3}" height="${BC_H + 120}" fill="url(#${id}-sky)"/>
-    <ellipse cx="${CX}" cy="${CY + 10}" rx="${BC_W * 1.1}" ry="40" transform="rotate(-9 ${CX} ${CY})" class="bc-river" filter="url(#${id}-blur)"/>
-    <ellipse cx="${CX}" cy="${CY}" rx="${BC_W * 0.5}" ry="132" transform="rotate(-9 ${CX} ${CY})" class="bc-ecliptic"/>
-    ${dust}
-    <circle cx="${CX}" cy="${CY}" r="${outer}" class="bc-rim"/>${ticks}
-    ${rings}
-    <circle cx="${CX}" cy="${CY}" r="34" fill="url(#${id}-pole)"/>
-    <path d="${pole}" transform="translate(${CX} ${CY})" class="bc-pole"/>
-    <text x="${CX}" y="${CY + 30}" class="bc-pole-name">北辰</text>
-    ${titleMarks}
-    <g class="ss-seal is-beichen" transform="translate(${BC_W - 58} 26)"><rect width="30" height="44" rx="3"/><text x="15" y="19">北</text><text x="15" y="37">辰</text></g>
-    <rect x="${-BC_W}" y="-60" width="${BC_W * 3}" height="${BC_H + 120}" filter="url(#${id}-paper)" pointer-events="none"/>
+    <rect x="${-YUN_W}" y="-60" width="${YUN_W * 3}" height="${YUN_H + 120}" fill="url(#${id}-sky)"/>
+    <rect x="${-YUN_W}" y="-60" width="${YUN_W * 3}" height="${YUN_H + 120}" fill="url(#${id}-glow)"/>
+    ${winds}
+    ${bands}
+    <g class="yun-clouds">${clouds.join('')}</g>
+    ${labels.join('')}
+    <g class="ss-seal is-xingyun" transform="translate(${YUN_W - 58} 26)"><rect width="30" height="44" rx="3"/><text x="15" y="19">行</text><text x="15" y="37">云</text></g>
+    <rect x="${-YUN_W}" y="-60" width="${YUN_W * 3}" height="${YUN_H + 120}" filter="url(#${id}-paper)" pointer-events="none"/>
   </svg>`;
 }
 
-export function beichenCoverMeta(state, start) {
-  const all = BC_RINGS.flatMap(ring => goalsFor(state, ring.key, start));
+export function xingyunCoverMeta(state, start) {
+  const all = YUN_LAYERS.flatMap(ring => goalsFor(state, ring.key, start));
   if (!all.length) return '';
   return `${all.filter(g => g.done).length} / ${all.length} 已成`;
 }
 
-export function beichenBoardMarkup({ state, start, now = Date.now(), snapshot = null } = {}) {
+export function xingyunBoardMarkup({ state, start, now = Date.now(), snapshot = null } = {}) {
   const todayYmd = dateStr(now);
   const targetDropDate = Array.from({ length: 7 }, (_, i) => dateStr(start + i * DAY)).includes(todayYmd) ? todayYmd : dateStr(start);
-  const columns = BC_RINGS.map(layer => {
+  const columns = YUN_LAYERS.map(layer => {
     const horizon = GOAL_HORIZONS.find(h => h.key === layer.key);
     const pKey = periodKeyFor(layer.key, start);
     const goals = goalsFor(state, layer.key, start);
@@ -1197,7 +1171,7 @@ export function beichenBoardMarkup({ state, start, now = Date.now(), snapshot = 
     ${pendingTasks.length ? `<ul>${pendingTasks.slice(0, 12).map(t => `<li><span>${escapeHTML(t.title)}</span><button type="button" class="xy-goal-drop" data-xy-pending-drop="${escapeHTML(t.id)}">落今日</button></li>`).join('')}</ul>` : '<p class="xy-empty-hint">没有待定的事。</p>'}
   </section>`;
   return `<div class="ys-board">
-    <section class="ys-hero" aria-label="北辰 · 星盘">${beichenSceneMarkup({ state, start, now, id: 'bc-board-hero', titles: true })}</section>
+    <section class="ys-hero" aria-label="行云 · 三层云">${xingyunSceneMarkup({ state, start, now, id: 'yun-board-hero', titles: true })}</section>
     <div class="ys-columns">${columns}</div>
     ${pending}
   </div>`;

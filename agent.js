@@ -16,7 +16,7 @@ import { parseChatAction, findTask, starterReply, nextChips, planCardMarkup, pro
 import { readFocus, writeFocus, pruneStates, setMark, setCommonWindows, addStates, removeState, parseStateSentence, draftLabel, previewRequest, confirmRequest, replanRange, lockedRests, daySegments, bandMarkup, ribbonMarkup, bandUsed, bandLegend, todayStateMarkup, replanMarkup, spanText, dayLabel, isoAt } from './focus.js';
 import { parseJwTimetable, termStartFrom } from './jw-timetable.js';
 import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorage, sealVault, supportsLocalFileSync, writeLocalBackupFile } from './vault.js';
-import { addGoal, addNote, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, beichenBoardMarkup, beichenCoverMeta, beichenSceneMarkup } from './xieyi-scroll.js';
+import { addGoal, addNote, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, xingyunBoardMarkup, xingyunCoverMeta, xingyunSceneMarkup } from './xieyi-scroll.js';
 import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
 
 /*
@@ -88,9 +88,9 @@ const hasSeenCoverToday = () => {
 };
 // 画卷's resting state is its rolled cover: every entry shows the week as a 山水 first (.99).
 const initialCoverRolled = () => true;
-// 画卷's three pages in book order: 时序卷, 手札卷, 北辰.
-const SCROLL_PAGES = ['gongbi', 'xieyi', 'beichen'];
-let rolledByMode = { gongbi: initialCoverRolled(), xieyi: initialCoverRolled(), beichen: initialCoverRolled() };
+// 画卷's three pages in book order: 时序卷, 手札卷, 行云卷.
+const SCROLL_PAGES = ['gongbi', 'xieyi', 'xingyun'];
+let rolledByMode = { gongbi: initialCoverRolled(), xieyi: initialCoverRolled(), xingyun: initialCoverRolled() };
 const isScrollRolled = () => rolledByMode[xieyiState.mode];
 let openLogDate = '';
 let openDurTaskId = '';
@@ -101,7 +101,7 @@ let focusSettings = pruneStates(readFocus(storage), Date.now()); // 专注时段
 let replanState = null; // the 重排卡: { loading, draft } | { error } | { preview, draft, body, range, revision, chosen } | { applied, label, starter }
 let replanClock = null; // the 5-minute start: { left, timer }
 let flipFrom = null; // work-block rectangles before a replan, so the blocks glide to their new places
-let coverPaintedByMode = { gongbi: false, xieyi: false, beichen: false }; // the 山水 brushes in once per cover, not on every recalculation
+let coverPaintedByMode = { gongbi: false, xieyi: false, xingyun: false }; // the 山水 brushes in once per cover, not on every recalculation
 let unrollTimer = null;
 let parseSequence = 0;
 let lastTaskId = null;
@@ -444,7 +444,7 @@ function renderCalendar() {
   const waiting = Boolean(replanState?.preview && (replanState.preview.needs_decision || replanState.preview.status === 'infeasible'));
   const rolled = isScrollRolled();
   const isXieyi = xieyiState.mode === 'xieyi';
-  const isBei = xieyiState.mode === 'beichen';
+  const isYun = xieyiState.mode === 'xingyun';
   const startMs = shownWeek();
   const xieyiWeek = isXieyi ? weekDayItems(snapshot, xieyiState, startMs) : null;
   const xieyiCount = xieyiWeek ? Array.from(xieyiWeek.byDay.values()).reduce((sum, map) => {
@@ -462,9 +462,9 @@ function renderCalendar() {
     xieyiBoard: isXieyi ? xieyiBoardMarkup({ state: xieyiState, result: calendarResult, start: startMs, now: nowMs, snapshot, openLogDate, openDurTaskId }) : '',
     xieyiPainting,
     xieyiCoverMeta,
-    beichenBoard: isBei ? beichenBoardMarkup({ state: xieyiState, start: startMs, now: nowMs, snapshot }) : '',
-    beichenPainting: isBei ? beichenSceneMarkup({ state: xieyiState, start: startMs, now: nowMs, id: rolled ? 'ys-cover' : 'ys-board' }) : '',
-    beichenCoverMeta: isBei ? beichenCoverMeta(xieyiState, startMs) : '',
+    xingyunBoard: isYun ? xingyunBoardMarkup({ state: xieyiState, start: startMs, now: nowMs, snapshot }) : '',
+    xingyunPainting: isYun ? xingyunSceneMarkup({ state: xieyiState, start: startMs, now: nowMs, id: rolled ? 'ys-cover' : 'ys-board' }) : '',
+    xingyunCoverMeta: isYun ? xingyunCoverMeta(xieyiState, startMs) : '',
     weekLedgerBrief: weeklyLedgerBrief(xieyiState, startMs),
     hiddenDeadlineIds,
     band: showBand ? (dayStart, first, last) => bandMarkup(focusSettings, snapshot, dayStart, first, last, pending) : null,
@@ -486,7 +486,7 @@ function renderCalendar() {
     scrollFlipDir = '';
   }
   window.SixuRouter?.refreshArrows?.();
-  if (rolled && (calendarResult || isXieyi || isBei)) coverPaintedByMode[xieyiState.mode] = true;
+  if (rolled && (calendarResult || isXieyi || isYun)) coverPaintedByMode[xieyiState.mode] = true;
   $('calendarView').querySelector('.cal-remind-slot')?.append(remindBar);
   fitCalendar();
   if (flipFrom && calendarResult && !calendarLoading) glideBlocks();
@@ -1764,7 +1764,7 @@ function flipScrollMode(nextMode, dir = '') {
   return true;
 }
 
-const PAGE_LABEL = { gongbi: '时序卷 · 精确排期', xieyi: '手札卷 · 四时轻记', beichen: '北辰 · 周月学期' };
+const PAGE_LABEL = { gongbi: '时序卷 · 精确排期', xieyi: '手札卷 · 四时轻记', xingyun: '行云卷 · 周月学期' };
 window.SixuCalendarFlip = {
   arrows() {
     const at = Math.max(0, SCROLL_PAGES.indexOf(xieyiState.mode));
@@ -1998,7 +1998,7 @@ $('calendarView').addEventListener('submit', event => {
     try {
       const { horizon, periodKey, title } = goalForm.elements;
       commitXieyi(addGoal(xieyiState, { horizon: String(horizon?.value || 'week'), periodKey: String(periodKey?.value || periodKeyFor('week', shownWeek())), title: String(title?.value || '') }));
-      tell('已立下一颗北辰之星。');
+      tell('一朵云已立上天。');
     } catch (error) { tell(error.message, 'warning'); }
     return;
   }
@@ -2782,11 +2782,11 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('sixu:route', event => {
   if (event.detail !== 'calendar') {
-    rolledByMode = { gongbi: true, xieyi: true, beichen: true };
-    coverPaintedByMode = { gongbi: false, xieyi: false, beichen: false };
+    rolledByMode = { gongbi: true, xieyi: true, xingyun: true };
+    coverPaintedByMode = { gongbi: false, xieyi: false, xingyun: false };
     return;
   }
-  coverPaintedByMode = { gongbi: false, xieyi: false, beichen: false }; // paint the 山水 when the page is actually entered, even if it was redrawn off screen
+  coverPaintedByMode = { gongbi: false, xieyi: false, xingyun: false }; // paint the 山水 when the page is actually entered, even if it was redrawn off screen
   window.SixuRouter?.refreshArrows?.();
   if (calendarResult || xieyiState.mode !== 'gongbi') renderCalendar();
   (window.requestAnimationFrame || window.setTimeout)(fitCalendar);
@@ -3056,7 +3056,7 @@ $('makeVaultCode')?.addEventListener('click', async () => {
     const code = await sealVault(bundle, $('vaultPassphrase').value);
     $('vaultCodeBox').value = code;
     const clock = new Date(Date.now() + OFFSET).toISOString().slice(11, 16);
-    $('vaultStatus').textContent = `已生成加密恢复码（${code.length} 字符，${clock}，含四层清单、北辰志向与学休账卷），可复制发给微信“文件传输助手”。`;
+    $('vaultStatus').textContent = `已生成加密恢复码（${code.length} 字符，${clock}，含四层清单、行云志向与学休账卷），可复制发给微信“文件传输助手”。`;
     markBackedUp();
     tell('已生成本机加密恢复码，可直接复制保存。');
   } catch (error) {

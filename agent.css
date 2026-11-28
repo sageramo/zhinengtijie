@@ -4276,50 +4276,49 @@ html[data-current="import"] [data-page="import"] {
 .xy-ref-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 远山志封面与卷面山景 */
-.beichen { display: block; width: 100%; height: 100%; }
-.bc-river { fill: rgba(44, 106, 104, .16); }
-.bc-ecliptic { fill: none; stroke: rgba(184, 116, 63, .32); stroke-width: 1; stroke-dasharray: 2 7; }
-.bc-dust { fill: rgba(29, 70, 96, .32); }
-.bc-rim { fill: none; stroke: rgba(29, 70, 96, .28); stroke-width: 1.2; }
-.bc-tick { stroke: rgba(29, 70, 96, .3); stroke-width: 1; }
-.bc-tick.is-major { stroke: rgba(168, 55, 44, .55); stroke-width: 1.6; }
-.bc-ring { fill: none; stroke: rgba(29, 70, 96, .26); stroke-width: 1; }
-.bc-ring.is-month { stroke: rgba(44, 106, 104, .3); }
-.bc-ring.is-term { stroke: rgba(184, 116, 63, .38); }
-.bc-ring.is-empty { stroke-dasharray: 3 6; opacity: .7; }
-.bc-spoke { stroke: rgba(29, 70, 96, .14); stroke-width: 1; stroke-dasharray: 2 5; }
-.bc-link { fill: none; stroke: rgba(29, 70, 96, .38); stroke-width: 1.1; }
-.bc-link.is-month { stroke: rgba(44, 106, 104, .42); }
-.bc-link.is-term { stroke: rgba(184, 116, 63, .5); }
-.bc-glow { fill: rgba(168, 55, 44, .16); }
-.bc-star.is-done { fill: var(--zhu, #a8372c); stroke: #fdf3e7; stroke-width: 1.5; }
-.bc-star.is-open { fill: #f8f3e8; stroke: var(--qing, #1d4660); stroke-width: 1.6; }
-.bc-star.is-open.is-month { stroke: var(--qing-2, #2c6a68); }
-.bc-star.is-open.is-term { stroke: var(--zhe, #b8743f); }
-.bc-pole { fill: #c9962e; stroke: #fdf3e7; stroke-width: 1; }
-.bc-pole-name { fill: #6b4f1d; font-family: var(--font-kai); font-size: 13px; letter-spacing: .3em; text-anchor: middle; }
-.bc-title { fill: #1e2a35; font-family: var(--font-kai); font-size: 14px; letter-spacing: .06em; paint-order: stroke; stroke: rgba(246, 241, 229, .92); stroke-width: 4px; }
-.bc-title.is-term { fill: #7a4f2a; font-size: 13px; }
-.bc-title.is-month { fill: #24504e; }
-.bc-title.is-done { fill: var(--zhu, #a8372c); }
-.ss-seal.is-beichen rect { fill: var(--zhu, #a8372c); }
-.ss-seal.is-beichen text { fill: #fdf3e7; font-family: var(--font-kai); font-size: 14px; text-anchor: middle; }
-.cover-legend.is-beichen li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: middle; box-sizing: border-box; }
-.cover-legend.is-beichen .lg-pole::before { background: #c9962e; }
-.cover-legend.is-beichen .lg-near::before { border: 1.6px solid #1d4660; }
-.cover-legend.is-beichen .lg-mid::before { border: 1.6px solid #2c6a68; }
-.cover-legend.is-beichen .lg-far::before { border: 1.6px solid #b8743f; }
-.cover-legend.is-beichen .lg-seal::before { background: var(--zhu, #a8372c); box-shadow: 0 0 0 3px rgba(168, 55, 44, .18); }
+.xingyun { display: block; width: 100%; height: 100%; }
+.yun-wind { fill: none; stroke: rgba(44, 106, 104, .5); stroke-width: 1; }
+.yun-band line { stroke: rgba(29, 70, 96, .35); stroke-width: 1; }
+.yun-band text { fill: rgba(29, 70, 96, .55); font-family: var(--font-kai); font-size: 12px; letter-spacing: .2em; }
+.yun-tail { fill: none; stroke: rgba(44, 106, 104, .45); stroke-width: 2.2; stroke-linecap: round; }
+.yun-tail.is-thin { stroke-width: 1.2; opacity: .7; }
+.yun-edge circle { fill: #2c6a68; stroke: #2c6a68; stroke-width: 3.2; }
+.yun-body circle { fill: #fbf8f0; }
+.yun-curl { fill: none; stroke: #2c6a68; stroke-width: 1.6; stroke-linecap: round; opacity: .85; }
+.yun-curl.is-small { stroke-width: 1.3; }
+.yun-cloud.is-term .yun-edge circle { fill: #5f8f88; stroke: #5f8f88; }
+.yun-cloud.is-term .yun-curl, .yun-cloud.is-term .yun-tail { stroke: #5f8f88; }
+.yun-cloud.is-done .yun-edge circle { fill: #b8743f; stroke: #b8743f; }
+.yun-cloud.is-done .yun-curl, .yun-cloud.is-done .yun-tail { stroke: #a8372c; }
+.yun-cloud.is-ghost { opacity: .32; }
+.yun-cloud.is-ghost .yun-edge circle { stroke-dasharray: 3 4; }
+.yun-seal { fill: var(--zhu, #a8372c); stroke: #fdf3e7; stroke-width: 1.2; }
+.yun-title { fill: #1e2a35; font-family: var(--font-kai); font-size: 14px; letter-spacing: .06em; text-anchor: middle; paint-order: stroke; stroke: rgba(245, 238, 225, .9); stroke-width: 4px; }
+.yun-title.is-term { font-size: 13px; fill: #3f6560; }
+.yun-title.is-done { fill: var(--zhu, #a8372c); }
+@media (prefers-reduced-motion: no-preference) {
+  .yun-cloud { animation: yun-drift 14s ease-in-out infinite alternate; }
+  .yun-cloud.is-month { animation-duration: 18s; animation-delay: -4s; }
+  .yun-cloud.is-term { animation-duration: 24s; animation-delay: -9s; }
+}
+@keyframes yun-drift { from { translate: -6px 0; } to { translate: 8px 0; } }
+.ss-seal.is-xingyun rect { fill: var(--zhu, #a8372c); }
+.ss-seal.is-xingyun text { fill: #fdf3e7; font-family: var(--font-kai); font-size: 14px; text-anchor: middle; }
+.cover-legend.is-xingyun li::before { content: ""; display: inline-block; width: 16px; height: 9px; margin-right: 6px; border-radius: 9px; vertical-align: middle; box-sizing: border-box; background: #fbf8f0; }
+.cover-legend.is-xingyun .lg-far::before { border: 1.6px solid #5f8f88; }
+.cover-legend.is-xingyun .lg-mid::before, .cover-legend.is-xingyun .lg-near::before { border: 1.6px solid #2c6a68; }
+.cover-legend.is-xingyun .lg-near::before { width: 20px; height: 11px; }
+.cover-legend.is-xingyun .lg-seal::before { background: linear-gradient(180deg, #fbe7cf, #eeb990); border: 1.6px solid #b8743f; }
 
 /* 远山志卷面 */
 .ys-board { display: grid; gap: 18px; padding: 4px 2px 8px; }
 .ys-hero { overflow: hidden; height: clamp(320px, 34vw, 460px); background: #ece5d4; border-radius: 16px; box-shadow: 0 0 0 1px rgba(29, 70, 96, .1), 0 24px 50px -36px rgba(29, 70, 96, .6); }
-.ys-hero .beichen { height: 100%; }
+.ys-hero .xingyun { height: 100%; }
 .ys-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .ys-col, .ys-pending { display: grid; align-content: start; gap: 10px; padding: 16px 16px 14px; border-radius: 14px; background: rgba(255, 253, 248, .9); box-shadow: 0 0 0 1px rgba(29, 70, 96, .1); }
-.ys-col.is-week { border-top: 3px solid #1d4660; }
-.ys-col.is-month { border-top: 3px solid #2c6a68; }
-.ys-col.is-term { border-top: 3px solid #b8743f; }
+.ys-col.is-week { border-top: 3px solid #2c6a68; }
+.ys-col.is-month { border-top: 3px solid #3f7f7a; }
+.ys-col.is-term { border-top: 3px solid #5f8f88; }
 .ys-col-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
 .ys-col-name { margin: 0; font-family: var(--font-kai); font-size: 1.15rem; letter-spacing: .2em; color: var(--mo, #1e2a35); }
 .ys-col-head small, .ys-pending small { color: #7a858e; font-size: .74rem; letter-spacing: .04em; }
@@ -4331,20 +4330,27 @@ html[data-current="import"] [data-page="import"] {
 @media (max-width: 960px) { .ys-columns { grid-template-columns: minmax(0, 1fr); } }
 .ys-hero .ss-seal { display: none; }
 
-/* ==== UI .103 · 四页各有其象：时序是山、手札是竹与烟水、北辰是星、观澜是水 =========================== */
-.gl-wave-echo { fill: none; stroke: rgba(236, 244, 240, .9); stroke-width: 1.2; }
-.gl-echoes.is-empty { opacity: .35; }
-.gl-front-line { stroke: #0f2c40; opacity: .7; }
-.gl-foam path { fill: none; stroke: #f7f4ec; stroke-width: 2.4; stroke-linecap: round; }
-.gl-foam circle { fill: #f7f4ec; }
-.gl-foam .gl-foam-line { stroke-width: 1.4; opacity: .8; }
-.gl-foam.is-empty { opacity: .45; }
-.gl-refl { opacity: .9; }
-.gl-refl-line { fill: none; stroke: #8f5426; stroke-width: 1.2; opacity: .6; }
-.gl-legend .is-peak::before { background: linear-gradient(180deg, #1d4660, #2c6a68); }
+/* ==== UI .103 · 四页各有其象：时序是山、手札是竹与烟水、行云是云、观澜是水（.104 观澜改线描水纹） =========================== */
+.gl-wave-line { fill: none; stroke: #1d4660; stroke-linejoin: round; stroke-linecap: round; }
+.gl-wave-line.is-crest { stroke: #13344a; }
+.gl-waves.is-empty { opacity: .4; }
+.gl-front { filter: none; }
+.gl-front.is-empty { opacity: .5; }
+.gl-foam path { fill: none; stroke: #1d4660; stroke-width: 1.5; stroke-linecap: round; }
+.gl-foam circle { fill: #1d4660; opacity: .7; }
+.gl-foam.is-empty { opacity: .4; }
+.gl-glints line { stroke: #c27a3e; stroke-width: 2.4; stroke-linecap: round; }
+.gl-glints { mix-blend-mode: multiply; }
+.gl-legend .is-peak::before { height: 0; border-top: 2px solid #1d4660; box-shadow: 0 4px 0 -1px rgba(29, 70, 96, .45), 0 8px 0 -1px rgba(29, 70, 96, .25); border-radius: 0; }
+.gl-legend .is-refl::before { height: 0; border-top: 2.4px solid #c27a3e; box-shadow: 4px 5px 0 -1px rgba(194, 122, 62, .55); border-radius: 0; background: none; }
 .gl-legend .is-ghost::before { background: none; border-top: 1.5px dashed #6f8b95; height: 0; }
 @media (prefers-reduced-motion: no-preference) {
+  .gl-wave-line { animation: gl-flow 7s ease-in-out infinite alternate; }
+  .gl-wave-line:nth-child(odd) { animation-duration: 9s; animation-direction: alternate-reverse; }
+  .gl-wave-line:nth-child(3n) { animation-duration: 11s; }
   .gl-foam { animation: gl-foam-in 1.6s ease-out .6s both; }
 }
+@keyframes gl-flow { from { translate: -5px 0; } to { translate: 5px 1px; } }
 @keyframes gl-foam-in { from { opacity: 0; } to { opacity: 1; } }
 
+.scroll.is-xingyun .cal-board .ss-backdrop { display: none; } /* 行云卷：卷面已有整幅云，不再在三栏背后透一层 */
