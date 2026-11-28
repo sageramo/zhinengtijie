@@ -1,5 +1,5 @@
 /**
- * 写意 · 四时手卷（周/月/学期志 + 晨/午/晡/暮轻待办）与学休账卷（砚耕 / 闲暇）。
+ * 写意 · 四时手卷（周/月/学期志 + 晨/午/晡/暮轻记）与学休账卷（砚耕 / 闲暇）。
  * 纯状态变换 + 宣纸水墨 HTML 片段渲染，不绑定 DOM，可独立单测。
  */
 import { isRoughPersonalBounds } from './time-state.js';
@@ -597,8 +597,8 @@ export function focusCurveMarkup({ state, result, start, now = Date.now(), snaps
 }
 
 /**
- * 将统一事项池投影到待办卷四时格与左侧远山志的待定队列。
- * 互为表里：个人任务无论是否填预计用时都留在待办卷对应时段中，有预计用时则同步排入时序卷。
+ * 将统一事项池投影到手札卷四时格与左侧远山志的待定队列。
+ * 互为表里：个人任务无论是否填预计用时都留在手札卷对应时段中，有预计用时则同步排入时序卷。
  */
 export function weekDayItems(snapshot, state, weekStartMs) {
   const days = Array.from({ length: 7 }, (_, idx) => dateStr(weekStartMs + idx * DAY));
@@ -641,6 +641,66 @@ export function weekDayItems(snapshot, state, weekStartMs) {
   return { byDay, pendingTasks };
 }
 
+
+/** 远山志：每条志向是一座远山；已成者山色转石青，峰顶钤一枚朱印。 */
+function goalRangeMarkup(goals, label) {
+  const W = 240;
+  const H = 96;
+  const shown = goals.slice(0, 6);
+  const n = Math.max(shown.length, 3);
+  const step = (W - 24) / n;
+  const peaks = (shown.length ? shown : [{ id: 'a' }, { id: 'b' }, { id: 'c' }]).map((g, i) => {
+    const cx = 12 + step * (i + 0.5);
+    const h = 38 + ((i * 37) % 23) + (g.done ? 10 : 0);
+    const w = step * 0.95;
+    const d = `M${(cx - w).toFixed(1)} ${H - 14} Q${(cx - w * 0.45).toFixed(1)} ${(H - 14 - h * 0.55).toFixed(1)} ${(cx - w * 0.12).toFixed(1)} ${(H - 14 - h * 0.92).toFixed(1)} L${cx.toFixed(1)} ${(H - 14 - h).toFixed(1)} Q${(cx + w * 0.3).toFixed(1)} ${(H - 14 - h * 0.7).toFixed(1)} ${(cx + w).toFixed(1)} ${H - 14} Z`;
+    const cls = !shown.length ? 'is-blank' : g.done ? 'is-done' : 'is-open';
+    const seal = g.done ? `<rect x="${(cx - 5).toFixed(1)}" y="${(H - 14 - h - 13).toFixed(1)}" width="10" height="10" rx="1.5" class="xy-range-seal"/>` : '';
+    return `<path d="${d}" class="xy-range-peak ${cls}"/>${seal}`;
+  }).join('');
+  const done = shown.filter(g => g.done).length;
+  return `<figure class="xy-range" aria-label="${escapeHTML(label)}：${shown.length ? `已成 ${done} / ${shown.length}` : '尚未题写'}">
+    <svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="M0 ${H - 14} Q${W / 2} ${H - 18} ${W} ${H - 14}" class="xy-range-ground"/>${peaks}</svg>
+    <figcaption>${shown.length ? `<b>${done}</b> / ${shown.length} 已成` : '题一座远山'}</figcaption>
+  </figure>`;
+}
+
+/** 七日烟波：28 个时段点（每日晨午晡暮）连成一道烟波，记一笔波起一分，已成处点朱。 */
+function weekWaveMarkup(byDay, days, todayYmd) {
+  const W = 700;
+  const H = 76;
+  const base = H - 14;
+  const col = W / 7;
+  const pts = [];
+  const dots = [];
+  days.forEach((ms, d) => {
+    const ymd = dateStr(ms);
+    SLOTS.forEach((slot, k) => {
+      const entries = byDay.get(ymd)?.get(slot.key) || [];
+      const x = col * d + col * (0.14 + k * 0.24);
+      const y = base - Math.min(4, entries.length) * 11 - (entries.length ? 4 : 0);
+      pts.push({ x, y });
+      entries.filter(e => e.done).slice(0, 3).forEach((_, j) => dots.push(`<circle cx="${x.toFixed(1)}" cy="${(y - 6 - j * 7).toFixed(1)}" r="3" class="xy-wave-done"/>`));
+    });
+  });
+  const all = [{ x: 0, y: base }, ...pts, { x: W, y: base }];
+  const line = smoothCurvePath(all, base);
+  const todayIdx = days.findIndex(ms => dateStr(ms) === todayYmd);
+  const today = todayIdx >= 0 ? `<rect x="${(col * todayIdx + 2).toFixed(1)}" y="2" width="${(col - 4).toFixed(1)}" height="${H - 4}" rx="10" class="xy-wave-today"/>` : '';
+  const seps = Array.from({ length: 6 }, (_, i) => `<line x1="${(col * (i + 1)).toFixed(1)}" y1="10" x2="${(col * (i + 1)).toFixed(1)}" y2="${base}" class="xy-wave-sep"/>`).join('');
+  const count = pts.filter(p => p.y < base).length;
+  return `<div class="xy-wave" aria-label="七日烟波：本周 ${count} 个时段有记">
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="xyWaveFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d7f73" stop-opacity=".34"/><stop offset="1" stop-color="#3d7f73" stop-opacity="0"/></linearGradient></defs>
+      ${today}${seps}
+      <path d="${line} L${W} ${base} L0 ${base} Z" fill="url(#xyWaveFill)"/>
+      <path d="${line}" class="xy-wave-line"/>
+      <line x1="0" y1="${base}" x2="${W}" y2="${base}" class="xy-wave-ground"/>
+      ${dots.join('')}
+    </svg>
+  </div>`;
+}
+
 const DUR_PRESETS = [
   [15, '15分'],
   [30, '30分'],
@@ -651,7 +711,7 @@ const DUR_PRESETS = [
 ];
 
 /**
- * 渲染「待办 · 四时手卷」：左侧窄竖向「远山志」题跋 + 七日四时格 + 每日底部学休账条。
+ * 渲染「手札 · 四时手卷」：左侧窄竖向「远山志」题跋 + 七日四时格 + 每日底部学休账条。
  */
 export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snapshot = null, openLogDate = '', openDurTaskId = '' } = {}) {
   const days = Array.from({ length: 7 }, (_, idx) => start + idx * DAY);
@@ -689,6 +749,7 @@ export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snaps
       <div class="xy-colo-title"><p class="cal-eyebrow">远山志</p><small>${escapeHTML(pKey)}</small></div>
       <div class="xy-goal-tabs" role="tablist" aria-label="目标尺度">${horizonTabs}</div>
     </header>
+    ${goalRangeMarkup(matchingGoals, activeHorizon.name)}
     ${goalList}
     <form class="xy-goal-form" data-xy-goal-form>
       <input type="hidden" name="horizon" value="${activeHorizon.key}">
@@ -726,7 +787,7 @@ export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snaps
               <p class="xy-dur-hint">排入时序卷「${slot.name}·${slot.gloss}」时段</p>
               <div class="xy-dur-presets" role="group" aria-label="快捷时长">${DUR_PRESETS.map(([mins, label]) => `<button type="button" data-xy-upgrade="${escapeHTML(entry.id)}:${mins}" aria-pressed="${entry.estimateMinutes === mins}">${label}</button>`).join('')}</div>
               <form class="xy-dur-custom" data-xy-dur-form="${escapeHTML(entry.id)}"><input name="minutes" type="number" min="5" max="720" step="5" value="${entry.estimateMinutes ?? 45}" aria-label="自定义分钟数" required><span>分</span><button type="submit">排入</button></form>
-              ${entry.estimateMinutes !== null ? `<button type="button" class="xy-dur-clear" data-xy-upgrade="${escapeHTML(entry.id)}:0">撤回轻待办（仅留待办卷）</button>` : ''}
+              ${entry.estimateMinutes !== null ? `<button type="button" class="xy-dur-clear" data-xy-upgrade="${escapeHTML(entry.id)}:0">撤回为轻记（仅留手札卷）</button>` : ''}
             </div>`
           : '';
         return `<li class="xy-note${entry.done ? ' is-done' : ''}${entry.estimateMinutes !== null ? ' is-scheduled' : ''}">
@@ -784,7 +845,7 @@ export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snaps
       : '';
 
     return `<article class="xy-day${isToday ? ' is-today' : ''}" aria-label="${shortDate(ymd)} ${WEEKDAYS[idx]}">
-      <header class="xy-day-head"><strong>${WEEKDAYS[idx]}</strong><span>${shortDate(ymd)}${isToday ? ' · 今日' : ''}</span></header>
+      <header class="xy-day-head"><strong>${WEEKDAYS[idx].replace('周', '')}</strong><span>${shortDate(ymd)}</span>${isToday ? '<em class="xy-today-seal">今</em>' : ''}</header>
       <div class="xy-slots">${slotCards}</div>
       <footer class="xy-day-ledger${isLogOpen ? ' is-open' : ''}">
         <div class="xy-day-bar" aria-hidden="true"><i class="is-study" style="width:${dlStudyPct}%"></i><i class="is-leisure" style="width:${dlLeisurePct}%"></i></div>
@@ -796,6 +857,251 @@ export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snaps
 
   return `<div class="xy-layout">
     ${colophon}
-    <div class="xy-grid" aria-label="待办卷 · 四时轻记">${dayColumns}</div>
+    <div class="xy-main">
+      ${weekWaveMarkup(byDay, days, todayYmd)}
+      <div class="xy-grid" aria-label="手札卷 · 四时轻记">${dayColumns}</div>
+    </div>
+  </div>`;
+}
+
+// ==== 观澜 · 专注与学休（.99）=======================================================================
+// 一页独立的「专注曲线」：本周七日砚耕化作青绿群峰（千里江山的石青、石绿），闲暇是峰下水中的赭色倒影；
+// 上周的山势淡作远山以资对照。右侧「四周山势」把近四周叠成山脊线，左侧是案头伴读的入口。
+
+const GL_W = 1200;
+const GL_H = 440;
+const GL_HORIZON = 318;
+
+function weekDaily(state, weekStartMs) {
+  return weeklyLedgerStats(state, null, weekStartMs).daily;
+}
+
+/** 七日数值 → 一道起伏的山脊：峰在每日正中，峰间有鞍部与山肩，首尾落回地平线。 */
+function ridgePointsFor(values, max, { x0, step, base, amp, floor = 10, seed = 0 }) {
+  const height = v => (v > 0 ? Math.max(floor + 6, (v / max) * amp) : floor);
+  const hs = values.map(height);
+  const jitter = i => (((i + 1) * 9301 + seed * 49297) % 233280) / 233280 - 0.5;
+  const pts = [{ x: x0 - step * 0.75, y: base }];
+  hs.forEach((h, i) => {
+    const cx = x0 + i * step;
+    pts.push({ x: cx - step * 0.24, y: base - h * (0.72 + jitter(i) * 0.12) });
+    pts.push({ x: cx + jitter(i + 3) * step * 0.08, y: base - h });
+    pts.push({ x: cx + step * 0.22, y: base - h * (0.78 + jitter(i + 7) * 0.1) });
+    if (i < hs.length - 1) pts.push({ x: cx + step * 0.5, y: base - Math.min(h, hs[i + 1]) * 0.42 - floor * 0.4 });
+  });
+  pts.push({ x: x0 + (hs.length - 1) * step + step * 0.75, y: base });
+  return pts;
+}
+
+function closedArea(line, pts, base) {
+  return `${line} L${pts.at(-1).x.toFixed(1)} ${base} L${pts[0].x.toFixed(1)} ${base} Z`;
+}
+
+/** Catmull-Rom 平滑，不夹取到基线以上（倒影向下用）。 */
+function freeCurvePath(points) {
+  let d = `M${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+    d += ` C${(p1.x + (p2.x - p0.x) / 6).toFixed(1)} ${(p1.y + (p2.y - p0.y) / 6).toFixed(1)} ${(p2.x - (p3.x - p1.x) / 6).toFixed(1)} ${(p2.y - (p3.y - p1.y) / 6).toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+function longestStudySitting(state, weekStartMs) {
+  const days = new Set(Array.from({ length: 7 }, (_, i) => dateStr(weekStartMs + i * DAY)));
+  return (state.logs || []).filter(l => l.kind === 'study' && days.has(l.date)).reduce((best, l) => Math.max(best, l.minutes), 0);
+}
+
+function studyStreak(state, nowMs) {
+  const studied = new Set((state.logs || []).filter(l => l.kind === 'study' && l.minutes > 0).map(l => l.date));
+  let streak = 0;
+  for (let ms = nowMs; studied.has(dateStr(ms)); ms -= DAY) streak += 1;
+  return streak;
+}
+
+export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day', sceneSrc = '', snapshot = null } = {}) {
+  const start = weekStart;
+  const daily = weekDaily(state, start);
+  const last = weekDaily(state, start - 7 * DAY);
+  const todayYmd = dateStr(now);
+  const todayIdx = daily.findIndex(d => d.date === todayYmd);
+  const study = daily.map(d => d.study);
+  const leisure = daily.map(d => d.leisure);
+  const studyTotal = study.reduce((a, b) => a + b, 0);
+  const leisureTotal = leisure.reduce((a, b) => a + b, 0);
+  const lastTotal = last.reduce((a, d) => a + d.study, 0);
+  const empty = studyTotal + leisureTotal === 0;
+  const max = Math.max(60, ...study, ...last.map(d => d.study), ...leisure);
+
+  const x0 = 150;
+  const step = (GL_W - 300) / 6;
+  // 无记录时，群峰以一道静静的示意山形出现，等第一炷香把它们托起。
+  const shown = empty ? [22, 34, 26, 44, 30, 38, 24] : study;
+  const shownMax = empty ? 60 : max;
+  const front = ridgePointsFor(shown, shownMax, { x0, step, base: GL_HORIZON, amp: 228, floor: 12, seed: 3 });
+  const frontLine = smoothCurvePath(front, GL_HORIZON);
+  const ghost = ridgePointsFor(last.map(d => d.study), max, { x0, step, base: GL_HORIZON, amp: 228, floor: 22, seed: 11 });
+  const ghostLine = smoothCurvePath(ghost, GL_HORIZON);
+  const far = ridgePointsFor([40, 64, 52, 80, 58, 70, 46], 80, { x0: x0 - step * 0.4, step: step * 1.1, base: GL_HORIZON - 26, amp: 150, floor: 30, seed: 29 });
+  const farLine = smoothCurvePath(far, GL_HORIZON);
+
+  // 闲暇：峰下水中的赭色倒影（向下）。
+  const leisureMax = Math.max(45, ...leisure);
+  const depth = v => (v > 0 ? Math.max(10, (v / leisureMax) * 74) : 2);
+  const reflPts = [{ x: x0 - step * 0.6, y: GL_HORIZON }];
+  leisure.forEach((v, i) => {
+    reflPts.push({ x: x0 + i * step, y: GL_HORIZON + depth(v) });
+    if (i < leisure.length - 1) reflPts.push({ x: x0 + i * step + step / 2, y: GL_HORIZON + Math.min(depth(v), depth(leisure[i + 1])) * 0.4 });
+  });
+  reflPts.push({ x: x0 + 6 * step + step * 0.6, y: GL_HORIZON });
+  const reflLine = freeCurvePath(reflPts);
+  const reflArea = `${reflLine} L${reflPts.at(-1).x.toFixed(1)} ${GL_HORIZON} Z`;
+
+  const peakIdx = study.reduce((best, v, i) => (v > study[best] ? i : best), 0);
+  const peakX = x0 + peakIdx * step;
+  const peakPt = front.reduce((best, p) => (Math.abs(p.x - peakX) < Math.abs(best.x - peakX) ? p : best), front[0]);
+  const peakSeal = !empty && study[peakIdx] > 0
+    ? `<g class="gl-peak-seal" transform="translate(${peakX.toFixed(1)} ${Math.max(46, peakPt.y - 34).toFixed(1)})"><rect x="-38" y="-15" width="76" height="26" rx="3"/><text y="3">${minutesLabel(study[peakIdx])}</text></g>`
+    : '';
+  const sunX = todayIdx >= 0 ? x0 + todayIdx * step : -1;
+  const sun = todayIdx >= 0
+    ? `<g class="gl-sun"><circle cx="${sunX.toFixed(1)}" cy="64" r="34" class="gl-sun-halo"/><circle cx="${sunX.toFixed(1)}" cy="64" r="15" class="gl-sun-disc"/></g>`
+    : '';
+  const dayVal = d => (d.study || d.leisure ? `${d.study ? `学 ${minutesLabel(d.study)}` : ''}${d.study && d.leisure ? ' · ' : ''}${d.leisure ? `休 ${minutesLabel(d.leisure)}` : ''}` : '—');
+  const dayLabels = daily.map((d, i) => `<g class="gl-day${i === todayIdx ? ' is-today' : ''}"><text x="${(x0 + i * step).toFixed(1)}" y="${GL_H - 44}" class="gl-day-name">${d.weekday.replace('周', '')}</text><text x="${(x0 + i * step).toFixed(1)}" y="${GL_H - 20}" class="gl-day-val">${dayVal(d)}</text></g>`).join('');
+  const ripples = [10, 24, 42].map((dy, i) => `<path class="gl-ripple" d="M${80 + i * 40} ${GL_HORIZON + dy} Q${GL_W / 2} ${GL_HORIZON + dy - 3} ${GL_W - 80 - i * 40} ${GL_HORIZON + dy}"/>`).join('');
+  const summary = `本周七日砚耕：${daily.map(d => `${d.weekday}${minutesLabel(d.study)}`).join('，')}；闲暇共${minutesLabel(leisureTotal)}。`;
+
+  const hero = `<svg class="gl-panorama" viewBox="0 0 ${GL_W} ${GL_H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHTML(summary)}">
+    <defs>
+      <linearGradient id="glSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3ebe8"/><stop offset=".62" stop-color="#f3ecdd"/><stop offset="1" stop-color="#efe5d1"/></linearGradient>
+      <linearGradient id="glFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4660"/><stop offset=".4" stop-color="#2c6a68"/><stop offset=".78" stop-color="#5f9a83" stop-opacity=".78"/><stop offset="1" stop-color="#cfd9c9" stop-opacity=".25"/></linearGradient>
+      <linearGradient id="glGhost" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f9aa3" stop-opacity=".4"/><stop offset="1" stop-color="#e9e3d4" stop-opacity="0"/></linearGradient>
+      <linearGradient id="glFar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7bbbe" stop-opacity=".38"/><stop offset="1" stop-color="#efe6d3" stop-opacity="0"/></linearGradient>
+      <linearGradient id="glWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dbe4de"/><stop offset="1" stop-color="#efe6d4"/></linearGradient>
+      <linearGradient id="glRefl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8743f" stop-opacity=".6"/><stop offset="1" stop-color="#d8a86e" stop-opacity="0"/></linearGradient>
+      <filter id="glWash" x="-5%" y="-10%" width="110%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".011 .05" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter>
+      <filter id="glPaper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="5"/><feColorMatrix values="0 0 0 0 .4  0 0 0 0 .36  0 0 0 0 .28  0 0 0 .05 0"/></filter>
+      <filter id="glBlur" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="14"/></filter>
+    </defs>
+    <rect width="${GL_W}" height="${GL_HORIZON}" fill="url(#glSky)"/>
+    <rect y="${GL_HORIZON}" width="${GL_W}" height="${GL_H - GL_HORIZON}" fill="url(#glWater)"/>
+    ${sun}
+    <path d="${closedArea(farLine, far, GL_HORIZON)}" fill="url(#glFar)" filter="url(#glWash)"/>
+    ${lastTotal ? `<path d="${closedArea(ghostLine, ghost, GL_HORIZON)}" fill="url(#glGhost)" filter="url(#glWash)"/><path d="${ghostLine}" class="gl-ghost-line"/>` : ''}
+    <g class="gl-mists" filter="url(#glBlur)"><ellipse class="gl-mist m1" cx="300" cy="${GL_HORIZON - 40}" rx="220" ry="20"/><ellipse class="gl-mist m2" cx="860" cy="${GL_HORIZON - 70}" rx="260" ry="18"/></g>
+    <path d="${closedArea(frontLine, front, GL_HORIZON)}" fill="url(#glFront)" filter="url(#glWash)" class="gl-front${empty ? ' is-empty' : ''}"/>
+    <path d="${frontLine}" class="gl-front-line${empty ? ' is-empty' : ''}"/>
+    ${leisureTotal ? `<path d="${reflArea}" fill="url(#glRefl)" class="gl-refl"/>` : ''}
+    <line x1="40" y1="${GL_HORIZON}" x2="${GL_W - 40}" y2="${GL_HORIZON}" class="gl-horizon"/>
+    ${ripples}
+    ${peakSeal}
+    ${dayLabels}
+    ${empty ? `<text x="${GL_W / 2}" y="${GL_HORIZON - 130}" class="gl-empty-note">开一炷香，群峰自起</text>` : ''}
+    <rect width="${GL_W}" height="${GL_H}" filter="url(#glPaper)" pointer-events="none"/>
+  </svg>`;
+
+  // 四周山势：近四周的砚耕叠成山脊线（最上为最早一周，最下为本周）。
+  const RW = 520;
+  const RH = 262;
+  const RX0 = 96;
+  const RSTEP = (RW - 124) / 6;
+  const weeks = [3, 2, 1, 0].map(k => ({ k, start: start - k * 7 * DAY }));
+  const weekRows = weeks.map(w => ({ ...w, days: weekDaily(state, w.start) }));
+  const rmax = Math.max(60, ...weekRows.flatMap(w => w.days.map(d => d.study)));
+  const rows = weekRows.map((w, r) => {
+    const base = 78 + r * 52;
+    const pts = w.days.map((d, i) => ({ x: RX0 + i * RSTEP, y: base - (d.study / rmax) * 64 }));
+    const all = [{ x: RX0 - 30, y: base }, ...pts, { x: RX0 + 6 * RSTEP + 30, y: base }];
+    const line = smoothCurvePath(all, base);
+    const total = w.days.reduce((a, d) => a + d.study, 0);
+    const [, m, dd] = dateStr(w.start).split('-').map(Number);
+    return `<g class="gl-ridge-row${w.k === 0 ? ' is-current' : ''}">
+      <path d="${line} L${(RX0 + 6 * RSTEP + 30).toFixed(1)} ${base + 1} L${(RX0 - 30).toFixed(1)} ${base + 1} Z" class="gl-ridge-fill"/>
+      <path d="${line}" class="gl-ridge-line"/>
+      <text x="6" y="${base - 6}" class="gl-ridge-week">${w.k === 0 ? '本周' : `${m}月${dd}日起`}</text>
+      <text x="6" y="${base + 10}" class="gl-ridge-total">${minutesLabel(total)}</text>
+    </g>`;
+  }).join('');
+  const ridgeDays = WEEKDAYS.map((name, i) => `<text x="${(RX0 + i * RSTEP).toFixed(1)}" y="${RH - 8}" class="gl-ridge-day">${name.replace('周', '')}</text>`).join('');
+  const ridgeline = `<svg class="gl-ridgeline" viewBox="0 0 ${RW} ${RH}" role="img" aria-label="近四周砚耕山势">${rows}${ridgeDays}</svg>`;
+
+  const activeDays = study.filter(v => v > 0).length;
+  const avg = activeDays ? Math.round(studyTotal / activeDays) : 0;
+  const longest = longestStudySitting(state, start);
+  const streak = studyStreak(state, now);
+  const pct = studyTotal + leisureTotal ? Math.round((studyTotal / (studyTotal + leisureTotal)) * 100) : 0;
+  const delta = lastTotal ? Math.round(((studyTotal - lastTotal) / lastTotal) * 100) : null;
+  const headline = empty
+    ? '<h2 class="gl-title">这一周的山，还没有起势</h2><p class="gl-sub">在案头焚一炷香，或手记一笔学休，七日群峰便随你的专注拔地而起。</p>'
+    : `<h2 class="gl-title">本周砚耕 <b>${minutesLabel(studyTotal)}</b></h2><p class="gl-sub">闲暇 ${minutesLabel(leisureTotal)} · 专注占 ${pct}%${study[peakIdx] ? ` · 峰在${daily[peakIdx].weekday}` : ''}${delta !== null ? ` · 较上周${delta >= 0 ? '增' : '减'} ${Math.abs(delta)}%` : ''}</p>`;
+
+  const presets = [25, 45, 60].map(min => `<button type="button" class="gl-preset" data-open-companion="${min}">${min} 分</button>`).join('');
+  const todayLine = todayIdx >= 0 ? `今日砚耕 ${minutesLabel(daily[todayIdx].study)} · 闲暇 ${minutesLabel(daily[todayIdx].leisure)}` : '';
+  const incense = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21c-3.3 0-5-2-5-4.4 0-2.7 2.4-3.7 2.4-6.4 2 1.1 2.7 2.6 2.6 4.1 1-.8 1.5-2.2 1.3-4.1 2.4 1.6 3.7 3.8 3.7 6.4 0 2.4-1.7 4.4-5 4.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+  const desk = `<section class="gl-desk is-${escapeHTML(scene)}" aria-label="案头伴读">
+    ${sceneSrc ? `<img class="gl-desk-art" src="${escapeHTML(sceneSrc)}" alt="" loading="lazy">` : ''}
+    <div class="gl-desk-body">
+      <p class="gl-eyebrow is-light">案 头 伴 读</p>
+      <h3>焚一炷香，入西湖书房</h3>
+      <p class="gl-desk-note">番茄专注与休歇交替 · 檐雨、松风、炉火声景 · 窗外天色随真实时辰流转</p>
+      <div class="gl-desk-actions"><button type="button" class="gl-desk-open" data-open-companion>${incense}开一炷香</button>${presets}</div>
+      ${todayLine ? `<p class="gl-desk-today">${todayLine}</p>` : ''}
+    </div>
+  </section>`;
+
+  const kpis = `<ul class="gl-kpis" aria-label="本周学休要点">
+    <li><em>日均专注</em><strong>${avg ? minutesLabel(avg) : '—'}</strong><span>${activeDays} 天有砚耕</span></li>
+    <li><em>峰值日</em><strong>${study[peakIdx] ? daily[peakIdx].weekday : '—'}</strong><span>${study[peakIdx] ? minutesLabel(study[peakIdx]) : '尚无'}</span></li>
+    <li><em>最长一炷</em><strong>${longest ? minutesLabel(longest) : '—'}</strong><span>单次专注</span></li>
+    <li><em>连续砚耕</em><strong>${streak ? `${streak} 天` : '—'}</strong><span>截至今日</span></li>
+  </ul>`;
+
+  const recent = weeklyLedgerStats(state, null, start).recentLogs.slice(0, 8);
+  const logList = recent.length
+    ? `<ul class="xy-log-list gl-log-list">${recent.map(log => `<li class="xy-log-item is-${log.kind}"><i class="xy-log-dot" aria-hidden="true"></i><span class="xy-log-title">${escapeHTML(log.title)}</span><b>${minutesLabel(log.minutes)} · ${shortDate(log.date)}</b><button type="button" class="xy-del" data-xy-log-del="${escapeHTML(log.id)}" aria-label="删去此笔记录">×</button></li>`).join('')}</ul>`
+    : '<p class="xy-empty-hint">本周尚未落账。案头伴读满 1 分钟可收香记账，也可在下方手记一笔。</p>';
+  const activeTasks = (snapshot?.tasks || []).filter(t => t.status === 'active');
+  const taskOptions = activeTasks.length
+    ? `<select name="taskId" class="xy-log-task" aria-label="关联落笔事项（可选）"><option value="">不关联特定落笔</option>${activeTasks.map(t => `<option value="${escapeHTML(t.id)}">${escapeHTML(t.title)}</option>`).join('')}</select>`
+    : '';
+  const defaultDate = todayIdx >= 0 ? todayYmd : daily[0].date;
+  const journal = `<section class="gl-journal" aria-label="学休手记">
+    <header><p class="gl-eyebrow">学 休 手 记</p><h3>这一周的每一炷香</h3></header>
+    ${logList}
+    <form class="xy-log-form gl-log-form" data-xy-log-form>
+      <div class="xy-log-row">
+        <select name="kind" aria-label="记录类型"><option value="study">砚耕（专注）</option><option value="leisure">闲暇（休歇）</option></select>
+        <input name="date" type="date" value="${defaultDate}" aria-label="日期" required>
+        <input name="title" type="text" maxlength="80" placeholder="做了什么（如：算法推导 / 散步听雨）">
+      </div>
+      <div class="xy-log-dur">
+        <div class="xy-presets" role="group" aria-label="常用时长"><button type="button" data-xy-log-preset="25">25分</button><button type="button" data-xy-log-preset="45">45分</button><button type="button" data-xy-log-preset="60">1小时</button></div>
+        <label class="xy-min-input"><input name="minutes" type="number" min="1" max="720" value="45" required><span>分</span></label>
+        ${taskOptions}
+        <button type="submit" class="primary-button xy-log-submit">记入</button>
+      </div>
+    </form>
+  </section>`;
+
+  return `<div class="guanlan${empty ? ' is-empty' : ''}">
+    <section class="gl-hero" aria-labelledby="glHeading">
+      <header class="gl-head"><div><p class="gl-eyebrow">观 澜 · 七 日 学 休</p><div id="glHeading" class="gl-headline">${headline}</div></div>
+        <ul class="gl-legend" aria-label="图例"><li class="is-peak">青绿群峰 · 每日砚耕</li><li class="is-refl">水中赭影 · 每日闲暇</li>${lastTotal ? '<li class="is-ghost">淡远山 · 上周山势</li>' : ''}<li class="is-sun">朱日 · 今天</li></ul>
+      </header>
+      <div class="gl-stage">${hero}</div>
+    </section>
+    <div class="gl-grid">
+      ${desk}
+      <section class="gl-trend" aria-label="四周山势">
+        <header><p class="gl-eyebrow">四 周 山 势</p><h3>${lastTotal || studyTotal ? '近四周砚耕起伏' : '近四周尚无记录'}</h3></header>
+        ${ridgeline}
+        ${kpis}
+      </section>
+    </div>
+    ${journal}
   </div>`;
 }

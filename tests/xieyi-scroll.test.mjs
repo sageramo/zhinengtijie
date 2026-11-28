@@ -9,6 +9,7 @@ import {
   addTimeLog,
   createXieyiState,
   focusCurveMarkup,
+  guanlanMarkup,
   inferSlotFromText,
   itemTier,
   ledgerMarkup,
@@ -186,7 +187,21 @@ test('xieyiBoardMarkup renders vertical colophon, unified day tasks with duratio
   assert.match(svg, /xy-skiff/);
   assert.match(svg, /远山志 · 梳理智能体闭环/);
   assert.match(svg, /class="ss-seal is-xieyi"/);
-  assert.match(svg, />待<\/text>/);
-  assert.match(svg, />办<\/text>/);
-  assert.match(svg, /待办烟水/);
+  assert.match(svg, />手<\/text>/);
+  assert.match(svg, />札<\/text>/);
+  assert.match(svg, /手札烟水/);
+
+  // 观澜: the week's 砚耕 as 青绿群峰, 闲暇 as a 赭 reflection, last week as a ghost range, four weeks as a ridgeline
+  const gl = guanlanMarkup({ state, now: MONDAY + DAY, weekStart: MONDAY, scene: 'dusk', sceneSrc: './assets/study-desk-dusk.webp', snapshot: fixture.snapshot });
+  assert.match(gl, /class="gl-panorama"/);
+  assert.match(gl, /class="gl-front"/);
+  assert.match(gl, /class="gl-ridgeline"/);
+  assert.match(gl, /本周砚耕 <b>/);
+  assert.match(gl, /data-open-companion="25"/);
+  assert.match(gl, /gl-desk is-dusk/);
+  assert.doesNotMatch(gl, /NaN|undefined/);
+  const blank = guanlanMarkup({ state: normalizeXieyiState({}), now: MONDAY + DAY, weekStart: MONDAY });
+  assert.match(blank, /开一炷香，群峰自起/);
+  assert.match(blank, /还没有起势/);
+  assert.doesNotMatch(blank, /NaN|undefined/);
 });

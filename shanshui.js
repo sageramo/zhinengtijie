@@ -293,11 +293,14 @@ export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = '
     : '四时清闲 · 随意落笔';
   const inscription = `<text x="58" y="54" class="xy-inscribe">${escapeXML(goalText.slice(0, 38))}</text>`;
   const labels = NAMES.map((name, index) => `<text x="${fixed(LEFT + index * STEP)}" y="${H - 12}" class="ss-day xy-day-lbl${index === today ? ' is-today' : ''}">${name}</text>`).join('');
-  const summary = `待办烟水：${days.map((d, index) => `周${NAMES[index]}${d.notes.length}笔`).join('，')}。`;
+  const summary = `手札烟水：${days.map((d, index) => `周${NAMES[index]}${d.notes.length}笔`).join('，')}。`;
 
   return `<svg class="shanshui shanshui-xieyi" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${summary}">
     <defs>
-      <linearGradient id="${id}-paperbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#faf5e8"/><stop offset=".68" stop-color="#f3ebd8"/><stop offset="1" stop-color="#ece2cb"/></linearGradient>
+      <linearGradient id="${id}-paperbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2ebe7"/><stop offset=".5" stop-color="#f4eddd"/><stop offset="1" stop-color="#eee3cc"/></linearGradient>
+      <linearGradient id="${id}-farrange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f7a8f" stop-opacity=".66"/><stop offset="1" stop-color="#e9e5d6" stop-opacity="0"/></linearGradient>
+      <linearGradient id="${id}-nearrange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6f62" stop-opacity=".72"/><stop offset="1" stop-color="#e9e5d6" stop-opacity="0"/></linearGradient>
+      <linearGradient id="${id}-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d4e0da" stop-opacity=".85"/><stop offset="1" stop-color="#efe5d0" stop-opacity=".2"/></linearGradient>
       <linearGradient id="${id}-distant" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b7c6bc" stop-opacity=".46"/><stop offset="1" stop-color="#efe6d3" stop-opacity="0"/></linearGradient>
       <linearGradient id="${id}-mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#87a095" stop-opacity=".44"/><stop offset=".75" stop-color="#efe6d3" stop-opacity="0"/></linearGradient>
       <filter id="${id}-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="17"/><feColorMatrix values="0 0 0 0 .45  0 0 0 0 .4  0 0 0 0 .3  0 0 0 .045 0"/></filter>
@@ -307,6 +310,9 @@ export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = '
     <rect width="${W}" height="${H}" fill="url(#${id}-paperbg)"/>
     <rect width="${W}" height="${H}" filter="url(#${id}-paper)"/>
     ${moon}
+    <path d="M-20 262 Q70 214 150 236 Q230 168 330 222 Q420 196 500 230 Q600 150 700 214 Q790 188 860 226 Q940 178 1020 232 L1020 330 L-20 330Z" fill="url(#${id}-farrange)" filter="url(#${id}-wash)"/>
+    <path d="M-20 300 Q90 262 200 284 Q300 236 420 280 Q520 258 610 286 Q720 244 830 282 Q930 262 1020 290 L1020 340 L-20 340Z" fill="url(#${id}-nearrange)" filter="url(#${id}-wash)"/>
+    <rect x="0" y="330" width="${W}" height="${H - 330}" fill="url(#${id}-water)"/>
     <path d="${distantShore}" fill="url(#${id}-distant)" filter="url(#${id}-wash)"/>
     <path d="${midShore}" fill="url(#${id}-mid)" filter="url(#${id}-wash)"/>
     <g filter="url(#${id}-mist)">${mists}</g>
@@ -314,7 +320,7 @@ export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = '
     ${groves}
     ${skiff}
     ${inscription}
-    <g class="ss-seal is-xieyi" transform="translate(${W - 58} 26)"><rect width="30" height="44" rx="3"/><text x="15" y="19">待</text><text x="15" y="37">办</text></g>
+    <g class="ss-seal is-xieyi" transform="translate(${W - 58} 26)"><rect width="30" height="44" rx="3"/><text x="15" y="19">手</text><text x="15" y="37">札</text></g>
     ${labels}
   </svg>`;
 }

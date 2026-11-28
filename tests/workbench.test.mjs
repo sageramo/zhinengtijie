@@ -144,12 +144,13 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
   assert.equal(app.find('[data-starter-result]').hidden, true);
 });
 
-test('tabs start at 研墨 (with bottom-left 笔墨 entry linking to #/items), 时序｜待办 sits in header, and 计算说明 is removed', async t => {
+test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 (笔墨 entry bottom-left in 研墨), 时序｜手札 sits in header, 计算说明 and the header 伴读 button are gone', async t => {
   const app = await boot(t);
   assert.deepEqual(app.all('.page-tabs a').map(tab => [tab.dataset.tab, tab.querySelector('.tab-name').textContent, tab.querySelector('.tab-sub').textContent]),
-    [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历']]);
+    [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休']]);
   assert.equal(app.find('[data-nav-scroll="gongbi"]').textContent, '时序');
-  assert.equal(app.find('[data-nav-scroll="xieyi"]').textContent, '待办');
+  assert.equal(app.find('[data-nav-scroll="xieyi"]').textContent, '手札');
+  assert.equal(app.find('#openCompanion'), null, '案头伴读 lives on 观澜, not in the header');
   assert.equal(app.find('.ink-suggest'), null, '试一试 suggestion list removed from 研墨');
   assert.equal(app.find('a[href="./algorithm.html"]'), null, '计算说明 removed from navigation');
   assert.equal(app.find('#inkRail .rail-foot #inkItemsEntry').getAttribute('href'), '#/items');
@@ -1177,23 +1178,25 @@ test('encrypted recovery code seals in-browser snapshot, survives clear, and res
   assert.match(app.find('#vaultStatus').textContent, /已从加密恢复码还原/);
 });
 
-test('book-flip 画卷 (工笔 ↔ 写意), once-per-day cover, vertical 远山志, unified 定日/笔墨 & per-day ledger work end-to-end', async t => {
+test('book-flip 画卷 (时序 ↔ 手札), cover on every entry, 远山志 range, 七日烟波, unified 定日/笔墨 & per-day ledger work end-to-end', async t => {
   const app = await imported(t);
   app.window.location.hash = '#/calendar';
   await settle(200);
-  // Desktop starts rolled on 时序卷 cover on first entry of the day
+  // 画卷 always opens on its rolled cover
   assert.ok(app.find('.scroll.is-rolled'), 'starts rolled on 时序卷 cover');
   assert.match(app.find('#coverHeading').textContent, /峰高是忙/);
-  assert.equal(app.window.SixuCalendarFlip.arrows().next.label, '待办卷 · 四时轻记');
-  assert.ok(app.find('.page-dogear.is-next'), 'dogear corner points to 待办卷');
+  assert.equal(app.window.SixuCalendarFlip.arrows().next.label, '手札卷 · 四时轻记');
+  assert.ok(app.find('.page-dogear.is-next'), 'dogear corner points to 手札卷');
+  assert.equal(app.find('[data-cal-curve]'), null, '专注曲线 left 画卷 for its own page');
 
-  // Flipping via book-flip hook switches to 待办卷's own cover
+  // Flipping via book-flip hook switches to 手札卷's own cover
   assert.equal(app.window.SixuCalendarFlip.step(1), true);
   await settle(80);
   assert.ok(app.find('.scroll.is-rolled.is-xieyi'), 'xieyi keeps its own rolled cover');
   assert.ok(app.find('.shanshui-xieyi'), 'xieyi renders distinct bamboo-skiff painting');
   assert.match(app.find('#coverHeading').textContent, /竹影随心/);
-  assert.equal(app.window.SixuCalendarFlip.arrows().next, null, 'no page after 待办卷');
+  assert.equal(app.window.SixuCalendarFlip.arrows().next, null, 'the next page after 手札卷 is 观澜 (router order)');
+  assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^手札烟水/);
   assert.equal(app.window.SixuCalendarFlip.arrows().prev.label, '时序卷 · 精确排期');
   assert.ok(app.find('.page-dogear.is-prev'), 'dogear corner flips back to 时序卷');
 
@@ -1202,27 +1205,25 @@ test('book-flip 画卷 (工笔 ↔ 写意), once-per-day cover, vertical 远山�
   await settle(80);
   assert.ok(app.find('.xy-layout .xy-colophon'), 'vertical 远山志 colophon rendered');
   assert.ok(app.find('.xy-layout .xy-grid'), 'xieyi grid rendered');
+  assert.ok(app.find('.xy-layout .xy-wave svg'), '七日烟波 drawn over the grid');
+  assert.ok(app.find('.xy-colophon .xy-range svg'), '远山志 drawn as a range of peaks');
   assert.ok(app.window.localStorage.getItem('sixu.cover.seenDay'), 'saved once-per-day cover marker');
   assert.doesNotMatch(app.find('.xy-layout').textContent, /未定作息/);
 
-  // Leaving and returning to 画卷 same day enters body directly without forcing cover
+  // Leaving and returning to 画卷 shows the rolled 山水 again: the cover is the page's resting state
   app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'import' }));
   await settle(40);
   app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'calendar' }));
   await settle(80);
-  assert.equal(app.find('.scroll.is-rolled'), null, 'same-day revisit enters scroll directly');
+  assert.ok(app.find('.scroll.is-rolled'), 'every entry opens on the cover');
+  app.click('[data-scroll-open]');
+  await settle(60);
 
-  // Reviewing the cover manually works anytime, and disappears when 解析画卷 or 专注曲线 is open
+  // Reviewing the cover manually works anytime, and disappears when 解析画卷 is open
   app.click('[data-cal-analyze]');
   await settle(40);
   assert.equal(app.find('[data-scroll-roll]'), null, '卷起画卷 hidden while 解析画卷 is open');
   app.click('[data-cal-analyze]');
-  await settle(40);
-  app.click('[data-cal-curve]');
-  await settle(40);
-  assert.ok(app.find('.scroll.is-curve .scroll-curve .fc-svg'), 'right-hand 专注曲线 SVG panel opens cleanly');
-  assert.equal(app.find('[data-scroll-roll]'), null, '卷起画卷 hidden while 专注曲线 is open');
-  app.click('[data-cal-curve]');
   await settle(40);
   app.click('[data-scroll-roll]');
   await settle(60);
@@ -1304,14 +1305,20 @@ test('book-flip 画卷 (工笔 ↔ 写意), once-per-day cover, vertical 远山�
   await settle(60);
   assert.match(app.find('.cal-folio-ledger').textContent, /砚耕 45分 · 闲暇 30分/);
 
-  // Companion modal also toggles 本周学休账卷 drawer
-  app.click('#openCompanion');
+  // Companion modal (opened from 观澜) also toggles 本周学休账卷 drawer
+  app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'focus' }));
+  await settle(80);
+  app.click('#focusView [data-open-companion]');
   await settle(60);
   app.click('[data-cmp-ledger-toggle]');
   await settle(60);
   assert.match(app.find('.cmp-ledger-drawer').textContent, /三维视觉阅读/);
   app.click('[data-cmp-close]');
   await settle(40);
+  app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'calendar' }));
+  await settle(80);
+  app.click('[data-scroll-open]');
+  await settle(60);
 
   // Vault bundle preserves both snapshot and xieyi state
   app.set('#vaultPassphrase', 'bundle-2026', 'input');
@@ -1330,9 +1337,14 @@ test('book-flip 画卷 (工笔 ↔ 写意), once-per-day cover, vertical 远山�
   assert.match(app.find('.cal-folio-ledger').textContent, /砚耕 45分 · 闲暇 30分/);
 });
 
-test('study companion modal requires >=60s to finish/log, updates 专注曲线 on 画卷, and switches 3 West Lake phases', async t => {
+test('观澜 is its own page: 案头伴读 opens from it, needs >=60s to log, a preset sets the incense, and the 群峰 rise with each log', async t => {
   const app = await imported(t);
-  app.click('#openCompanion');
+  app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'focus' }));
+  await settle(80);
+  assert.ok(app.find('#focusView .gl-panorama'), '观澜 draws the 七日群峰 panorama');
+  assert.ok(app.find('#focusView .gl-ridgeline'), '四周山势 ridgeline drawn');
+  assert.match(app.find('#focusView .gl-hero').textContent, /还没有起势/);
+  app.click('#focusView [data-open-companion]');
   await settle(60);
   const stage = app.find('#companionStage');
   assert.equal(stage.hidden, false);
@@ -1356,18 +1368,25 @@ test('study companion modal requires >=60s to finish/log, updates 专注曲线 o
   await settle(40);
   assert.match(stage.textContent, /今日砚耕 0 分 · 今日闲暇 0 分/);
 
+  app.click('[data-cmp-toggle]');
+  app.click('[data-cmp-reset]');
   app.click('[data-cmp-close]');
   assert.equal(stage.hidden, true);
 
-  // Opening 专注曲线 panel on 画卷 allows logging and draws the curve
-  app.click('[data-cal-curve]');
+  // A preset on 观澜 sets the incense length when the modal opens
+  app.click('#focusView [data-open-companion="25"]');
   await settle(60);
-  const logForm = app.find('.scroll-curve [data-xy-log-form]');
+  assert.match(app.find('#cmpClock').textContent, /25:00/);
+  app.click('[data-cmp-close]');
+
+  // Logging on 观澜 raises the 群峰 and the 画卷 folio follows
+  const logForm = app.find('#focusView [data-xy-log-form]');
   logForm.querySelector('select[name="kind"]').value = 'study';
   logForm.querySelector('input[name="minutes"]').value = '35';
   logForm.querySelector('input[name="title"]').value = '电路实验整理';
   logForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
   await settle(60);
-  assert.match(app.find('.scroll-curve').textContent, /35分/);
+  assert.match(app.find('#focusView .gl-title').textContent, /本周砚耕 35分/);
+  assert.match(app.find('#focusView .gl-journal').textContent, /电路实验整理/);
   assert.match(app.find('.cal-folio-ledger').textContent, /本周 砚耕 35分/);
 });

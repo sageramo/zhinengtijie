@@ -337,16 +337,12 @@ export function companionMarkup({
   return `<div class="cmp-card${sceneClass}${running ? ' is-running' : ''}${raining ? ' is-raining' : ''}" data-active-mode="${mode}" style="--night:${m.night};--dusk:${m.dusk}">
     <div class="cmp-backdrop" aria-hidden="true">
       <div class="cmp-scene">
-        <img class="cmp-art cmp-art-day" src="./assets/study-desk-day.webp?v=2026.11.22.98" alt="" width="1024" height="576">
-        <img class="cmp-art cmp-art-dusk" src="./assets/study-desk-dusk.webp?v=2026.11.22.98" alt="" width="1024" height="576">
-        <img class="cmp-art cmp-art-night" src="./assets/study-desk-night.webp?v=2026.11.22.98" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-day" src="./assets/study-desk-day.webp?v=2026.11.22.99" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-dusk" src="./assets/study-desk-dusk.webp?v=2026.11.22.99" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-night" src="./assets/study-desk-night.webp?v=2026.11.22.99" alt="" width="1024" height="576">
+        <div class="cmp-live-slot" data-cmp-live></div>
       </div>
       <div class="cmp-light"></div>
-      <div class="cmp-lamp-glow"></div>
-      <svg class="cmp-smoke" viewBox="0 0 60 120" fill="none">
-        <path class="s1" d="M30 112 C22 88, 40 68, 28 42 C20 24, 34 12, 26 2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
-        <path class="s2" d="M32 110 C42 86, 22 62, 35 38 C42 22, 26 10, 34 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-      </svg>
       <div class="cmp-vignette"></div>
     </div>
 
@@ -397,4 +393,224 @@ export function companionMarkup({
     </footer>
     ${ledgerOpen && ledgerHtml ? `<div class="cmp-ledger-drawer">${ledgerHtml}</div>` : ''}
   </div>`;
+}
+
+// ==== 案头活景（.99）=================================================================================
+// 静图之上的一层活气：香炉青烟袅袅上升、台灯微微跳动、湖上薄雾缓移、水面碎光与灯下浮尘。
+// 三幅西湖书房图构图一致，位置按原图比例（1024×576）标定；画面 object-fit: cover，按同样方式换算。
+// 若 assets/ 下放了 study-desk-{day,dusk,night}.mp4（可用即梦 Seedance 以原图为首帧生成循环），
+// 就改放视频，程序动效只留灯下浮尘。减弱动态偏好下整层不动。
+const ART = { w: 1024, h: 576 };
+const SPOTS = {
+  censer: [0.881, 0.652],
+  bulb: [0.917, 0.505],
+  pool: [0.905, 0.75],
+  lake: [0.605, 0.505, 0.93, 0.7],
+  window: [0.598, 0.05, 0.945, 0.69],
+};
+
+export function createLiveScene(win = globalThis.window) {
+  const doc = win?.document;
+  if (!doc) return null;
+  const root = doc.createElement('div');
+  root.className = 'cmp-live';
+  root.setAttribute('aria-hidden', 'true');
+  const canvas = doc.createElement('canvas');
+  root.append(canvas);
+  const ctx = canvas.getContext?.('2d') || null;
+  const calm = win.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let mix = { night: 0, dusk: 0 };
+  let video = null;
+  let videoScene = '';
+  let raf = 0;
+  let last = 0;
+  let dpr = 1;
+  let box = { w: 0, h: 0, ox: 0, oy: 0, iw: 0, ih: 0 };
+  const probe = {};
+  let seed = 17;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const smoke = [];
+  const motes = Array.from({ length: 26 }, () => ({ u: 0.78 + rand() * 0.2, v: 0.5 + rand() * 0.32, r: 0.6 + rand() * 1.4, p: rand() * 6.28, s: 0.15 + rand() * 0.35 }));
+  const glints = Array.from({ length: 34 }, () => ({ u: SPOTS.lake[0] + rand() * (SPOTS.lake[2] - SPOTS.lake[0]), v: SPOTS.lake[1] + 0.03 + rand() * (SPOTS.lake[3] - SPOTS.lake[1] - 0.04), w: 4 + rand() * 14, p: rand() * 6.28, s: 0.4 + rand() * 1.1 }));
+  const mists = Array.from({ length: 4 }, (_, i) => ({ u: 0.55 + i * 0.12 + rand() * 0.05, v: 0.33 + rand() * 0.14, r: 0.11 + rand() * 0.07, s: 0.0018 + rand() * 0.0016 }));
+
+  const at = (u, v) => [box.ox + u * box.iw, box.oy + v * box.ih];
+  function measure() {
+    const rect = root.getBoundingClientRect();
+    dpr = Math.min(2, win.devicePixelRatio || 1);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    const scale = Math.max(rect.width / ART.w, rect.height / ART.h);
+    const iw = ART.w * scale;
+    const ih = ART.h * scale;
+    const art = root.parentElement?.querySelector('.cmp-art');
+    const pos = art ? String(win.getComputedStyle(art).objectPosition || '').split(/\s+/).map(v => (v.endsWith('%') ? Number.parseFloat(v) / 100 : 0.5)) : [0.5, 0.5];
+    box = { w: rect.width, h: rect.height, iw, ih, ox: (rect.width - iw) * (pos[0] ?? 0.5), oy: (rect.height - ih) * (pos[1] ?? 0.5) };
+  }
+
+  function drawGlow(t, warmth) {
+    const flicker = 0.86 + 0.08 * Math.sin(t * 7.3) + 0.05 * Math.sin(t * 13.1 + 1.3) + 0.03 * Math.sin(t * 29.7);
+    const [bx, by] = at(...SPOTS.bulb);
+    const r = box.iw * (0.1 + 0.05 * warmth);
+    const g = ctx.createRadialGradient(bx, by, 0, bx, by, r);
+    g.addColorStop(0, `rgba(255, 214, 150, ${(0.16 + 0.34 * warmth) * flicker})`);
+    g.addColorStop(1, 'rgba(255, 190, 120, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(bx - r, by - r, r * 2, r * 2);
+    const [px, py] = at(...SPOTS.pool);
+    const pr = box.iw * 0.16;
+    const pg = ctx.createRadialGradient(px, py, 0, px, py, pr);
+    pg.addColorStop(0, `rgba(255, 196, 128, ${(0.05 + 0.16 * warmth) * flicker})`);
+    pg.addColorStop(1, 'rgba(255, 196, 128, 0)');
+    ctx.fillStyle = pg;
+    ctx.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+  }
+
+  function drawSmoke(dt, t, warmth) {
+    const [cx, cy] = at(...SPOTS.censer);
+    if (smoke.length < 46 && rand() < dt * 9) smoke.push({ x: cx + (rand() - 0.5) * 3, y: cy, age: 0, life: 4 + rand() * 3, drift: rand() * 6.28, r: 1.2 + rand() * 1.2 });
+    const unit = box.ih / 576;
+    for (let i = smoke.length - 1; i >= 0; i -= 1) {
+      const p = smoke[i];
+      p.age += dt;
+      if (p.age > p.life) { smoke.splice(i, 1); continue; }
+      const k = p.age / p.life;
+      p.y -= dt * 22 * unit * (1 - k * 0.4);
+      p.x += Math.sin(t * 0.9 + p.drift + k * 4) * dt * 7 * unit;
+      const r = (p.r + k * 9) * unit;
+      const a = Math.sin(Math.PI * Math.min(1, k * 1.4)) * (0.16 - 0.06 * warmth);
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      const tint = warmth > 0.5 ? '232, 222, 210' : '236, 238, 240';
+      g.addColorStop(0, `rgba(${tint}, ${a})`);
+      g.addColorStop(1, `rgba(${tint}, 0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+    }
+  }
+
+  function clipWindow() {
+    const [x0, y0] = at(SPOTS.window[0], SPOTS.window[1]);
+    const [x1, y1] = at(SPOTS.window[2], SPOTS.window[3]);
+    ctx.beginPath();
+    ctx.rect(x0, y0, x1 - x0, y1 - y0);
+    ctx.clip();
+  }
+
+  function drawMist(dt) {
+    ctx.save();
+    clipWindow();
+    for (const m of mists) {
+      m.u += m.s * dt;
+      if (m.u > 1.08) m.u = 0.5;
+      const [x, y] = at(m.u, m.v);
+      const r = box.iw * m.r;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const alpha = 0.12 - 0.05 * mix.night;
+      g.addColorStop(0, `rgba(240, 242, 240, ${alpha})`);
+      g.addColorStop(1, 'rgba(240, 242, 240, 0)');
+      ctx.fillStyle = g;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, 0.32);
+      ctx.translate(-x, -y);
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawGlints(t, warmth) {
+    ctx.save();
+    clipWindow();
+    const unit = box.ih / 576;
+    for (const g of glints) {
+      const a = Math.max(0, Math.sin(t * g.s + g.p)) ** 3 * (0.22 + 0.3 * warmth);
+      if (a < 0.01) continue;
+      const [x, y] = at(g.u + Math.sin(t * 0.15 + g.p) * 0.004, g.v);
+      ctx.strokeStyle = warmth > 0.4 ? `rgba(255, 210, 150, ${a})` : `rgba(250, 252, 255, ${a})`;
+      ctx.lineWidth = Math.max(0.6, unit * 1.1);
+      ctx.beginPath();
+      ctx.moveTo(x - g.w * unit / 2, y);
+      ctx.lineTo(x + g.w * unit / 2, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawMotes(t, warmth) {
+    if (warmth < 0.2) return;
+    const unit = box.ih / 576;
+    for (const m of motes) {
+      const [x, y] = at(m.u + Math.sin(t * m.s + m.p) * 0.01, m.v + Math.cos(t * m.s * 0.7 + m.p) * 0.012);
+      const a = (0.25 + 0.35 * Math.sin(t * 1.3 + m.p) ** 2) * warmth;
+      ctx.fillStyle = `rgba(255, 226, 170, ${a})`;
+      ctx.beginPath();
+      ctx.arc(x, y, m.r * unit, 0, 6.283);
+      ctx.fill();
+    }
+  }
+
+  function frame(now) {
+    raf = 0;
+    if (!root.isConnected || !ctx) return;
+    if (doc.hidden) { raf = win.requestAnimationFrame(frame); return; }
+    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+    last = now;
+    const t = now / 1000;
+    const warmth = Math.min(1, mix.night + mix.dusk * 0.7);
+    if (canvas.width !== Math.round(root.clientWidth * dpr)) measure();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, box.w, box.h);
+    if (!video) {
+      drawMist(dt);
+      drawGlints(t, warmth);
+      drawSmoke(dt, t, warmth);
+      drawGlow(t, warmth);
+    }
+    drawMotes(t, warmth);
+    raf = win.requestAnimationFrame(frame);
+  }
+
+  async function useVideo(scene) {
+    if (videoScene === scene) return;
+    videoScene = scene;
+    const src = `./assets/study-desk-${scene}.mp4`;
+    if (!(scene in probe)) {
+      probe[scene] = (async () => {
+        try { const res = await win.fetch(src, { method: 'HEAD' }); return res.ok && /video/.test(res.headers.get('content-type') || 'video'); } catch { return false; }
+      })();
+    }
+    const ok = await probe[scene];
+    if (videoScene !== scene) return;
+    video?.remove();
+    video = null;
+    root.classList.toggle('has-video', Boolean(ok));
+    if (!ok) return;
+    const v = doc.createElement('video');
+    Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, src });
+    v.setAttribute('muted', '');
+    v.className = 'cmp-live-video';
+    root.prepend(v);
+    video = v;
+    v.play?.()?.catch?.(() => {});
+  }
+
+  return {
+    element: root,
+    start() {
+      if (!ctx || calm?.matches || raf) return;
+      measure();
+      raf = win.requestAnimationFrame(frame);
+    },
+    setScene(scene, nextMix) {
+      mix = nextMix || mix;
+      if (!calm?.matches) useVideo(scene);
+    },
+    stop() {
+      if (raf) win.cancelAnimationFrame(raf);
+      raf = 0;
+      last = 0;
+      video?.pause?.();
+    },
+  };
 }

@@ -178,7 +178,7 @@ function extractOptionalMinutes(seg) {
 }
 
 /**
- * Parse natural-language rough daily scheduling in 研墨 into slotted 待办卷 items:
+ * Parse natural-language rough daily scheduling in 研墨 into slotted 手札卷 items:
  * e.g. "请帮我在待办中安排明天上午学英语，下午写实验报告45分钟，晚上跑步".
  */
 export function parseRoughSchedule(text, nowMs = Date.now()) {
@@ -189,7 +189,7 @@ export function parseRoughSchedule(text, nowMs = Date.now()) {
   if (/(?:最专注|效率最高|最清醒|脑子最好使|状态最好|最能静下心)/.test(raw)) return null;
   if (/\d{1,2}[:：]\d{2}|(?:\d{1,2}|[一二两三四五六七八九十]{1,2})点(?:半|\d{1,2}分)?/.test(raw)) return null;
 
-  const explicitRoughIntent = /(?:(?:在|进|放进?|加到|写进?)\s*(?:待办|待办卷|四时|手账|日笺|日课)(?:里|中|上|内)?)|(?:(?:待办|待办卷|四时|手账|日笺|日课)(?:里|中|上|内)\s*(?:帮我)?(?:安排|记|加|排|写))/.test(raw);
+  const explicitRoughIntent = /(?:(?:在|进|放进?|加到|写进?)\s*(?:待办|待办卷|手札|手札卷|四时|手账|日笺|日课)(?:里|中|上|内)?)|(?:(?:待办|待办卷|手札|手札卷|四时|手账|日笺|日课)(?:里|中|上|内)\s*(?:帮我)?(?:安排|记|加|排|写))/.test(raw);
   const ANCHOR_RE = /(?:(今天|今日|明天|明日|后天|(?:本|这|下)?(?:周|星期|礼拜)[一二三四五六日天])\s*(?:的)?\s*)?(今早|明早|早上|早晨|清晨|上午|早间|中午|正午|午间|午饭后|下午|午后|今晚|明晚|晚上|晚间|夜间|夜里|睡前|傍晚|(?<![电清早])晨|(?<![上下正])午|(?<![日])晡|(?<![朝岁])暮)/g;
   const matches = [...raw.matchAll(ANCHOR_RE)];
   if (!matches.length) return null;
