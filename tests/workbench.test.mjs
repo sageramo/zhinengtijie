@@ -1354,13 +1354,13 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   assert.deepEqual(restored.logs.map(l => [l.kind, l.minutes, l.title]).sort(), [['leisure', 30, '操场慢跑'], ['study', 45, '三维视觉阅读']]);
 });
 
-test('观澜 is its own page: 案头伴读 opens from it, needs >=60s to log, a preset sets the incense, and the 潮 rises with each log', async t => {
+test('观澜 is its own page: 案头伴读 opens from it, needs >=60s to log, a preset sets the incense, and the ripples widen with each log', async t => {
   const app = await imported(t);
   app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'focus' }));
   await settle(80);
-  assert.ok(app.find('#focusView .gl-panorama'), '观澜 draws the 七日潮头 panorama');
-  assert.ok(app.find('#focusView .gl-ridgeline'), '四周潮势 lines drawn');
-  assert.match(app.find('#focusView .gl-hero').textContent, /还没有起势/);
+  assert.ok(app.find('#focusView .gl-panorama'), '观澜 draws the 七日涟漪 panorama');
+  assert.ok(app.find('#focusView .gl-ridgeline'), '四周墨痕 grid drawn');
+  assert.match(app.find('#focusView .gl-hero').textContent, /还很平静/);
   app.click('#focusView [data-open-companion]');
   await settle(60);
   const stage = app.find('#companionStage');
@@ -1396,7 +1396,7 @@ test('观澜 is its own page: 案头伴读 opens from it, needs >=60s to log, a 
   assert.match(app.find('#cmpClock').textContent, /25:00/);
   app.click('[data-cmp-close]');
 
-  // Logging on 观澜 raises the 潮 and the 画卷 folio follows
+  // Logging on 观澜 widens the ripples and the 画卷 folio follows
   const logForm = app.find('#focusView [data-xy-log-form]');
   logForm.querySelector('select[name="kind"]').value = 'study';
   logForm.querySelector('input[name="minutes"]').value = '35';

@@ -195,21 +195,23 @@ test('xieyiBoardMarkup renders the full-width week (行云卷 is page 3), unifie
   assert.match(svg, />札<\/text>/);
   assert.match(svg, /手札烟水/);
 
-  // 观澜: the week's 砚耕 as a 石青 swell with 水纹, 闲暇 as a 赭 shallow wave, last week dashed, four weeks as wave lines
+  // 观澜: the week's 砚耕 as ripples on calm water, 闲暇 as warm light, last week as dashed rings, four weeks as an ink grid
   const gl = guanlanMarkup({ state, now: MONDAY + DAY, weekStart: MONDAY, scene: 'dusk', sceneSrc: './assets/study-desk-dusk.webp', snapshot: fixture.snapshot });
   assert.match(gl, /class="gl-panorama"/);
   assert.match(gl, /class="gl-front"/);
-  assert.equal((gl.match(/class="gl-wave-line/g) || []).length, 15, '十五道水纹');
-  assert.match(gl, /class="gl-foam"/);
-  assert.match(gl, /class="gl-ridgeline"/);
+  assert.ok((gl.match(/class="gl-ripple/g) || []).length >= 1, 'a ripple for each day with 砚耕');
+  assert.equal((gl.match(/class="gl-water-line"/g) || []).length, 20);
+  assert.equal((gl.match(/class="gl-ink[ "]/g) || []).length, 28, '二十八天墨痕');
+  assert.match(gl, /class="gl-ridgeline gl-inkgrid"/);
   assert.match(gl, /本周砚耕 <b>/);
   assert.match(gl, /data-open-companion="25"/);
   assert.match(gl, /gl-desk is-dusk/);
   assert.doesNotMatch(gl, /NaN|undefined/);
   const blank = guanlanMarkup({ state: normalizeXieyiState({}), now: MONDAY + DAY, weekStart: MONDAY });
-  assert.match(blank, /开一炷香，潮自起/);
+  assert.match(blank, /开一炷香，水面自起微澜/);
   assert.doesNotMatch(blank, /群峰|山势/);
-  assert.match(blank, /还没有起势/);
+  assert.match(blank, /还很平静/);
+  assert.doesNotMatch(blank, /潮/);
   assert.doesNotMatch(blank, /NaN|undefined/);
 });
 

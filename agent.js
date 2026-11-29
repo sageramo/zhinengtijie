@@ -1756,10 +1756,66 @@ $('timetablePreview').addEventListener('click', event => {
 });
 
 // ---- Calendar interactions ------------------------------------------------
+// 翻书（.108）：画卷三页之间像翻一本对开的书——以中缝为轴，旧页的一半立起、翻过，背面就是新页的另一半。
+// 做法：翻页前把旧页克隆一份，翻页后再克隆新页，叠在真页之上拼出「静止的半页 + 正在翻动的一叶」，翻完即撤去。
+function scrollSheet() {
+  return $('calendarView').querySelector('.scroll');
+}
+function sheetClone(sheet, rect) {
+  const copy = sheet.cloneNode(true);
+  copy.classList.remove('is-fresh', 'is-unrolling', 'is-flip-next', 'is-flip-prev');
+  copy.querySelectorAll('.is-flip-next, .is-flip-prev').forEach(el => el.classList.remove('is-flip-next', 'is-flip-prev'));
+  copy.style.cssText += `;position:absolute;left:0;top:0;width:${rect.width}px;margin:0;`;
+  return copy;
+}
+function bookTurn(before, beforeRect, forward) {
+  const after = scrollSheet();
+  const host = $('calendarView');
+  if (!before || !after || !host || !beforeRect.width) return;
+  const hostRect = host.getBoundingClientRect();
+  const afterRect = after.getBoundingClientRect();
+  const width = beforeRect.width;
+  const height = Math.min(Math.max(beforeRect.height, afterRect.height), window.innerHeight * 1.2);
+  if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+  host.querySelector('.book-turn')?.remove();
+  const turn = document.createElement('div');
+  turn.className = `book-turn ${forward ? 'is-next' : 'is-prev'}`;
+  turn.setAttribute('aria-hidden', 'true');
+  turn.inert = true;
+  turn.style.cssText = `left:${beforeRect.left - hostRect.left - host.clientLeft + host.scrollLeft}px;top:${beforeRect.top - hostRect.top - host.clientTop + host.scrollTop}px;width:${width}px;height:${height}px;`;
+  const half = (node, side) => {
+    const wrap = document.createElement('div');
+    wrap.className = `bt-half is-${side}`;
+    wrap.append(node);
+    return wrap;
+  };
+  // 往后翻：左半页留着旧页，右半页立起翻到左边，背面是新页的左半；往前翻相反。
+  const still = half(sheetClone(before, beforeRect), forward ? 'left' : 'right');
+  const leaf = document.createElement('div');
+  leaf.className = 'bt-leaf';
+  const front = half(sheetClone(before, beforeRect), forward ? 'right' : 'left');
+  front.classList.add('bt-front');
+  const back = half(sheetClone(after, afterRect), forward ? 'left' : 'right');
+  back.classList.add('bt-back');
+  leaf.append(front, back);
+  const spine = document.createElement('i');
+  spine.className = 'bt-spine';
+  turn.append(still, leaf, spine);
+  host.append(turn);
+  const done = () => turn.remove();
+  leaf.addEventListener('animationend', done, { once: true });
+  setTimeout(done, 1400);
+}
 function flipScrollMode(nextMode, dir = '') {
   if (xieyiState.mode === nextMode) return false;
-  scrollFlipDir = dir || (SCROLL_PAGES.indexOf(nextMode) > SCROLL_PAGES.indexOf(xieyiState.mode) ? 'is-flip-next' : 'is-flip-prev');
+  const forward = dir ? dir === 'is-flip-next' : SCROLL_PAGES.indexOf(nextMode) > SCROLL_PAGES.indexOf(xieyiState.mode);
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const onCalendar = document.documentElement.dataset.current === 'calendar';
+  const before = !reduce && onCalendar ? scrollSheet() : null;
+  const beforeRect = before?.getBoundingClientRect();
+  scrollFlipDir = before ? '' : (forward ? 'is-flip-next' : 'is-flip-prev');
   commitXieyi(setScrollMode(xieyiState, nextMode));
+  if (before) bookTurn(before, beforeRect, forward);
   if (xieyiState.mode === 'gongbi') (window.requestAnimationFrame || window.setTimeout)(fitCalendar);
   return true;
 }
@@ -2732,8 +2788,7 @@ function unrollScroll() {
     const dx = t.clientX - touchStartX;
     const dy = t.clientY - touchStartY;
     if (Math.abs(dx) < 76 || Math.abs(dy) > 48) return;
-    if (dx < 0 && xieyiState.mode === 'gongbi') flipScrollMode('xieyi', 'is-flip-next');
-    else if (dx > 0 && xieyiState.mode === 'xieyi') flipScrollMode('gongbi', 'is-flip-prev');
+    window.SixuCalendarFlip.step(dx < 0 ? 1 : -1); // 三页都能左右滑着翻
   }, { passive: true });
   cal.addEventListener('wheel', e => {
     if (document.documentElement.dataset.current !== 'calendar') return;
@@ -2745,8 +2800,7 @@ function unrollScroll() {
       if (e.deltaX > 0 && scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 4) return;
       if (e.deltaX < 0 && scroller.scrollLeft > 4) return;
     }
-    if (e.deltaX > 0 && xieyiState.mode === 'gongbi') { lastWheelFlip = now; flipScrollMode('xieyi', 'is-flip-next'); }
-    else if (e.deltaX < 0 && xieyiState.mode === 'xieyi') { lastWheelFlip = now; flipScrollMode('gongbi', 'is-flip-prev'); }
+    if (window.SixuCalendarFlip.step(e.deltaX > 0 ? 1 : -1)) lastWheelFlip = now;
   }, { passive: true });
 })();
 document.addEventListener('click', event => {

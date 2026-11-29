@@ -4319,29 +4319,63 @@ html[data-current="import"] [data-page="import"] {
 .ys-hero .ss-seal { display: none; }
 
 /* ==== UI .103 · 四页各有其象：时序是山、手札是竹与烟水、行云是云、观澜是水（.104 观澜改线描水纹） =========================== */
-.gl-wave-line { fill: none; stroke: #1d4660; stroke-linejoin: round; stroke-linecap: round; }
-.gl-wave-line.is-crest { stroke: #13344a; }
-.gl-waves.is-empty { opacity: .4; }
-.gl-front { filter: none; }
-.gl-front.is-empty { opacity: .5; }
-.gl-foam path { fill: none; stroke: #1d4660; stroke-width: 1.5; stroke-linecap: round; }
-.gl-foam circle { fill: #1d4660; opacity: .7; }
-.gl-foam.is-empty { opacity: .4; }
-.gl-glints line { stroke: #c27a3e; stroke-width: 2.4; stroke-linecap: round; }
-.gl-glints { mix-blend-mode: multiply; }
-.gl-legend .is-peak::before { height: 0; border-top: 2px solid #1d4660; box-shadow: 0 4px 0 -1px rgba(29, 70, 96, .45), 0 8px 0 -1px rgba(29, 70, 96, .25); border-radius: 0; }
-.gl-legend .is-refl::before { height: 0; border-top: 2.4px solid #c27a3e; box-shadow: 4px 5px 0 -1px rgba(194, 122, 62, .55); border-radius: 0; background: none; }
-.gl-legend .is-ghost::before { background: none; border-top: 1.5px dashed #6f8b95; height: 0; }
+.gl-water-line { fill: none; stroke: rgba(29, 70, 96, .2); stroke-width: .9; }
+.gl-haze { fill: rgba(255, 255, 255, .8); }
+.gl-ripple ellipse { fill: none; stroke: #1d4660; }
+.gl-ripple .gl-ripple-core { fill: #1d4660; stroke: none; }
+.gl-ripple.is-today ellipse { stroke: #8c2d23; }
+.gl-ripple.is-today .gl-ripple-core { fill: #a8372c; }
+.gl-ripple.is-empty { opacity: .3; }
+.gl-ghost-ring { fill: none; stroke: #6f8b95; stroke-width: 1.1; stroke-dasharray: 4 5; opacity: .75; }
+.gl-warm { fill: rgba(201, 138, 82, .5); }
+.gl-legend .is-peak::before { width: 18px; height: 8px; border: 1.5px solid #1d4660; border-radius: 50%; background: none; box-shadow: inset 0 0 0 2px #f6f1e6, inset 0 0 0 3px rgba(29, 70, 96, .5); }
+.gl-legend .is-refl::before { width: 16px; height: 8px; border-radius: 50%; background: rgba(201, 138, 82, .55); filter: blur(1px); box-shadow: none; border: 0; }
+.gl-legend .is-ghost::before { width: 18px; height: 8px; border: 1.3px dashed #6f8b95; border-radius: 50%; background: none; }
+.gl-ink { fill: #1d4660; }
+.gl-ink.is-blank { fill: none; stroke: rgba(29, 70, 96, .3); stroke-width: 1; }
+.gl-ink.is-today { stroke: #a8372c; stroke-width: 2; }
+.gl-ink-rule { stroke: rgba(29, 70, 96, .1); stroke-width: 1; }
+.gl-ink-row.is-current .gl-ink-rule { stroke: rgba(168, 55, 44, .22); }
 @media (prefers-reduced-motion: no-preference) {
-  .gl-wave-line { animation: gl-flow 7s ease-in-out infinite alternate; }
-  .gl-wave-line:nth-child(odd) { animation-duration: 9s; animation-direction: alternate-reverse; }
-  .gl-wave-line:nth-child(3n) { animation-duration: 11s; }
-  .gl-foam { animation: gl-foam-in 1.6s ease-out .6s both; }
+  .gl-ripple ellipse { transform-box: fill-box; transform-origin: center; animation: gl-ripple 4.8s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -0.7s); }
+  .gl-ripple ellipse:nth-child(even) { animation-direction: reverse; }
 }
-@keyframes gl-flow { from { translate: -5px 0; } to { translate: 5px 1px; } }
-@keyframes gl-foam-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gl-ripple { 0%, 100% { transform: scale(.97); } 50% { transform: scale(1.03); } }
 
 .scroll.is-xingyun .cal-board .ss-backdrop { display: none; } /* 行云卷：卷面已有整幅云，不再在三栏背后透一层 */
 /* 画卷三页按钮写全名：时序山水、手札烟水、青云之志；窄屏只留前两字 */
 .tab-scroll-switch button { white-space: nowrap; }
 @media (max-width: 1100px) { .tab-scroll-tail { display: none; } }
+
+/* ==== UI .108 · 观澜一套字体：宋体为正文与数字，楷体只做疏排的小题（观澜 · 七日学休、案头伴读…）============ */
+.guanlan, .guanlan .gl-sub, .guanlan .gl-legend, .guanlan .gl-kpis em, .guanlan .gl-kpis span, .guanlan .gl-desk h3,
+.guanlan .gl-desk-note, .guanlan .gl-desk-today, .guanlan .gl-preset, .guanlan .gl-desk-open, .guanlan .xy-empty-hint { font-family: var(--font-serif); }
+.guanlan .gl-eyebrow { font-family: var(--font-kai); }
+.gl-panorama text, .gl-ridgeline text { font-family: var(--font-serif); }
+.gl-panorama .gl-day-val, .gl-ridgeline .gl-ridge-total { font-family: var(--font-serif); letter-spacing: .02em; }
+.gl-panorama .gl-peak-seal text { font-family: var(--font-serif); font-weight: 600; }
+.guanlan .gl-title b, .guanlan .gl-kpis strong { font-variant-numeric: lining-nums tabular-nums; }
+.guanlan .gl-sub { letter-spacing: .04em; }
+
+/* ==== UI .108 · 画卷翻书：以中缝为轴，旧页的一半立起翻过，背面是新页的另一半 ================================ */
+.book-turn { position: absolute; z-index: 40; overflow: hidden; pointer-events: none; perspective: 2600px; perspective-origin: 50% 35%; }
+.bt-half { position: absolute; inset: 0; overflow: hidden; border-radius: 6px; background: #f1ece2; } /* 卷面卡片是半透明的，翻动的半页要垫一层纸，免得透出底下的新页 */
+.bt-half.is-left { clip-path: inset(0 50% 0 0); }
+.bt-half.is-right { clip-path: inset(0 0 0 50%); }
+.bt-leaf { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: 50% 50%; animation: bt-turn-next .95s cubic-bezier(.42, .04, .24, 1) both; }
+.book-turn.is-prev .bt-leaf { animation-name: bt-turn-prev; }
+.bt-front, .bt-back { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.bt-back { transform: rotateY(180deg); }
+.bt-front::after, .bt-back::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.book-turn.is-next .bt-front::after { background: linear-gradient(90deg, transparent 50%, rgba(40, 30, 18, .32) 52%, rgba(40, 30, 18, .08) 80%, transparent); animation: bt-dim .95s ease-in both; }
+.book-turn.is-next .bt-back::after { background: linear-gradient(270deg, transparent 50%, rgba(40, 30, 18, .3) 52%, rgba(40, 30, 18, .06) 80%, transparent); animation: bt-lift .95s ease-out both; }
+.book-turn.is-prev .bt-front::after { background: linear-gradient(270deg, transparent 50%, rgba(40, 30, 18, .32) 52%, rgba(40, 30, 18, .08) 80%, transparent); animation: bt-dim .95s ease-in both; }
+.book-turn.is-prev .bt-back::after { background: linear-gradient(90deg, transparent 50%, rgba(40, 30, 18, .3) 52%, rgba(40, 30, 18, .06) 80%, transparent); animation: bt-lift .95s ease-out both; }
+.bt-spine { position: absolute; top: 0; bottom: 0; left: 50%; width: 64px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, rgba(40, 30, 18, .16) 46%, rgba(40, 30, 18, .22) 50%, rgba(40, 30, 18, .16) 54%, transparent); animation: bt-spine .95s ease-in-out both; }
+@keyframes bt-turn-next { from { transform: rotateY(0deg); } to { transform: rotateY(-180deg); } }
+@keyframes bt-turn-prev { from { transform: rotateY(0deg); } to { transform: rotateY(180deg); } }
+@keyframes bt-dim { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes bt-lift { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bt-spine { 0%, 100% { opacity: 0; } 30%, 70% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .book-turn { display: none; } }
+
