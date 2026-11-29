@@ -7,6 +7,7 @@ import {
   localDecomposeGoal,
   localSimulateScenarios,
   localWeeklyReport,
+  accountMenuMarkup,
   sicePageMarkup,
 } from '../sice-agent.js';
 
@@ -110,22 +111,39 @@ test('localSimulateScenarios and localWeeklyReport summarize opportunity costs c
   assert.match(rep.markdown, /# 司序周报/);
 });
 
-test('sicePageMarkup renders guest/signed banners and all four functional tabs', () => {
-  for (const tab of ['inbox', 'memory', 'goals', 'simulate']) {
-    const html = sicePageMarkup({
-      activeTab: tab,
-      auth: tab === 'inbox' ? null : { user: { email: 'test@edu.cn', display_name: '阿墨' } },
-      profile: normalizeProfile({ major: '智能科学与技术', memory_facts: [{ id: 'm1', text: '早上推导' }] }),
-      inbox: [{ id: 'i1', kind: 'opportunity', title: '具身智能竞赛通知', summary: '匹配关键词', status: 'unread', created_at: '2026-11-29' }],
-      subscriptions: [{ id: 's1', name: '学院公告', url: 'https://example.edu.cn/rss', keywords: ['科研'] }],
-      goals: [{ id: 'g1', title: '完成论文初稿' }],
-      decomposition: localDecomposeGoal({ goalTitle: '完成论文初稿', weeklyHours: 4, result: sampleCalendarResult(), start: MON_MS, now: MON_MS }),
-      simulation: localSimulateScenarios({ scenarios: [{ title: 'A', weekly_hours: 2 }, { title: 'B', weekly_hours: 8 }], result: sampleCalendarResult(), start: MON_MS, now: MON_MS }),
-    });
-    assert.match(html, /司策 · 记忆、推演与主动代理/);
-    if (tab === 'inbox') assert.match(html, /具身智能竞赛通知/);
-    if (tab === 'memory') assert.match(html, /上午|早上推导/);
-    if (tab === 'goals') assert.match(html, /一键落入青云之志并排进手札/);
-    if (tab === 'simulate') assert.match(html, /定为青云之志/);
-  }
+test('accountMenuMarkup and 3-layer sicePageMarkup render header account popover, brief strip, drawers, and decision tools', () => {
+  const guestClosed = accountMenuMarkup({ auth: null, open: false });
+  assert.match(guestClosed, /登录 \/ 同步/);
+  assert.doesNotMatch(guestClosed, /id="accountPopover"/);
+
+  const guestOpen = accountMenuMarkup({ auth: null, open: true, mode: 'register' });
+  assert.match(guestOpen, /注册并同步上云/);
+
+  const signedOpen = accountMenuMarkup({ auth: { user: { email: 'test@edu.cn', display_name: '阿墨' } }, syncStatus: '云端已同步', open: true });
+  assert.match(signedOpen, /阿墨/);
+  assert.match(signedOpen, /云端已同步/);
+
+  const goalsHtml = sicePageMarkup({
+    activeTool: 'goals',
+    goals: [{ id: 'g1', title: '完成论文初稿' }],
+    decomposition: localDecomposeGoal({ goalTitle: '完成论文初稿', weeklyHours: 4, result: sampleCalendarResult(), start: MON_MS, now: MON_MS }),
+  });
+  assert.match(goalsHtml, /司策 · 参谋与推演/);
+  assert.match(goalsHtml, /画像与订阅设置/);
+  assert.match(goalsHtml, /一键落入青云之志并排进手札/);
+  assert.doesNotMatch(goalsHtml, /data-sice-profile-form/);
+
+  const drawersHtml = sicePageMarkup({
+    activeTool: 'simulate',
+    settingsOpen: true,
+    inboxOpen: true,
+    profile: normalizeProfile({ major: '智能科学与技术', memory_facts: [{ id: 'm1', text: '早上推导' }] }),
+    inbox: [{ id: 'i1', kind: 'opportunity', title: '具身智能竞赛通知', summary: '匹配关键词', status: 'unread', created_at: '2026-11-29' }],
+    subscriptions: [{ id: 's1', name: '学院公告', url: 'https://example.edu.cn/rss', keywords: ['科研'] }],
+    simulation: localSimulateScenarios({ scenarios: [{ title: 'A', weekly_hours: 2 }, { title: 'B', weekly_hours: 8 }], result: sampleCalendarResult(), start: MON_MS, now: MON_MS }),
+  });
+  assert.match(drawersHtml, /data-sice-profile-form/);
+  assert.match(drawersHtml, /具身智能竞赛通知/);
+  assert.match(drawersHtml, /学院公告/);
+  assert.match(drawersHtml, /定为青云之志/);
 });

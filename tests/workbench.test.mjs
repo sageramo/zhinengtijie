@@ -1408,14 +1408,27 @@ test('观澜 is its own page: 案头伴读 opens from it, needs >=60s to log, a 
   assert.match(app.find('.cal-folio-ledger').textContent, /本周 砚耕 35分/);
 });
 
-test('司策 independent pillar saves memory facts, decomposes goals into 青云之志/手札, and simulates scenario costs', async t => {
+test('司策 independent pillar houses top-right account popover, demoted export/clear in 服务与备份, collapsible settings/inbox, and focused 拆志向/算取舍 tools', async t => {
   const app = await boot(t);
+  // Top header keeps login pill, while export/clear sit under #settingsPanel
+  assert.ok(app.find('#headerAccount #hdrAccountBtn'));
+  assert.ok(app.find('#settingsPanel #exportSnapshot'));
+  assert.ok(app.find('#settingsPanel #clearSnapshot'));
+  assert.equal(app.find('.site-header #exportSnapshot'), null);
+
+  app.click('#hdrAccountBtn');
+  await settle(30);
+  assert.ok(app.find('#accountPopover [data-sice-auth-form]'));
+  app.click('#hdrAccountBtn');
+  await settle(30);
+  assert.equal(app.find('#accountPopover'), null);
+
   app.click('[data-tab="agent"]');
   await settle(60);
   assert.equal(app.find('#siceView .sc-eyebrow').textContent.includes('司策'), true);
 
-  // Switch to 记忆与反馈, save profile and add one memory fact
-  app.click('#siceView [data-sice-tab="memory"]');
+  // Open 画像与订阅设置 drawer, save profile and add one memory fact
+  app.click('#siceView [data-sice-settings-toggle]');
   await settle(40);
   const profForm = app.find('#siceView [data-sice-profile-form]');
   profForm.querySelector('input[name="major"]').value = '智能科学与技术';
@@ -1432,9 +1445,7 @@ test('司策 independent pillar saves memory facts, decomposes goals into 青云
   assert.equal(savedProf.major, '智能科学与技术');
   assert.deepEqual(savedProf.primary_goals, ['多智能体论文', '具身智能']);
 
-  // Decompose a goal and adopt into 青云之志 + snapshot.tasks
-  app.click('#siceView [data-sice-tab="goals"]');
-  await settle(40);
+  // Default main stage tool: 拆志向 -> decompose goal and adopt into 青云之志 + snapshot.tasks
   const goalForm = app.find('#siceView [data-sice-goal-form]');
   goalForm.querySelector('input[name="goal_title"]').value = '完成传播模型实验';
   goalForm.querySelector('input[name="weekly_hours_hint"]').value = '5';
@@ -1448,17 +1459,15 @@ test('司策 independent pillar saves memory facts, decomposes goals into 青云
   const savedXieyi = JSON.parse(app.window.localStorage.getItem('sixu.xieyi.v1'));
   assert.ok(savedXieyi.goals.some(g => g.title === '完成传播模型实验'), 'goal landed in 青云之志');
 
-  // Counterfactual opportunity-cost simulation
-  app.click('#siceView [data-sice-tab="simulate"]');
+  // Switch to 算取舍 tool and run counterfactual simulation
+  app.click('#siceView [data-sice-tool="simulate"]');
   await settle(40);
   const simForm = app.find('#siceView [data-sice-sim-form]');
   simForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
   await settle(80);
   assert.equal(app.all('#siceView .sc-sim-card').length, 2);
 
-  // Weekly report generation in 主动信箱
-  app.click('#siceView [data-sice-tab="inbox"]');
-  await settle(40);
+  // Weekly report generation opens inbox drawer automatically
   app.click('#siceView [data-sice-weekly-report]');
   await settle(80);
   assert.match(app.find('#siceView .sc-report-box').textContent, /司序周报/);

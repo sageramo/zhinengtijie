@@ -18,7 +18,7 @@ import { parseJwTimetable, termStartFrom } from './jw-timetable.js';
 import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorage, sealVault, supportsLocalFileSync, writeLocalBackupFile } from './vault.js';
 import { addGoal, addNote, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, xingyunBoardMarkup, xingyunCoverMeta, xingyunSceneMarkup } from './xieyi-scroll.js';
 import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
-import { AUTH_STORAGE_KEY, PROFILE_STORAGE_KEY, SICE_LOCAL_STORAGE_KEY, computeLocalFeedback, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
+import { AUTH_STORAGE_KEY, PROFILE_STORAGE_KEY, SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, computeLocalFeedback, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
 
 /*
  * Workbench for the four time layers (backend docs/time_layers_v3.md):
@@ -231,7 +231,9 @@ function readLocalSice() {
 }
 const cachedSice = readLocalSice();
 const siceState = {
-  tab: 'inbox',
+  tool: 'goals',
+  settingsOpen: false,
+  inboxOpen: false,
   authPanelOpen: false,
   authMode: 'login',
   syncStatus: authSession ? '云端已连接' : '',
@@ -784,7 +786,7 @@ function renderTime() {
   renderAdjustments();
   $('referenceTime').value = toLocalInput(snapshot.reference_time);
 }
-function renderAll() { renderSources(); renderItems(); renderTime(); renderFocusSetup(); renderInkRail(); renderCalendar(); renderBadges(); renderSicePage(); }
+function renderAll() { renderSources(); renderItems(); renderTime(); renderFocusSetup(); renderInkRail(); renderCalendar(); renderBadges(); renderHeaderAccount(); renderSicePage(); }
 
 // ---- Import -------------------------------------------------------------
 let parseTimer = null;
@@ -3605,8 +3607,20 @@ $('focusView')?.addEventListener('submit', event => {
 document.addEventListener('sixu:route', event => { if (event.detail === 'focus') renderFocusPage(); });
 if (document.documentElement.dataset.current === 'focus') renderFocusPage();
 
-// ---- 司策 · 记忆、推演与主动代理（#/agent，第三大独立功能模块）----------------------------
+// ---- 司策 · 记忆、推演与主动代理（#/agent，第三大独立功能模块）+ 右上角账号同步胶囊 ------------
+function renderHeaderAccount() {
+  const host = $('headerAccount');
+  if (!host) return;
+  host.innerHTML = accountMenuMarkup({
+    auth: authSession,
+    syncStatus: siceState.syncStatus,
+    open: siceState.authPanelOpen,
+    mode: siceState.authMode,
+  });
+}
+
 function renderSicePage() {
+  renderHeaderAccount();
   const view = $('siceView');
   if (!view) return;
   const feedback = authSession && siceState.feedback
@@ -3619,11 +3633,10 @@ function renderSicePage() {
         now: Date.now(),
       });
   view.innerHTML = sicePageMarkup({
-    activeTab: siceState.tab,
+    activeTool: siceState.tool,
+    settingsOpen: siceState.settingsOpen,
+    inboxOpen: siceState.inboxOpen,
     auth: authSession,
-    syncStatus: siceState.syncStatus,
-    authPanelOpen: siceState.authPanelOpen,
-    authMode: siceState.authMode,
     profile: userProfile,
     feedback,
     subscriptions: siceState.subscriptions,
@@ -3748,22 +3761,17 @@ function scanLocalDeadlinesToInbox() {
   return added;
 }
 
-$('siceView')?.addEventListener('click', async event => {
-  const tabBtn = event.target.closest('[data-sice-tab]');
-  if (tabBtn) {
-    siceState.tab = tabBtn.dataset.siceTab || 'inbox';
-    renderSicePage();
-    return;
-  }
+$('headerAccount')?.addEventListener('click', async event => {
+  event._siceKeepPopover = true;
   if (event.target.closest('[data-sice-auth-toggle]')) {
     siceState.authPanelOpen = !siceState.authPanelOpen;
-    renderSicePage();
+    renderHeaderAccount();
     return;
   }
   const authModeBtn = event.target.closest('[data-sice-auth-mode]');
   if (authModeBtn) {
     siceState.authMode = authModeBtn.dataset.siceAuthMode === 'register' ? 'register' : 'login';
-    renderSicePage();
+    renderHeaderAccount();
     return;
   }
   if (event.target.closest('[data-sice-sync="now"]')) {
@@ -3780,6 +3788,71 @@ $('siceView')?.addEventListener('click', async event => {
     siceState.authPanelOpen = false;
     renderSicePage();
     tell('已退出云端账号，本机数据保留不变。');
+  }
+});
+
+$('headerAccount')?.addEventListener('submit', async event => {
+  const authForm = event.target.closest('[data-sice-auth-form]');
+  if (!authForm) return;
+  event.preventDefault();
+  const readForm = form => new (form.ownerDocument.defaultView?.FormData || FormData)(form);
+  const data = readForm(authForm);
+  const email = String(data.get('email') || '').trim();
+  const password = String(data.get('password') || '');
+  const displayName = String(data.get('display_name') || '').trim();
+  const endpoint = siceState.authMode === 'register' ? '/api/v3/auth/register' : '/api/v3/auth/login';
+  try {
+    const res = await request(endpoint, { email, password, ...(displayName ? { display_name: displayName } : {}) }, apiBase, 20000);
+    authSession = { token: res.token, user: res.user };
+    writeAuth(storage, authSession);
+    siceState.authPanelOpen = false;
+    siceState.syncStatus = '云端已连接';
+    const ws = await request('/api/v3/workspace', undefined, apiBase, 12000).catch(() => null);
+    if (ws && Number(ws.revision) === 0) {
+      await request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
+      await syncWorkspaceToCloud({ strategy: 'client_wins', silent: true });
+    }
+    await refreshCloudAgentState();
+    tell(siceState.authMode === 'register' ? '已注册司序账号并同步本机数据。' : '已登录司序云端账号。');
+  } catch (err) {
+    tell(err.message || '账号认证失败，请核对后端地址或凭证。', 'error');
+  }
+});
+
+document.addEventListener('click', event => {
+  if (!siceState.authPanelOpen || event._siceKeepPopover) return;
+  if (event.target.closest('#headerAccount') || event.target.closest('[data-sice-open-auth]')) return;
+  siceState.authPanelOpen = false;
+  renderHeaderAccount();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && siceState.authPanelOpen) {
+    siceState.authPanelOpen = false;
+    renderHeaderAccount();
+  }
+});
+
+$('siceView')?.addEventListener('click', async event => {
+  const toolBtn = event.target.closest('[data-sice-tool]');
+  if (toolBtn) {
+    siceState.tool = toolBtn.dataset.siceTool === 'simulate' ? 'simulate' : 'goals';
+    renderSicePage();
+    return;
+  }
+  if (event.target.closest('[data-sice-settings-toggle]')) {
+    siceState.settingsOpen = !siceState.settingsOpen;
+    renderSicePage();
+    return;
+  }
+  if (event.target.closest('[data-sice-inbox-toggle]')) {
+    siceState.inboxOpen = !siceState.inboxOpen;
+    renderSicePage();
+    return;
+  }
+  if (event.target.closest('[data-sice-open-auth]')) {
+    siceState.authPanelOpen = true;
+    renderHeaderAccount();
+    $('hdrAccountBtn')?.focus();
     return;
   }
   const factDelBtn = event.target.closest('[data-sice-fact-del]');
@@ -3847,6 +3920,7 @@ $('siceView')?.addEventListener('click', async event => {
     return;
   }
   if (event.target.closest('[data-sice-run-now]')) {
+    siceState.inboxOpen = true;
     if (authSession?.token) {
       siceState.loading = 'run-now';
       renderSicePage();
@@ -3873,6 +3947,7 @@ $('siceView')?.addEventListener('click', async event => {
     return;
   }
   if (event.target.closest('[data-sice-weekly-report]')) {
+    siceState.inboxOpen = true;
     siceState.loading = 'report';
     renderSicePage();
     let rep = null;
@@ -3977,32 +4052,6 @@ $('siceView')?.addEventListener('click', async event => {
 
 $('siceView')?.addEventListener('submit', async event => {
   const readForm = form => new (form.ownerDocument.defaultView?.FormData || FormData)(form);
-  const authForm = event.target.closest('[data-sice-auth-form]');
-  if (authForm) {
-    event.preventDefault();
-    const data = readForm(authForm);
-    const email = String(data.get('email') || '').trim();
-    const password = String(data.get('password') || '');
-    const displayName = String(data.get('display_name') || '').trim();
-    const endpoint = siceState.authMode === 'register' ? '/api/v3/auth/register' : '/api/v3/auth/login';
-    try {
-      const res = await request(endpoint, { email, password, ...(displayName ? { display_name: displayName } : {}) }, apiBase, 20000);
-      authSession = { token: res.token, user: res.user };
-      writeAuth(storage, authSession);
-      siceState.authPanelOpen = false;
-      siceState.syncStatus = '云端已连接';
-      const ws = await request('/api/v3/workspace', undefined, apiBase, 12000).catch(() => null);
-      if (ws && Number(ws.revision) === 0) {
-        await request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
-        await syncWorkspaceToCloud({ strategy: 'client_wins', silent: true });
-      }
-      await refreshCloudAgentState();
-      tell(siceState.authMode === 'register' ? '已注册司序账号并同步本机数据。' : '已登录司序云端账号。');
-    } catch (err) {
-      tell(err.message || '账号认证失败，请核对后端地址或凭证。', 'error');
-    }
-    return;
-  }
 
   const profileForm = event.target.closest('[data-sice-profile-form]');
   if (profileForm) {
