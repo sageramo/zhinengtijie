@@ -1479,7 +1479,13 @@ test('司策 only watches (信箱 · 记得 · 巡检) while 量力 — goal che
 
 // A fake 司序 cloud: one workspace per user with a revision counter, the same 409 rule as auth.py.
 function fakeCloud(seed = null) {
-  const cloud = { revision: 0, ws: null, registers: 0, syncs: [] };
+  const cloud = { revision: 0, ws: null, registers: 0, syncs: [], webhook: '', feedVersion: 0, digest: true, tests: 0 };
+  const reachState = () => ({
+    feed_path: `/api/v3/calendar/feed/u1.${cloud.feedVersion}.sig.ics`,
+    push: { configured: Boolean(cloud.webhook), kind: cloud.webhook ? 'serverchan' : '', label: cloud.webhook ? 'Server酱（微信）' : '', masked_url: cloud.webhook ? 'https://sctapi.ftqq.com/…send' : '' },
+    settings: { digest: cloud.digest, soon: true, lead_minutes: 30 },
+    digest_hour: 7,
+  });
   if (seed) { cloud.revision = seed.revision; cloud.ws = seed; }
   const workspace = () => (cloud.ws ? { ...cloud.ws, revision: cloud.revision } : { revision: 0, snapshot: null, xieyi: null });
   const routes = {
@@ -1496,6 +1502,14 @@ function fakeCloud(seed = null) {
     '/api/v3/agent/profile': async () => [200, { profile: {} }],
     '/api/v3/agent/inbox': async () => [200, { items: [] }],
     '/api/v3/agent/subscriptions': async () => [200, { subscriptions: [] }],
+    '/api/v3/reach': async () => [200, reachState()],
+    '/api/v3/reach/settings': async body => {
+      if ('webhook_url' in body) cloud.webhook = body.webhook_url;
+      if (body.rotate_feed) cloud.feedVersion += 1;
+      if ('digest' in body) cloud.digest = body.digest;
+      return [200, reachState()];
+    },
+    '/api/v3/reach/test': async () => { cloud.tests += 1; return [200, { ok: true, error: '', kind: 'serverchan', label: 'Server酱（微信）' }]; },
   };
   return { cloud, routes };
 }
@@ -1558,4 +1572,40 @@ test('after clearing browser data, signing in brings the whole workspace back fr
   await settle(250);
   assert.ok(app.stored().tasks.some(task => task.title === '答辩 PPT 定稿'));
   assert.ok(JSON.parse(app.data.get('sixu.xieyi.v1')).goals.some(g => g.title === '交完大创中期'));
+});
+
+test('提醒 on 司策: the calendar subscription and phone push work with the page closed; signed-in users stop seeing the export nudge (.114)', async t => {
+  const { cloud, routes } = fakeCloud();
+  const app = await boot(t, { routes });
+  app.click('[data-tab="agent"]');
+  await settle(60);
+  assert.match(app.find('#siceView .sc-reach').textContent, /需要先登录/);
+  assert.ok(app.find('#siceView [data-reach-ics-once]'), 'guests can still download a one-off calendar file');
+  app.click('#hdrAccountBtn');
+  await settle(30);
+  const form = app.find('#accountLayer [data-sice-auth-form]');
+  form.querySelector('input[name="email"]').value = 'a@edu.cn';
+  form.querySelector('input[name="password"]').value = 'secret123';
+  form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(250);
+  const subscribe = app.find('#siceView [data-reach-subscribe]');
+  assert.ok(subscribe, 'subscription link shown after sign-in');
+  assert.match(subscribe.getAttribute('href'), /^webcal:\/\/.+\/api\/v3\/calendar\/feed\/u1\.0\.sig\.ics$/);
+  assert.equal(app.find('#backupNudge').hidden, true, 'the cloud is the backup now');
+
+  const push = app.find('#siceView [data-reach-push-form]');
+  push.querySelector('input[name="webhook_url"]').value = 'https://sctapi.ftqq.com/SCTabc.send';
+  push.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(80);
+  assert.equal(cloud.webhook, 'https://sctapi.ftqq.com/SCTabc.send');
+  assert.match(app.find('#siceView .sc-reach').textContent, /已接入 Server酱（微信）/);
+  app.click('#siceView [data-reach-test]');
+  await settle(80);
+  assert.equal(cloud.tests, 1);
+  assert.match(app.find('#siceView .sc-reach-test').textContent, /已发出/);
+  const digest = app.find('#siceView [data-reach-toggle="digest"]');
+  digest.checked = false;
+  digest.dispatchEvent(new app.window.Event('change', { bubbles: true }));
+  await settle(80);
+  assert.equal(cloud.digest, false);
 });

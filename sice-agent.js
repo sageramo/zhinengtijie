@@ -376,10 +376,18 @@ export function localWeeklyReport({ xieyiState, feedback, start, now = Date.now(
   return { title: `司序周报 · ${p}`, period: p, highlights, markdown: md };
 }
 
+// 顶栏账号胶囊的小圆点：已同步为石绿，待同步为赭，出错为朱。
+export function syncTone(status = '') {
+  const text = String(status);
+  if (/过期|失败|不可达|冲突|离线/.test(text)) return 'warn';
+  if (/稍后|待同步|同步中/.test(text)) return 'pending';
+  return 'ok';
+}
+
 export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, mode = 'login' } = {}) {
   if (auth?.user) {
     return `<div class="hdr-acc-wrap">
-      <button type="button" class="hdr-account-btn is-signed" id="hdrAccountBtn" data-sice-auth-toggle aria-expanded="${open}" aria-haspopup="dialog">
+      <button type="button" class="hdr-account-btn is-signed is-sync-${syncTone(syncStatus)}" id="hdrAccountBtn" data-sice-auth-toggle aria-expanded="${open}" aria-haspopup="dialog" title="${escapeHTML(syncStatus || '云端已连接')}">
         <i class="hdr-acc-dot" aria-hidden="true"></i>
         <span>${escapeHTML(auth.user.display_name || auth.user.email)}</span>
       </button>
@@ -401,7 +409,7 @@ export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, 
           <button type="button" data-sice-auth-mode="login" aria-pressed="${mode === 'login'}">登录</button>
           <button type="button" data-sice-auth-mode="register" aria-pressed="${mode === 'register'}">注册</button>
         </div>
-        <p class="hdr-pop-why">登录后可将清单、手札、专注记录与记忆同步上云，换设备不丢并支持后台巡检。</p>
+        <p class="hdr-pop-why">登录后，清单、手札、专注记录与记忆每次改动都自动存到云端：清浏览记录、换电脑都能找回，后台也能替你巡检、提醒。</p>
         <label>邮箱<input type="email" name="email" required placeholder="you@edu.cn"></label>
         <label>密码<input type="password" name="password" minlength="6" required placeholder="至少 6 位"></label>
         ${mode === 'register' ? '<label>昵称<input type="text" name="display_name" maxlength="40" placeholder="怎么称呼你"></label>' : ''}
@@ -412,7 +420,7 @@ export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, 
 }
 
 function inboxItemMarkup(item) {
-  const kindLabel = item.kind === 'weekly_report' ? '复盘周报' : (item.kind === 'deadline_alert' ? '截止将至' : '校园机会');
+  const kindLabel = { weekly_report: '复盘周报', deadline_alert: '截止将至', daily_digest: '今日安排', reminder: '临近提醒' }[item.kind] || '校园机会';
   const statusCls = item.status === 'unread' ? 'is-unread' : `is-${item.status}`;
   return `<article class="sc-inbox-item ${statusCls}" data-inbox-id="${escapeHTML(item.id)}">
     <header class="sc-inbox-head"><span class="sc-pill is-${escapeHTML(item.kind)}">${kindLabel}</span><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML((item.created_at || '').slice(0, 10))}</small></header>
@@ -437,6 +445,7 @@ export function sicePageMarkup({
   report = null,
   loading = '',
   profileOpen = false,
+  reachHtml = '',
 } = {}) {
   const unread = inbox.filter(i => i.status === 'unread');
   const read = inbox.filter(i => i.status !== 'unread').slice(0, 8);
@@ -479,6 +488,8 @@ export function sicePageMarkup({
       ${reportBox}
       ${inboxBody}
     </section>
+
+    ${reachHtml}
 
     <div class="sc-two-col">
       <section class="sc-card sc-memory" aria-label="它记得的事">
@@ -577,5 +588,67 @@ export function liangliMarkup({ goals = [], decomposition = null, simulation = n
     </form>
     ${compare}
     ${verdict}
+  </section>`;
+}
+
+/**
+ * 「提醒」（.114）：网页关着也能提醒到人。两条路都在后端：系统日历订阅（webcal，闹钟由手机日历响）、
+ * 推送到手机（Server酱→微信 / 企业微信 / 飞书 / 钉钉 / Bark）。未登录时只能下载一次性的日历文件。
+ */
+export function reachCardMarkup({ auth = null, reach = null, apiBase = '', busy = '', testResult = null } = {}) {
+  const intro = '<p class="sc-muted">网页关着也能提醒你。日历订阅让手机日历自己响闹钟，推送把截止和今日安排发到微信或手机。</p>';
+  if (!auth) {
+    return `<section class="sc-card sc-reach" aria-label="提醒">
+      <p class="sc-sec-name">提 醒</p><h3>网页关着，也能提醒到你</h3>${intro}
+      <div class="sc-reach-guest">
+        <p>订阅与推送要靠云端替你看着，需要先登录。</p>
+        <div class="sc-reach-ops"><button type="button" class="primary-button" data-sice-open-auth>登录 / 注册</button><button type="button" data-reach-ics-once>先下载一次性日历文件</button></div>
+        <p class="sc-reach-note">一次性文件导入后不会跟着清单更新；订阅才会。</p>
+      </div>
+    </section>`;
+  }
+  if (!reach) {
+    return `<section class="sc-card sc-reach" aria-label="提醒"><p class="sc-sec-name">提 醒</p><h3>网页关着，也能提醒到你</h3>${intro}<p class="xy-empty-hint">${busy === 'load' ? '正在取订阅地址…' : '暂时连不上云端，稍后再试。'}</p><button type="button" data-reach-reload>重新获取</button></section>`;
+  }
+  const httpsUrl = `${String(apiBase || '').replace(/\/$/, '')}${reach.feed_path}`;
+  const webcal = httpsUrl.replace(/^https?:\/\//, 'webcal://');
+  const push = reach.push || {};
+  const settings = reach.settings || {};
+  const test = testResult
+    ? `<p class="sc-reach-test ${testResult.ok ? 'is-ok' : 'is-err'}">${testResult.ok ? `已发出，去${escapeHTML(testResult.label || '手机')}看看。` : `没发出去：${escapeHTML(testResult.error || '推送服务拒绝了')}`}</p>`
+    : '';
+  return `<section class="sc-card sc-reach" aria-label="提醒">
+    <p class="sc-sec-name">提 醒</p><h3>网页关着，也能提醒到你</h3>${intro}
+    <div class="sc-reach-grid">
+      <div class="sc-reach-way">
+        <h4>订阅到手机日历</h4>
+        <p>截止、课表与已排的落笔块都带提前 ${Number(settings.lead_minutes) || 30} 分钟的闹钟；清单改了，日历约一小时内跟着变。</p>
+        <div class="sc-reach-ops">
+          <a class="primary-button" href="${escapeHTML(webcal)}" data-reach-subscribe>在本机日历中订阅</a>
+          <button type="button" data-reach-copy="${escapeHTML(httpsUrl)}">复制订阅地址</button>
+        </div>
+        <details class="sc-reach-how"><summary>手机上怎么订阅</summary>
+          <p>iPhone：设置 → 日历 → 账户 → 添加账户 → 其他 → 添加已订阅的日历，粘贴地址。</p>
+          <p>安卓 / 电脑：Google 日历「通过网址添加」，或 Outlook「从 Internet 订阅」，粘贴地址。</p>
+          <p>地址泄露了？<button type="button" class="text-button" data-reach-rotate ${busy === 'rotate' ? 'disabled' : ''}>换一个地址</button>，旧地址立即失效。</p>
+        </details>
+      </div>
+      <form class="sc-reach-way" data-reach-push-form>
+        <h4>推送到手机</h4>
+        <p>${push.configured ? `已接入 <b>${escapeHTML(push.label || '推送')}</b> · <span class="sc-reach-mask">${escapeHTML(push.masked_url || '')}</span>` : '贴上你自己的推送地址：Server酱（推到微信）、企业微信群机器人、飞书、钉钉或 Bark（iOS）。'}</p>
+        <label class="sr-only" for="reachWebhook">推送地址</label>
+        <input id="reachWebhook" name="webhook_url" type="url" maxlength="300" placeholder="${push.configured ? '换一个地址（留空不改）' : 'https://sctapi.ftqq.com/SCT….send'}">
+        <div class="sc-reach-toggles">
+          <label><input type="checkbox" data-reach-toggle="digest" ${settings.digest !== false ? 'checked' : ''}> 每天 ${Number(reach.digest_hour) || 7}:00 推今日安排</label>
+          <label><input type="checkbox" data-reach-toggle="soon" ${settings.soon !== false ? 'checked' : ''}> 截止或开始前 3 小时提醒</label>
+        </div>
+        <div class="sc-reach-ops">
+          <button type="submit" class="primary-button" ${busy === 'save' ? 'disabled' : ''}>${busy === 'save' ? '保存中…' : '保存'}</button>
+          <button type="button" data-reach-test ${push.configured && busy !== 'test' ? '' : 'disabled'}>${busy === 'test' ? '发送中…' : '试发一条'}</button>
+          ${push.configured ? '<button type="button" class="text-button" data-reach-clear>停用推送</button>' : ''}
+        </div>
+        ${test}
+      </form>
+    </div>
   </section>`;
 }

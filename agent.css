@@ -4689,3 +4689,48 @@ html[data-current="import"] [data-page="import"] {
 /* ==== UI .113 · 登录弹窗渲染在 body 层的 #accountLayer（顶栏 overflow:hidden 会裁掉它），按按钮位置 fixed 定位 ===== */
 .account-layer .hdr-account-pop { position: fixed; left: auto; z-index: 80; max-height: calc(100vh - 90px); overflow-y: auto; }
 .hdr-pop-submit:disabled { opacity: .7; cursor: progress; }
+
+/* ==== UI .114 · 提醒：日历订阅与手机推送（网页关着也能提醒）；账号胶囊的同步小圆点；登录弹窗换成纸墨 ============ */
+.sc-reach { display: grid; gap: 10px; }
+.sc-reach h3 { margin: 0 !important; }
+.sc-reach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 6px; }
+.sc-reach-way { display: grid; align-content: start; gap: 10px; padding: 16px 18px; border-radius: 12px; background: rgba(255, 255, 255, .5); box-shadow: 0 0 0 1px rgba(29, 70, 96, .08); }
+.sc-reach-way h4 { margin: 0 !important; font-family: var(--font-serif) !important; font-size: 1.05rem !important; font-weight: 700; letter-spacing: .06em !important; color: var(--mo) !important; }
+.sc-reach-way p { margin: 0; font-size: .9rem; line-height: 1.7; color: #4d5a64; }
+.sc-reach-way input[type="url"] { width: 100%; box-sizing: border-box; padding: 9px 2px; border: 0; border-bottom: 1px solid rgba(29, 70, 96, .28); background: transparent; font-family: var(--font-serif); font-size: .96rem; color: var(--mo); }
+.sc-reach-way input[type="url"]:focus { outline: none; border-bottom-color: var(--qing); }
+.sc-reach-ops { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sc-reach-ops a.primary-button { display: inline-flex; align-items: center; text-decoration: none; }
+.sc-reach-ops button:not(.primary-button):not(.text-button) { padding: 7px 14px; border-radius: 4px; border: 1px solid rgba(29, 70, 96, .24); background: rgba(255, 255, 255, .45); color: var(--qing); letter-spacing: .06em; cursor: pointer; font-family: var(--font-serif); }
+.sc-reach-ops button:disabled { opacity: .5; cursor: default; }
+.sc-reach .primary-button { border-radius: 4px; background: var(--qing); border-color: var(--qing); color: #f6f1e6; letter-spacing: .12em; padding: 8px 18px; }
+.sc-reach-toggles { display: grid; gap: 6px; font-size: .9rem; color: #4d5a64; }
+.sc-reach-toggles input { accent-color: var(--qing); margin-right: 6px; }
+.sc-reach-how > summary { cursor: pointer; color: var(--qing); font-size: .88rem; list-style: none; }
+.sc-reach-how > summary::before { content: "＋ "; color: var(--zhu); }
+.sc-reach-how[open] > summary::before { content: "－ "; }
+.sc-reach-how p { margin-top: 6px; font-size: .84rem; color: #6b7781; }
+.sc-reach-mask { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; color: #6b7781; }
+.sc-reach-test { padding: 6px 10px; border-radius: 6px; font-size: .88rem !important; }
+.sc-reach-test.is-ok { background: rgba(44, 106, 104, .1); color: var(--qing-2) !important; }
+.sc-reach-test.is-err { background: rgba(168, 55, 44, .08); color: var(--zhu) !important; }
+.sc-reach-guest { display: grid; gap: 10px; padding: 16px 18px; border-radius: 12px; background: rgba(255, 255, 255, .5); box-shadow: 0 0 0 1px rgba(29, 70, 96, .08); }
+.sc-reach-guest p { margin: 0; color: #4d5a64; font-size: .92rem; }
+.sc-reach-note { font-size: .84rem !important; color: #8a949c !important; }
+@media (max-width: 860px) { .sc-reach-grid { grid-template-columns: 1fr; } }
+
+.hdr-account-btn.is-signed.is-sync-pending .hdr-acc-dot { background: var(--zhe); }
+.hdr-account-btn.is-signed.is-sync-warn { border-color: rgba(168, 55, 44, .35); background: rgba(255, 246, 243, .95); color: var(--zhu); }
+.hdr-account-btn.is-signed.is-sync-warn .hdr-acc-dot { background: var(--zhu); }
+
+.account-layer .hdr-account-pop { border-radius: 16px; border: 0; background: var(--juan); box-shadow: 0 0 0 1px rgba(29, 70, 96, .1), 0 24px 50px -24px rgba(29, 70, 96, .45); font-family: var(--font-serif); color: var(--mo); }
+.account-layer .hdr-account-pop button, .account-layer .hdr-account-pop input { font-family: var(--font-serif); }
+.account-layer .hdr-pop-form label { font-size: .84rem; letter-spacing: .08em; color: #5b6770; }
+.account-layer .hdr-pop-form input { padding: 8px 2px; border: 0; border-bottom: 1px solid rgba(29, 70, 96, .28); border-radius: 0; background: transparent; font-size: .96rem; }
+.account-layer .hdr-pop-form input:focus { outline: none; border-bottom-color: var(--qing); }
+.account-layer .hdr-pop-why { font-size: .86rem; line-height: 1.7; color: #4d5a64; }
+.account-layer .sc-auth-switch { background: rgba(29, 70, 96, .06); border-radius: 6px; }
+.account-layer .sc-auth-switch button { border-radius: 4px; font-size: .9rem; letter-spacing: .1em; }
+.account-layer .sc-auth-switch button[aria-pressed="true"] { background: var(--qing); color: #f6f1e6; box-shadow: none; }
+.account-layer .primary-button { border-radius: 4px; background: var(--qing); border-color: var(--qing); color: #f6f1e6; letter-spacing: .14em; }
+.account-layer .hdr-pop-status { background: rgba(44, 106, 104, .08); color: var(--qing-2); }

@@ -19,7 +19,7 @@ import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorag
 import { addGoal, addNote, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, xingyunBoardMarkup, xingyunCoverMeta, xingyunSceneMarkup } from './xieyi-scroll.js';
 import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
 import { isBlankWorkspace, mergeWorkspaces } from './cloud-merge.js';
-import { AUTH_STORAGE_KEY, PROFILE_STORAGE_KEY, SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, computeLocalFeedback, liangliMarkup, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
+import { AUTH_STORAGE_KEY, PROFILE_STORAGE_KEY, SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, computeLocalFeedback, liangliMarkup, reachCardMarkup, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
 
 /*
  * Workbench for the four time layers (backend docs/time_layers_v3.md):
@@ -233,6 +233,9 @@ function readLocalSice() {
 const cachedSice = readLocalSice();
 const siceState = {
   authBusy: false,
+  reach: null,
+  reachBusy: '',
+  reachTest: null,
   authPanelOpen: false,
   authMode: 'login',
   syncStatus: authSession ? '云端已连接' : '',
@@ -3154,8 +3157,14 @@ function checkBackup() {
   const items = snapshot.tasks.length + snapshot.events.length + snapshot.routines.length;
   const today = localDate(Date.now());
   const stale = !state.at || (Date.now() - state.at > 7 * DAY && snapshot.revision !== state.revision);
-  $('backupNudge').hidden = !(items >= 3 && stale && state.snoozed !== today && !storageLocked);
+  $('backupNudge').hidden = Boolean(authSession?.token) || !(items >= 3 && stale && state.snoozed !== today && !storageLocked);
 }
+$('backupCloud')?.addEventListener('click', () => {
+  siceState.authMode = 'register';
+  siceState.authPanelOpen = true;
+  renderHeaderAccount();
+  $('backupNudge').hidden = true;
+});
 $('backupNow').addEventListener('click', () => $('exportSnapshot').click());
 $('backupVaultOpen')?.addEventListener('click', () => {
   $('settingsPanel').open = true;
@@ -3732,7 +3741,34 @@ function renderSicePage() {
     report: siceState.report,
     loading: siceState.loading,
     profileOpen,
+    reachHtml: reachCardMarkup({ auth: authSession, reach: siceState.reach, apiBase, busy: siceState.reachBusy, testResult: siceState.reachTest }),
   });
+}
+
+// ---- 提醒：日历订阅地址与推送设置（后端 /api/v3/reach）-----------------------------------------------------
+async function loadReach() {
+  if (!authSession?.token) { siceState.reach = null; return; }
+  siceState.reachBusy = siceState.reach ? siceState.reachBusy : 'load';
+  try {
+    siceState.reach = await request('/api/v3/reach', undefined, apiBase, 15000);
+  } catch { /* the card offers 重新获取 */ }
+  if (siceState.reachBusy === 'load') siceState.reachBusy = '';
+  renderSicePage();
+}
+async function saveReach(patch, busy, okText) {
+  if (!authSession?.token) return;
+  siceState.reachBusy = busy;
+  siceState.reachTest = null;
+  renderSicePage();
+  try {
+    siceState.reach = await request('/api/v3/reach/settings', patch, apiBase, 15000);
+    if (okText) tell(okText);
+  } catch (err) {
+    tell(err.message || '保存提醒设置失败。', 'error');
+  } finally {
+    siceState.reachBusy = '';
+    renderSicePage();
+  }
 }
 
 // 把云端版本并进本机（并集、本机优先），返回补进来的条目数；补进来的会照常写盘、重绘。
@@ -3846,6 +3882,7 @@ async function refreshCloudAgentState() {
   writeLocalSice();
   renderBadges();
   renderSicePage();
+  loadReach();
 }
 
 function scanLocalDeadlinesToInbox() {
@@ -3900,6 +3937,8 @@ async function onAccountClick(event) {
     writeAuth(storage, null);
     siceState.syncStatus = '';
     siceState.authPanelOpen = false;
+    siceState.reach = null;
+    siceState.reachTest = null;
     renderSicePage();
     tell('已退出云端账号，本机数据保留不变。');
   }
@@ -3935,6 +3974,7 @@ async function onAccountSubmit(event) {
     }
     await refreshCloudAgentState();
     tell(siceState.authMode === 'register' ? '已注册司序账号并同步本机数据。' : '已登录司序云端账号。');
+    checkBackup();
   } catch (err) {
     tell(err.message || '账号认证失败，请核对后端地址或凭证。', 'error');
     if (submitBtn?.isConnected) { submitBtn.disabled = false; submitBtn.textContent = submitLabel; }
@@ -3958,7 +3998,42 @@ document.addEventListener('keydown', event => {
   }
 });
 
+$('siceView')?.addEventListener('change', event => {
+  const toggle = event.target.closest('[data-reach-toggle]');
+  if (toggle) saveReach({ [toggle.dataset.reachToggle]: toggle.checked }, 'toggle', '');
+});
 $('siceView')?.addEventListener('click', async event => {
+  const copyBtn = event.target.closest('[data-reach-copy]');
+  if (copyBtn) {
+    try { await navigator.clipboard.writeText(copyBtn.dataset.reachCopy); tell('订阅地址已复制。它是你的私人地址，别发到群里。'); }
+    catch { tell('浏览器没有给剪贴板权限，请长按地址手动复制。', 'error'); }
+    return;
+  }
+  if (event.target.closest('[data-reach-rotate]')) {
+    if (!window.confirm('换一个订阅地址后，已经订阅的旧地址会立即失效，需要在手机日历里重新订阅。继续吗？')) return;
+    await saveReach({ rotate_feed: true }, 'rotate', '已换成新的订阅地址，旧地址已失效。');
+    return;
+  }
+  if (event.target.closest('[data-reach-clear]')) {
+    await saveReach({ webhook_url: '' }, 'save', '已停用手机推送。');
+    return;
+  }
+  if (event.target.closest('[data-reach-reload]')) { loadReach(); return; }
+  if (event.target.closest('[data-reach-ics-once]')) { $('exportIcsBtn')?.click(); return; }
+  if (event.target.closest('[data-reach-test]')) {
+    siceState.reachBusy = 'test';
+    siceState.reachTest = null;
+    renderSicePage();
+    try {
+      siceState.reachTest = await request('/api/v3/reach/test', {}, apiBase, 20000);
+    } catch (err) {
+      siceState.reachTest = { ok: false, error: err.message };
+    } finally {
+      siceState.reachBusy = '';
+      renderSicePage();
+    }
+    return;
+  }
   if (event.target.closest('[data-sice-open-auth]')) {
     siceState.authPanelOpen = true;
     renderHeaderAccount();
@@ -4153,6 +4228,15 @@ $('siceView')?.addEventListener('submit', async event => {
     }
     renderSicePage();
     tell('已记住这条长期偏好。');
+    return;
+  }
+
+  const pushForm = event.target.closest('[data-reach-push-form]');
+  if (pushForm) {
+    event.preventDefault();
+    const url = String(readForm(pushForm).get('webhook_url') || '').trim();
+    if (!url) { tell('先贴上推送地址。', 'warning'); return; }
+    await saveReach({ webhook_url: url }, 'save', '推送地址已保存，点「试发一条」看看手机有没有收到。');
     return;
   }
 
