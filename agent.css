@@ -4277,21 +4277,9 @@ html[data-current="import"] [data-page="import"] {
 
 /* 远山志封面与卷面山景 */
 .xingyun { display: block; width: 100%; height: 100%; }
-.yun-sun { fill: #e9a070; opacity: .22; }
-.yun-goose { fill: none; stroke: rgba(30, 42, 53, .55); stroke-width: 1.3; stroke-linecap: round; }
-.yun-mist { fill: #ffffff; }
-.yun-sea.is-far { fill: rgba(255, 255, 255, .72); }
-.yun-sea.is-near { fill: rgba(250, 247, 240, .95); }
-.yun-shadow { fill: rgba(29, 70, 96, .16); }
-.yun-edge circle { fill: #3d6f6c; stroke: #3d6f6c; stroke-width: 2.6; }
-.yun-curl { fill: none; stroke: #3d6f6c; stroke-width: 1.5; stroke-linecap: round; opacity: .75; }
-.yun-curl.is-small { stroke-width: 1.2; }
-.yun-cloud.is-term { opacity: .82; }
-.yun-cloud.is-term .yun-edge circle { fill: #6b958f; stroke: #6b958f; }
-.yun-cloud.is-term .yun-curl { stroke: #6b958f; }
-.yun-cloud.is-done .yun-edge circle { fill: #b9773f; stroke: #b9773f; }
-.yun-cloud.is-done .yun-curl { stroke: #a8372c; opacity: .7; }
-.yun-cloud.is-ghost { opacity: .28; }
+.yun-shadow { fill: rgba(29, 70, 96, .14); }
+.yun-cloud.is-term { opacity: .86; }
+.yun-cloud.is-ghost { opacity: .3; }
 .yun-seal { fill: var(--zhu, #a8372c); stroke: #fdf3e7; stroke-width: 1.2; }
 .yun-title { fill: #1e2a35; font-family: var(--font-kai); font-size: 14px; letter-spacing: .06em; text-anchor: middle; paint-order: stroke; stroke: rgba(248, 244, 236, .92); stroke-width: 4px; }
 .yun-title.is-term { font-size: 13px; fill: #3f6560; }

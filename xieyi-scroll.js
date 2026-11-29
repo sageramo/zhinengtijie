@@ -1056,7 +1056,7 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
 // ==== 行云 · 画卷第三页（.104）====================================================================
 // 山水、烟水都在地上，志向在其上：一片天，三层祥云。学期志是最高最远的云，月志居中，周志是低而近的云；
 // 每条志向一朵如意云头，未成者白云勾青线，已成者染作霞云、钤一点朱。三层云的中心自左下而右上（青云直上），
-// 层内按云数铺开；画底一片晕染云海，远处一团霞光。封面与卷面共用这片天（卷面在云下题写志名），卷面下方三栏题写、勾成、删改，另列「待定 · 未落哪天」。
+// 层内按云数铺开。天色、云海与三朵云都是绢本设色的画（assets/xingyun-*.webp、yun-*.webp），代码只定位置与数量。封面与卷面共用这片天（卷面在云下题写志名），卷面下方三栏题写、勾成、删改，另列「待定 · 未落哪天」。
 
 const YUN_W = 1000;
 const YUN_H = 420;
@@ -1074,23 +1074,25 @@ function goalsFor(state, horizon, start) {
 /** 一层云的横向落点：以本层中心铺开（三层中心自左下而右上，「青云直上」），云多则铺得更宽，始终留在画内。 */
 function yunXs(layer, n) {
   if (n <= 1) return [layer.center * YUN_W];
-  const width = Math.min(0.8, Math.max(layer.spread, n * 0.15 * layer.scale));
+  const width = Math.min(0.73, Math.max(layer.spread, n * 0.19 * layer.scale)); // 0.15–0.88 之间
   let lo = layer.center - width / 2;
-  lo = Math.min(Math.max(lo, 0.1), 0.9 - width);
+  lo = Math.min(Math.max(lo, 0.15), 0.88 - width);
   return Array.from({ length: n }, (_, i) => (lo + (width * i) / (n - 1)) * YUN_W);
 }
 
-// 一朵如意云头：几团相叠的圆作云身（先描边、再填色，只留外轮廓），云身自上而下由白转青灰晕染，勾边带一点笔触；
-// 身上回卷的云纹，脚下一抹淡影，身后一缕渐隐的云气飘带。
-const YUN_PUFFS = [[-40, 6, 15], [-20, -6, 20], [4, -11, 23], [28, -3, 19], [44, 8, 13], [-6, 9, 17], [22, 10, 15]];
-function yunCloud(x, y, s, cls, id, done) {
-  const puffs = YUN_PUFFS.map(([dx, dy, r]) => `<circle cx="${dx}" cy="${dy}" r="${r}"/>`).join('');
-  const curl = (cx, cy, r) => `M${cx + r} ${cy}A${r} ${r} 0 1 0 ${cx - r} ${cy}A${r * 0.62} ${r * 0.62} 0 0 0 ${cx + r * 0.24} ${cy}`;
+// 一朵如意祥云：绢本设色的云图（assets/yun-*.webp，2000×667，透明底，云朝右、云气尾在左），
+// 以云身中心为原点放置。未成者白云勾石青，已成者霞云勾赭金。
+const YUN_ART = {
+  open1: { src: './assets/yun-open-1.webp', cx: 1296, cy: 335, k: 1 },
+  open2: { src: './assets/yun-open-2.webp', cx: 1110, cy: 375, k: 0.84 },
+  done: { src: './assets/yun-done-1.webp', cx: 1300, cy: 335, k: 1 },
+};
+const YUN_UNIT = 0.122; // 云图 1px 合画面多少单位（云身约 160 单位宽）
+function yunCloud(x, y, s, cls, id, art) {
+  const a = YUN_ART[art];
+  const u = YUN_UNIT * a.k;
   return `<g class="yun-cloud ${cls}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)})">
-    <ellipse class="yun-shadow" cx="4" cy="30" rx="58" ry="7" filter="url(#${id}-soft)"/>
-    <path class="yun-ribbon" d="M-36 14C-80 8 -140 22 -214 12C-150 30 -92 26 -36 24Z" fill="url(#${id}-ribbon${done ? '-xia' : ''})"/>
-    <g class="yun-edge" filter="url(#${id}-brush)">${puffs}</g><g class="yun-body" fill="url(#${id}-${done ? 'xia' : 'cloud'})">${puffs}</g>
-    <path class="yun-curl" d="${curl(-20, -4, 9)}"/><path class="yun-curl" d="${curl(6, -9, 11)}"/><path class="yun-curl is-small" d="${curl(30, -1, 7)}"/>
+    <image class="yun-art" href="${a.src}" x="${(-a.cx * u).toFixed(1)}" y="${(-a.cy * u).toFixed(1)}" width="${(2000 * u).toFixed(1)}" height="${(667 * u).toFixed(1)}"/>
   </g>`;
 }
 
@@ -1100,14 +1102,15 @@ export function xingyunSceneMarkup({ state, start, now = Date.now(), id = 'yun',
   [...YUN_LAYERS].reverse().forEach(layer => { // 远云先画，近云压在上面
     const goals = goalsFor(state, layer.key, start).slice(0, layer.max);
     if (!goals.length) {
-      clouds.push(yunCloud(layer.center * YUN_W, layer.y, layer.scale, `is-ghost is-${layer.key}`, id, false));
+      clouds.push(yunCloud(layer.center * YUN_W, layer.y, layer.scale, `is-ghost is-${layer.key}`, id, 'open1'));
       return;
     }
     const xs = yunXs(layer, goals.length);
     goals.forEach((g, i) => {
       const x = xs[i];
       const y = layer.y + (goals.length > 1 ? (i % 2 ? -9 : 7) * layer.scale : 0);
-      clouds.push(yunCloud(x, y, layer.scale, `${g.done ? 'is-done' : 'is-open'} is-${layer.key}`, id, g.done));
+      const art = g.done ? 'done' : goals.length <= 4 && i % 2 ? 'open2' : 'open1';
+      clouds.push(yunCloud(x, y, layer.scale, `${g.done ? 'is-done' : 'is-open'} is-${layer.key}`, id, art));
       if (g.done) clouds.push(`<circle cx="${(x + 32 * layer.scale).toFixed(1)}" cy="${(y - 24 * layer.scale).toFixed(1)}" r="${(4.5 * layer.scale + 1).toFixed(1)}" class="yun-seal"/>`);
       if (titles) {
         const gap = goals.length > 1 ? xs[1] - xs[0] : 400;
@@ -1116,44 +1119,20 @@ export function xingyunSceneMarkup({ state, start, now = Date.now(), id = 'yun',
       }
     });
   });
-  // 云海：画底几层晕开的白云，最下一层压住画边。
-  const sea = (y, amp, seed, cls) => {
-    let d = `M${-YUN_W} ${YUN_H + 60} L${-YUN_W} ${y}`;
-    for (let x = -YUN_W; x <= YUN_W * 2; x += 60) {
-      const r = (((x + 2000) * 9301 + seed * 49297) % 233280) / 233280;
-      d += ` Q${x + 30} ${(y - amp * (0.4 + r)).toFixed(1)} ${x + 60} ${y}`;
-    }
-    return `<path d="${d} L${YUN_W * 2} ${YUN_H + 60} Z" class="yun-sea ${cls}"/>`;
-  };
-  const mists = [[160, 0.5, 260], [250, 0.7, 340], [140, 0.35, 180]].map(([y, o, rx], i) => `<ellipse cx="${[220, 760, 430][i]}" cy="${y}" rx="${rx}" ry="12" class="yun-mist" style="opacity:${o}" filter="url(#${id}-soft)"/>`).join('');
-  const geese = [[150, 70, 1], [178, 82, 0.8], [200, 64, 0.65]].map(([x, y, s]) => `<path class="yun-goose" transform="translate(${x} ${y}) scale(${s})" d="M-9 2Q-4 -4 0 1Q4 -4 9 2"/>`).join('');
   const all = YUN_LAYERS.flatMap(layer => goalsFor(state, layer.key, start));
   const done = all.filter(g => g.done).length;
   const summary = `行云：周志、月志、学期志共 ${all.length} 条，已成 ${done} 条。`;
   return `<svg class="xingyun" viewBox="0 0 ${YUN_W} ${YUN_H}" preserveAspectRatio="xMidYMid meet" overflow="visible" role="img" aria-label="${escapeHTML(summary)}">
     <defs>
-      <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9dbd8"/><stop offset=".42" stop-color="#e3e9e2"/><stop offset=".72" stop-color="#f2eadb"/><stop offset="1" stop-color="#f3e3c8"/></linearGradient>
-      <radialGradient id="${id}-glow" cx="80%" cy="34%" r="38%"><stop offset="0" stop-color="#f0c08a" stop-opacity=".7"/><stop offset=".5" stop-color="#f3d3a8" stop-opacity=".28"/><stop offset="1" stop-color="#f3d3a8" stop-opacity="0"/></radialGradient>
-      <linearGradient id="${id}-cloud" gradientUnits="userSpaceOnUse" x1="0" y1="-34" x2="0" y2="26"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#f4f3ec"/><stop offset="1" stop-color="#cfdcd8"/></linearGradient>
-      <linearGradient id="${id}-xia" gradientUnits="userSpaceOnUse" x1="0" y1="-34" x2="0" y2="26"><stop offset="0" stop-color="#fff4e4"/><stop offset=".55" stop-color="#f8d8b4"/><stop offset="1" stop-color="#e9a87c"/></linearGradient>
-      <linearGradient id="${id}-ribbon" gradientUnits="userSpaceOnUse" x1="-214" y1="0" x2="-36" y2="0"><stop offset="0" stop-color="#5f8f88" stop-opacity="0"/><stop offset="1" stop-color="#5f8f88" stop-opacity=".45"/></linearGradient>
-      <linearGradient id="${id}-ribbon-xia" gradientUnits="userSpaceOnUse" x1="-214" y1="0" x2="-36" y2="0"><stop offset="0" stop-color="#c98a52" stop-opacity="0"/><stop offset="1" stop-color="#c98a52" stop-opacity=".5"/></linearGradient>
+      <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c6c0"/><stop offset=".5" stop-color="#e6dcc4"/><stop offset="1" stop-color="#f0d3a0"/></linearGradient>
       <filter id="${id}-soft" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="6"/></filter>
-      <filter id="${id}-brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter>
-      <filter id="${id}-wash" x="-5%" y="-30%" width="110%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
-      <filter id="${id}-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="31"/><feColorMatrix values="0 0 0 0 .4  0 0 0 0 .36  0 0 0 0 .28  0 0 0 .05 0"/></filter>
     </defs>
     <rect x="${-YUN_W}" y="-60" width="${YUN_W * 3}" height="${YUN_H + 120}" fill="url(#${id}-sky)"/>
-    <rect x="${-YUN_W}" y="-60" width="${YUN_W * 3}" height="${YUN_H + 120}" fill="url(#${id}-glow)"/>
-    <circle cx="800" cy="142" r="44" class="yun-sun" filter="url(#${id}-wash)"/>
-    ${geese}
-    ${mists}
-    <g filter="url(#${id}-wash)">${sea(372, 26, 3, 'is-far')}</g>
+    <image class="yun-sky" href="./assets/xingyun-sky.webp" x="-250" y="-50" width="1500" height="500" preserveAspectRatio="none"/>
     <g class="yun-clouds">${clouds.join('')}</g>
-    <g filter="url(#${id}-wash)">${sea(398, 22, 7, 'is-near')}</g>
+    <image class="yun-sea" href="./assets/xingyun-sea.webp" x="-250" y="150" width="1500" height="500" preserveAspectRatio="none"/>
     ${labels.join('')}
     <g class="ss-seal is-xingyun" transform="translate(${YUN_W - 58} 26)"><rect width="30" height="44" rx="3"/><text x="15" y="19">行</text><text x="15" y="37">云</text></g>
-    <rect x="${-YUN_W}" y="-60" width="${YUN_W * 3}" height="${YUN_H + 120}" filter="url(#${id}-paper)" pointer-events="none"/>
   </svg>`;
 }
 

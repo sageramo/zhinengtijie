@@ -232,6 +232,9 @@ test('手札烟水 paints exactly the items the 手札卷 grid lists (dayNotes),
   assert.equal((scene.match(/class="yun-seal"/g) || []).length, 1);
   assert.match(scene, /class="yun-title is-week is-done">读完一篇论文</);
   assert.doesNotMatch(scene, /ys-peak|远山|北辰|bc-star/);
+  assert.match(scene, /href="\.\/assets\/xingyun-sky\.webp"/);
+  assert.match(scene, /href="\.\/assets\/yun-done-1\.webp"/);
+  for (const f of ['xingyun-sky', 'xingyun-sea', 'yun-open-1', 'yun-open-2', 'yun-done-1']) assert.ok(readFileSync(new URL(`../assets/${f}.webp`, import.meta.url)).length > 10000, f);
   // clouds of one layer spread across the sky instead of crowding the left
   let wide = normalizeXieyiState({});
   for (const t of ['一', '二', '三', '四']) wide = addGoal(wide, { horizon: 'week', periodKey: periodKeyFor('week', MON), title: t });
