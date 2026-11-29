@@ -18,6 +18,7 @@ import { parseJwTimetable, termStartFrom } from './jw-timetable.js';
 import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorage, sealVault, supportsLocalFileSync, writeLocalBackupFile } from './vault.js';
 import { addGoal, addNote, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, xingyunBoardMarkup, xingyunCoverMeta, xingyunSceneMarkup } from './xieyi-scroll.js';
 import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
+import { AUTH_STORAGE_KEY, PROFILE_STORAGE_KEY, SICE_LOCAL_STORAGE_KEY, computeLocalFeedback, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
 
 /*
  * Workbench for the four time layers (backend docs/time_layers_v3.md):
@@ -211,6 +212,55 @@ function busy(button, value, idle, working) {
 let autoBackupHandle = null;
 let persistRequestedOnce = false;
 let xieyiState = readXieyi(storage);
+let authSession = readAuth(storage);
+let userProfile = readProfile(storage);
+function readLocalSice() {
+  try {
+    const raw = storage?.getItem(SICE_LOCAL_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object') {
+      return {
+        serverRevision: Number(parsed.serverRevision) || 0,
+        inbox: Array.isArray(parsed.inbox) ? parsed.inbox : [],
+        subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : [],
+        report: parsed.report || null,
+      };
+    }
+  } catch { /* ignore corrupted local sice cache */ }
+  return { serverRevision: 0, inbox: [], subscriptions: [], report: null };
+}
+const cachedSice = readLocalSice();
+const siceState = {
+  tab: 'inbox',
+  authPanelOpen: false,
+  authMode: 'login',
+  syncStatus: authSession ? '云端已连接' : '',
+  serverRevision: cachedSice.serverRevision,
+  inbox: cachedSice.inbox,
+  subscriptions: cachedSice.subscriptions,
+  feedback: null,
+  decomposition: null,
+  simulation: null,
+  report: cachedSice.report,
+  loading: '',
+};
+function writeLocalSice() {
+  if (!storage) return;
+  try {
+    storage.setItem(SICE_LOCAL_STORAGE_KEY, JSON.stringify({
+      serverRevision: siceState.serverRevision,
+      inbox: siceState.inbox.slice(0, 60),
+      subscriptions: siceState.subscriptions,
+      report: siceState.report,
+    }));
+  } catch { /* quota */ }
+}
+let cloudSyncTimer = null;
+function scheduleCloudSync() {
+  if (!authSession?.token) return;
+  window.clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = window.setTimeout(() => { syncWorkspaceToCloud({ strategy: 'strict', silent: true }); }, 900);
+}
 function syncLegacyXieyiNotes() {
   const res = migrateLegacyNotes(xieyiState, snapshot, addPersonalTask, updateTask);
   if (!res.migrated) return;
@@ -225,6 +275,8 @@ function commitXieyi(next) {
   writeXieyi(storage, xieyiState);
   renderCalendar();
   renderFocusPage();
+  renderSicePage();
+  scheduleCloudSync();
 }
 
 // ---- 观澜 · 专注与学休（.99）: its own page, with the 案头伴读 entrance ------------------------
@@ -277,6 +329,7 @@ async function save() {
     $('saveState').title = saved.error;
     return;
   }
+  scheduleCloudSync();
   if (!persistRequestedOnce && (snapshot.tasks.length + snapshot.events.length + snapshot.routines.length > 0)) {
     persistRequestedOnce = true;
     requestPersistentStorage().then(refreshPersistLabel).catch(() => {});
@@ -332,16 +385,18 @@ function normalizeApiBase(value) {
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error('请填写不含账号、查询参数或片段的HTTP/HTTPS服务地址。');
   return url.href.replace(/\/$/, '');
 }
-async function request(path, body, base, timeoutMs = 30000, extraHeaders = {}) {
+async function request(path, body, base, timeoutMs = 30000, extraHeaders = {}, method = null) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const headers = body === undefined ? { ...extraHeaders } : { 'Content-Type': 'application/json', ...extraHeaders };
-    const response = await fetch(`${base}${path}`, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal });
+    const authHeader = authSession?.token && !extraHeaders.Authorization ? { Authorization: `Bearer ${authSession.token}` } : {};
+    const headers = body === undefined ? { ...authHeader, ...extraHeaders } : { 'Content-Type': 'application/json', ...authHeader, ...extraHeaders };
+    const fetchMethod = method || (body === undefined ? 'GET' : 'POST');
+    const response = await fetch(`${base}${path}`, { method: fetchMethod, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal });
     const text = await response.text();
     let data;
     try { data = JSON.parse(text); } catch { throw new Error(`服务没有返回可读取的数据（HTTP ${response.status}），请检查服务地址。`); }
-    if (!response.ok) throw Object.assign(new Error(data.error || `服务返回HTTP ${response.status}`), { code: data.code });
+    if (!response.ok) throw Object.assign(new Error(data.error || `服务返回HTTP ${response.status}`), { code: data.code, status: response.status, serverWorkspace: data.server_workspace });
     return data;
   } catch (error) {
     if (error.name === 'AbortError') throw new Error('连接超时，请稍后重试；当前清单仍保留。');
@@ -571,6 +626,9 @@ function renderBadges() {
   }
   const weekClashCount = calendarResult ? visibleConflicts(conflictsInWeek(calendarResult.conflicts, shownWeek()), lightDeadlineIds()).length : 0;
   $('conflictCount').textContent = weekClashCount ? String(weekClashCount) : '';
+  const unreadInbox = siceState.inbox.filter(item => item.status === 'unread').length;
+  const inboxBadge = $('agentInboxCount');
+  if (inboxBadge) inboxBadge.textContent = unreadInbox ? String(unreadInbox) : '';
 }
 function evidenceMarkup(item) {
   const quotes = item.evidence.filter(entry => entry.origin === 'source_text' && entry.quote).map(entry => `<blockquote>${escapeHTML(entry.quote)}</blockquote>`);
@@ -726,7 +784,7 @@ function renderTime() {
   renderAdjustments();
   $('referenceTime').value = toLocalInput(snapshot.reference_time);
 }
-function renderAll() { renderSources(); renderItems(); renderTime(); renderFocusSetup(); renderInkRail(); renderCalendar(); renderBadges(); }
+function renderAll() { renderSources(); renderItems(); renderTime(); renderFocusSetup(); renderInkRail(); renderCalendar(); renderBadges(); renderSicePage(); }
 
 // ---- Import -------------------------------------------------------------
 let parseTimer = null;
@@ -900,7 +958,7 @@ $('noticeForm').addEventListener('submit', async event => {
       const messages = [...chatHistory.slice(-8), { role: 'user', text }];
       // With agenda_chat_tools_v1 the model may check the list itself (the list never reaches the model).
       const tools = service.capabilities.includes('agenda_chat_tools_v1');
-      const result = await modelRequest('/api/v3/chat', { mode: 'model', messages, ...(tools ? { snapshot, now: planNow() } : {}) }, base, 90000);
+      const result = await modelRequest('/api/v3/chat', { mode: 'model', messages, profile: userProfile, ...(tools ? { snapshot, now: planNow() } : {}) }, base, 90000);
       if (!stillCurrent()) return;
       chatHistory.splice(0, chatHistory.length, ...messages.slice(-7), { role: 'assistant', text: result.reply });
       const extras = [
@@ -2143,6 +2201,7 @@ function saveFocus(next, { render = true } = {}) {
   renderFocusSetup();
   renderInkRail();
   if (render) renderCalendar();
+  scheduleCloudSync();
 }
 function liveSnapshot() {
   return { ...snapshot, reference_time: new Date(Math.max(Date.parse(snapshot.reference_time), Date.parse(currentMinuteISO()))).toISOString() };
@@ -3545,6 +3604,551 @@ $('focusView')?.addEventListener('submit', event => {
 });
 document.addEventListener('sixu:route', event => { if (event.detail === 'focus') renderFocusPage(); });
 if (document.documentElement.dataset.current === 'focus') renderFocusPage();
+
+// ---- 司策 · 记忆、推演与主动代理（#/agent，第三大独立功能模块）----------------------------
+function renderSicePage() {
+  const view = $('siceView');
+  if (!view) return;
+  const feedback = authSession && siceState.feedback
+    ? siceState.feedback
+    : computeLocalFeedback({
+        snapshot,
+        xieyiState,
+        calibration: readCalibration(storage),
+        profile: userProfile,
+        now: Date.now(),
+      });
+  view.innerHTML = sicePageMarkup({
+    activeTab: siceState.tab,
+    auth: authSession,
+    syncStatus: siceState.syncStatus,
+    authPanelOpen: siceState.authPanelOpen,
+    authMode: siceState.authMode,
+    profile: userProfile,
+    feedback,
+    subscriptions: siceState.subscriptions,
+    inbox: siceState.inbox,
+    goals: xieyiState.goals || [],
+    decomposition: siceState.decomposition,
+    simulation: siceState.simulation,
+    report: siceState.report,
+    loading: siceState.loading,
+  });
+}
+
+async function syncWorkspaceToCloud({ strategy = 'strict', silent = false } = {}) {
+  if (!authSession?.token) return;
+  try {
+    const res = await request('/api/v3/workspace/sync', {
+      base_revision: siceState.serverRevision,
+      merge_strategy: strategy,
+      snapshot,
+      xieyi: xieyiState,
+      focus: focusSettings,
+      calibration: readCalibration(storage),
+      memory: readMemory(storage),
+    }, apiBase, 20000);
+    siceState.serverRevision = Number(res.revision) || siceState.serverRevision;
+    if (res.feedback) siceState.feedback = res.feedback;
+    siceState.syncStatus = '云端已同步';
+    writeLocalSice();
+    renderSicePage();
+    if (!silent) tell('已同步记忆、日程与手札至云端。');
+  } catch (err) {
+    if (err.status === 409) {
+      siceState.syncStatus = '云端有更新版本（冲突未覆盖）';
+      renderSicePage();
+      tell('云端已有更新版本，未自动覆盖。请核对后重试。', 'error');
+    } else if (err.status === 401) {
+      authSession = null;
+      writeAuth(storage, null);
+      siceState.syncStatus = '登录已过期，请重新登录';
+      renderSicePage();
+      if (!silent) tell('云端登录状态已过期，本地数据已完整保留。', 'error');
+    } else {
+      siceState.syncStatus = '离线待同步（数据保存在本机）';
+      renderSicePage();
+      if (!silent) tell(err.message || '云端同步暂不可达，已保存在本机。', 'error');
+    }
+  }
+}
+
+async function refreshCloudAgentState() {
+  if (!authSession?.token) return;
+  const [profRes, inboxRes, subRes, wsRes] = await Promise.allSettled([
+    request('/api/v3/agent/profile', undefined, apiBase, 15000),
+    request('/api/v3/agent/inbox', undefined, apiBase, 15000),
+    request('/api/v3/agent/subscriptions', undefined, apiBase, 15000),
+    request('/api/v3/workspace', undefined, apiBase, 15000),
+  ]);
+  const allRejected = [profRes, inboxRes, subRes, wsRes].every(r => r.status === 'rejected');
+  if (allRejected) {
+    const firstErr = profRes.reason;
+    if (firstErr?.status === 401) {
+      authSession = null;
+      writeAuth(storage, null);
+      siceState.syncStatus = '登录已过期，请重新登录';
+      renderSicePage();
+    }
+    return;
+  }
+  if (profRes.status === 'fulfilled' && profRes.value?.profile) {
+    userProfile = normalizeProfile(profRes.value.profile);
+    writeProfile(storage, userProfile);
+    if (profRes.value.feedback) siceState.feedback = profRes.value.feedback;
+  }
+  if (inboxRes.status === 'fulfilled' && Array.isArray(inboxRes.value?.items)) {
+    siceState.inbox = inboxRes.value.items;
+  }
+  if (subRes.status === 'fulfilled' && Array.isArray(subRes.value?.subscriptions)) {
+    siceState.subscriptions = subRes.value.subscriptions;
+  }
+  if (wsRes.status === 'fulfilled' && wsRes.value) {
+    const ws = wsRes.value;
+    siceState.serverRevision = Number(ws.revision) || siceState.serverRevision;
+    const localEmpty = !snapshot.tasks.length && !snapshot.events.length && !snapshot.routines.length;
+    if (localEmpty && ws.snapshot) {
+      commit(ws.snapshot);
+      if (ws.xieyi) commitXieyi(ws.xieyi);
+      if (ws.focus) saveFocus(ws.focus);
+      if (Array.isArray(ws.calibration)) writeCalibration(storage, ws.calibration);
+      if (ws.memory && typeof ws.memory === 'object') writeMemory(storage, ws.memory);
+    }
+    siceState.syncStatus = '云端已连接';
+  }
+  writeLocalSice();
+  renderBadges();
+  renderSicePage();
+}
+
+function scanLocalDeadlinesToInbox() {
+  const nowMs = Date.now();
+  const limitMs = nowMs + 48 * 3600000;
+  const seenIds = new Set(siceState.inbox.map(i => i.source_key || i.id));
+  let added = 0;
+  for (const task of snapshot.tasks || []) {
+    if (task.status !== 'active' || !task.deadline_at) continue;
+    const dlMs = Date.parse(task.deadline_at);
+    if (!Number.isFinite(dlMs) || dlMs > limitMs) continue;
+    const sourceKey = `local-dl:${task.id}`;
+    if (seenIds.has(sourceKey)) continue;
+    seenIds.add(sourceKey);
+    const overdue = dlMs < nowMs;
+    siceState.inbox.unshift({
+      id: `inb-local-${task.id}`,
+      kind: 'deadline_alert',
+      title: overdue ? `已过截止 · ${task.title}` : `48 小时内截止 · ${task.title}`,
+      summary: `截止时间：${readable(task.deadline_at)}。建议前往「研墨 / 画卷」确认安排。`,
+      status: 'unread',
+      source_key: sourceKey,
+      created_at: new Date(nowMs + OFFSET).toISOString().slice(0, 10),
+    });
+    added += 1;
+  }
+  return added;
+}
+
+$('siceView')?.addEventListener('click', async event => {
+  const tabBtn = event.target.closest('[data-sice-tab]');
+  if (tabBtn) {
+    siceState.tab = tabBtn.dataset.siceTab || 'inbox';
+    renderSicePage();
+    return;
+  }
+  if (event.target.closest('[data-sice-auth-toggle]')) {
+    siceState.authPanelOpen = !siceState.authPanelOpen;
+    renderSicePage();
+    return;
+  }
+  const authModeBtn = event.target.closest('[data-sice-auth-mode]');
+  if (authModeBtn) {
+    siceState.authMode = authModeBtn.dataset.siceAuthMode === 'register' ? 'register' : 'login';
+    renderSicePage();
+    return;
+  }
+  if (event.target.closest('[data-sice-sync="now"]')) {
+    await syncWorkspaceToCloud({ strategy: 'strict', silent: false });
+    return;
+  }
+  if (event.target.closest('[data-sice-logout]')) {
+    if (authSession?.token) {
+      request('/api/v3/auth/logout', {}, apiBase, 8000).catch(() => {});
+    }
+    authSession = null;
+    writeAuth(storage, null);
+    siceState.syncStatus = '';
+    siceState.authPanelOpen = false;
+    renderSicePage();
+    tell('已退出云端账号，本机数据保留不变。');
+    return;
+  }
+  const factDelBtn = event.target.closest('[data-sice-fact-del]');
+  if (factDelBtn) {
+    const id = factDelBtn.dataset.siceFactDel;
+    userProfile = normalizeProfile({
+      ...userProfile,
+      memory_facts: (userProfile.memory_facts || []).filter(f => f.id !== id),
+    });
+    writeProfile(storage, userProfile);
+    renderSicePage();
+    if (authSession?.token) {
+      request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
+    }
+    return;
+  }
+  const pickGoalBtn = event.target.closest('[data-sice-pick-goal]');
+  if (pickGoalBtn) {
+    const input = $('siceGoalTitle');
+    if (input) {
+      input.value = pickGoalBtn.dataset.sicePickGoal || '';
+      input.focus();
+    }
+    return;
+  }
+  if (event.target.closest('[data-sice-adopt-plan]')) {
+    const dec = siceState.decomposition;
+    if (!dec) return;
+    const nowMs = Date.now();
+    const horizon = ['week', 'month', 'term'].includes(dec.horizon) ? dec.horizon : 'month';
+    let nextSnap = snapshot;
+    let nextXieyi = xieyiState;
+    const dupGoal = (nextXieyi.goals || []).some(g => g.title === dec.goal_title && g.horizon === horizon);
+    if (!dupGoal) {
+      nextXieyi = addGoal(nextXieyi, { horizon, periodKey: periodKeyFor(horizon, nowMs), title: dec.goal_title });
+    }
+    const baseWeekMs = shownWeek();
+    let count = 0;
+    for (const [idx, m] of (dec.milestones || []).entries()) {
+      const day = localDate(baseWeekMs + ((Number(m.week_offset) || 0) * 7 + (idx % 5)) * DAY);
+      const slot = ['chen', 'wu', 'bu', 'mu'].includes(m.slot) ? m.slot : 'bu';
+      nextSnap = addPersonalTask(nextSnap, {
+        title: m.title,
+        day,
+        slot,
+        estimate_minutes: Number(m.estimate_minutes) || 60,
+      });
+      const created = nextSnap.tasks[nextSnap.tasks.length - 1];
+      if (created?.id) nextXieyi = setTaskSlot(nextXieyi, created.id, slot);
+      count += 1;
+    }
+    commit(nextSnap);
+    commitXieyi(nextXieyi);
+    tell(`已将「${dec.goal_title}」收入青云之志，并排入 ${count} 个阶段里程碑。`);
+    return;
+  }
+  const adoptSimBtn = event.target.closest('[data-sice-adopt-sim]');
+  if (adoptSimBtn) {
+    const title = (adoptSimBtn.dataset.siceAdoptSim || '').trim();
+    if (!title) return;
+    if (!(xieyiState.goals || []).some(g => g.title === title)) {
+      commitXieyi(addGoal(xieyiState, { horizon: 'month', periodKey: periodKeyFor('month', Date.now()), title }));
+    }
+    tell(`已将「${title}」定为本月青云之志。`);
+    return;
+  }
+  if (event.target.closest('[data-sice-run-now]')) {
+    if (authSession?.token) {
+      siceState.loading = 'run-now';
+      renderSicePage();
+      try {
+        const res = await request('/api/v3/agent/run-now', { job: 'all' }, apiBase, 25000);
+        await refreshCloudAgentState();
+        tell(`巡检完成：新增机会 ${res.opportunities || 0} 条、截止预警 ${res.alerts || 0} 条。`);
+      } catch (err) {
+        const localAlerts = scanLocalDeadlinesToInbox();
+        writeLocalSice();
+        tell(localAlerts ? `云端暂不可达，已本地扫描出 ${localAlerts} 条截止提醒。` : (err.message || '巡检失败。'), localAlerts ? '' : 'error');
+      } finally {
+        siceState.loading = '';
+        renderBadges();
+        renderSicePage();
+      }
+    } else {
+      const added = scanLocalDeadlinesToInbox();
+      writeLocalSice();
+      renderBadges();
+      renderSicePage();
+      tell(added ? `本地巡检完成：发现 ${added} 条 48 小时内/逾期截止事项。` : '本地巡检完成：近期 48 小时内暂无紧急截止风险。');
+    }
+    return;
+  }
+  if (event.target.closest('[data-sice-weekly-report]')) {
+    siceState.loading = 'report';
+    renderSicePage();
+    let rep = null;
+    if (authSession?.token || health?.ok) {
+      try {
+        rep = await request('/api/v3/agent/weekly-report', {
+          snapshot,
+          xieyi: xieyiState,
+          calibration: readCalibration(storage),
+          save_to_inbox: Boolean(authSession?.token),
+          now: planNow(),
+        }, apiBase, 20000);
+      } catch { rep = null; }
+    }
+    if (!rep) {
+      const fb = computeLocalFeedback({ snapshot, xieyiState, calibration: readCalibration(storage), profile: userProfile, now: Date.now() });
+      rep = localWeeklyReport({ xieyiState, feedback: fb, start: shownWeek(), now: Date.now() });
+      const key = `local-weekly:${rep.title}`;
+      if (!siceState.inbox.some(i => i.source_key === key)) {
+        siceState.inbox.unshift({
+          id: `inb-rep-${Date.now()}`,
+          kind: 'weekly_report',
+          title: rep.title,
+          summary: (rep.highlights || []).slice(0, 2).join(' · '),
+          payload: { markdown: rep.markdown },
+          status: 'unread',
+          source_key: key,
+          created_at: localDate(Date.now()),
+        });
+      }
+    } else if (authSession?.token) {
+      await refreshCloudAgentState();
+    }
+    siceState.report = rep;
+    siceState.loading = '';
+    writeLocalSice();
+    renderBadges();
+    renderSicePage();
+    tell('已生成本周复盘周报。');
+    return;
+  }
+  if (event.target.closest('[data-sice-copy-report]')) {
+    const md = siceState.report?.markdown || '';
+    if (!md) return;
+    try {
+      await navigator.clipboard?.writeText(md);
+      tell('已复制周报 Markdown 到剪贴板。');
+    } catch {
+      tell('浏览器未授予剪贴板权限，请手动全选复制。', 'error');
+    }
+    return;
+  }
+  const subDelBtn = event.target.closest('[data-sice-sub-del]');
+  if (subDelBtn) {
+    const subId = subDelBtn.dataset.siceSubDel;
+    if (authSession?.token && subId) {
+      try {
+        await request(`/api/v3/agent/subscriptions/${encodeURIComponent(subId)}`, undefined, apiBase, 12000, {}, 'DELETE');
+      } catch (err) {
+        tell(err.message || '删除订阅源失败', 'error');
+        return;
+      }
+    }
+    siceState.subscriptions = siceState.subscriptions.filter(s => s.id !== subId);
+    writeLocalSice();
+    renderSicePage();
+    tell('已移除通知订阅源。');
+    return;
+  }
+  const acceptBtn = event.target.closest('[data-sice-inbox-accept]');
+  if (acceptBtn) {
+    const id = acceptBtn.dataset.siceInboxAccept;
+    const item = siceState.inbox.find(i => i.id === id);
+    if (!item) return;
+    if (authSession?.token) {
+      request(`/api/v3/agent/inbox/${encodeURIComponent(id)}/resolve`, { action: 'accept' }, apiBase, 12000).catch(() => {});
+    }
+    item.status = 'accepted';
+    const today = localDate(Date.now());
+    commit(addPersonalTask(snapshot, { title: item.title, day: today, slot: 'bu', estimate_minutes: 45 }));
+    commitXieyi(addNote(xieyiState, { date: today, slot: 'bu', title: item.title }));
+    writeLocalSice();
+    renderBadges();
+    renderSicePage();
+    tell(`已将「${item.title}」收入手札与个人事项。`);
+    return;
+  }
+  const dismissBtn = event.target.closest('[data-sice-inbox-dismiss]');
+  if (dismissBtn) {
+    const id = dismissBtn.dataset.siceInboxDismiss;
+    const item = siceState.inbox.find(i => i.id === id);
+    if (!item) return;
+    if (authSession?.token) {
+      request(`/api/v3/agent/inbox/${encodeURIComponent(id)}/resolve`, { action: 'dismiss' }, apiBase, 12000).catch(() => {});
+    }
+    item.status = 'dismissed';
+    writeLocalSice();
+    renderBadges();
+    renderSicePage();
+  }
+});
+
+$('siceView')?.addEventListener('submit', async event => {
+  const readForm = form => new (form.ownerDocument.defaultView?.FormData || FormData)(form);
+  const authForm = event.target.closest('[data-sice-auth-form]');
+  if (authForm) {
+    event.preventDefault();
+    const data = readForm(authForm);
+    const email = String(data.get('email') || '').trim();
+    const password = String(data.get('password') || '');
+    const displayName = String(data.get('display_name') || '').trim();
+    const endpoint = siceState.authMode === 'register' ? '/api/v3/auth/register' : '/api/v3/auth/login';
+    try {
+      const res = await request(endpoint, { email, password, ...(displayName ? { display_name: displayName } : {}) }, apiBase, 20000);
+      authSession = { token: res.token, user: res.user };
+      writeAuth(storage, authSession);
+      siceState.authPanelOpen = false;
+      siceState.syncStatus = '云端已连接';
+      const ws = await request('/api/v3/workspace', undefined, apiBase, 12000).catch(() => null);
+      if (ws && Number(ws.revision) === 0) {
+        await request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
+        await syncWorkspaceToCloud({ strategy: 'client_wins', silent: true });
+      }
+      await refreshCloudAgentState();
+      tell(siceState.authMode === 'register' ? '已注册司序账号并同步本机数据。' : '已登录司序云端账号。');
+    } catch (err) {
+      tell(err.message || '账号认证失败，请核对后端地址或凭证。', 'error');
+    }
+    return;
+  }
+
+  const profileForm = event.target.closest('[data-sice-profile-form]');
+  if (profileForm) {
+    event.preventDefault();
+    const data = readForm(profileForm);
+    const splitTags = raw => String(raw || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    userProfile = normalizeProfile({
+      ...userProfile,
+      major: String(data.get('major') || '').trim(),
+      grade: String(data.get('grade') || '').trim(),
+      stage: String(data.get('stage') || '').trim(),
+      primary_goals: splitTags(data.get('primary_goals')),
+      interests: splitTags(data.get('interests')),
+      constraints: String(data.get('constraints') || '').trim(),
+    });
+    writeProfile(storage, userProfile);
+    if (authSession?.token) {
+      request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000)
+        .then(res => { if (res?.feedback) { siceState.feedback = res.feedback; renderSicePage(); } })
+        .catch(() => {});
+    }
+    renderSicePage();
+    tell('已保存个人画像与长期记忆，后续对话与推演会自动参照。');
+    return;
+  }
+
+  const factForm = event.target.closest('[data-sice-fact-form]');
+  if (factForm) {
+    event.preventDefault();
+    const data = readForm(factForm);
+    const text = String(data.get('text') || '').trim();
+    if (!text) return;
+    userProfile = normalizeProfile({
+      ...userProfile,
+      memory_facts: [...(userProfile.memory_facts || []), { id: `mf-${Date.now()}`, text: text.slice(0, 140), source: 'manual' }],
+    });
+    writeProfile(storage, userProfile);
+    factForm.reset();
+    if (authSession?.token) {
+      request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
+    }
+    renderSicePage();
+    tell('已记住这条长期偏好。');
+    return;
+  }
+
+  const goalForm = event.target.closest('[data-sice-goal-form]');
+  if (goalForm) {
+    event.preventDefault();
+    const data = readForm(goalForm);
+    const goalTitle = String(data.get('goal_title') || '').trim();
+    const horizon = String(data.get('horizon') || 'month');
+    const weeklyHours = Number(data.get('weekly_hours_hint')) || 4;
+    if (!goalTitle) return;
+    siceState.loading = 'decompose';
+    renderSicePage();
+    let dec = null;
+    if (authSession?.token || health?.ok) {
+      try {
+        dec = await request('/api/v3/agent/decompose-goal', {
+          goal_title: goalTitle,
+          horizon,
+          weekly_hours_hint: weeklyHours,
+          snapshot,
+          now: planNow(),
+          mode: 'rules',
+        }, apiBase, 25000);
+      } catch { dec = null; }
+    }
+    if (!dec) {
+      dec = localDecomposeGoal({ goalTitle, horizon, weeklyHours, result: calendarResult, start: shownWeek(), now: Date.now() });
+    }
+    siceState.decomposition = dec;
+    siceState.loading = '';
+    renderSicePage();
+    return;
+  }
+
+  const simForm = event.target.closest('[data-sice-sim-form]');
+  if (simForm) {
+    event.preventDefault();
+    const data = readForm(simForm);
+    const scenarios = [];
+    for (const suffix of ['a', 'b', 'c']) {
+      const title = String(data.get(`title_${suffix}`) || '').trim();
+      const hours = Number(data.get(`hours_${suffix}`));
+      if (title && hours > 0) scenarios.push({ id: `sc-${suffix}`, title, weekly_hours: hours, preferred_slot: 'bu' });
+    }
+    if (scenarios.length < 2) {
+      tell('请至少填写两个对比方案及其每周预计小时数。', 'error');
+      return;
+    }
+    siceState.loading = 'simulate';
+    renderSicePage();
+    let sim = null;
+    if (authSession?.token || health?.ok) {
+      try {
+        sim = await request('/api/v3/agent/simulate', {
+          snapshot,
+          now: planNow(),
+          scenarios,
+        }, apiBase, 25000);
+      } catch { sim = null; }
+    }
+    if (!sim) {
+      sim = localSimulateScenarios({ scenarios, result: calendarResult, start: shownWeek(), now: Date.now() });
+    }
+    siceState.simulation = sim;
+    siceState.loading = '';
+    renderSicePage();
+    return;
+  }
+
+  const subForm = event.target.closest('[data-sice-sub-form]');
+  if (subForm) {
+    event.preventDefault();
+    if (!authSession?.token) {
+      tell('请先登录云端账号后再添加定时订阅源。', 'error');
+      return;
+    }
+    const data = readForm(subForm);
+    const name = String(data.get('name') || '').trim();
+    const url = String(data.get('url') || '').trim();
+    const kind = String(data.get('kind') || 'rss');
+    const keywords = String(data.get('keywords') || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    try {
+      const created = await request('/api/v3/agent/subscriptions', { name, url, kind, keywords }, apiBase, 15000);
+      siceState.subscriptions.unshift(created);
+      writeLocalSice();
+      subForm.reset();
+      renderSicePage();
+      tell(`已订阅「${created.name}」，后台将定时筛选匹配机会。`);
+    } catch (err) {
+      tell(err.message || '订阅添加失败', 'error');
+    }
+  }
+});
+
+document.addEventListener('sixu:route', event => {
+  if (event.detail === 'agent') {
+    renderSicePage();
+    if (authSession) refreshCloudAgentState();
+  }
+});
+if (document.documentElement.dataset.current === 'agent') renderSicePage();
+if (authSession) refreshCloudAgentState();
 // 伴读画面随真实天色缓缓流转：打开期间每分钟刷新一次昼夜混合比例。
 window.setInterval(() => {
   const card = $('companionStage') && !$('companionStage').hidden ? $('companionStage').querySelector('.cmp-card') : null;

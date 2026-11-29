@@ -144,10 +144,10 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
   assert.equal(app.find('[data-starter-result]').hidden, true);
 });
 
-test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 (笔墨 entry bottom-left in 研墨), 时序｜手札 sits in header, 计算说明 and the header 伴读 button are gone', async t => {
+test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 → 司策 (笔墨 entry bottom-left in 研墨), 时序｜手札 sits in header, 计算说明 and the header 伴读 button are gone', async t => {
   const app = await boot(t);
   assert.deepEqual(app.all('.page-tabs a').map(tab => [tab.dataset.tab, tab.querySelector('.tab-name').textContent, tab.querySelector('.tab-sub').textContent]),
-    [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休']]);
+    [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休'], ['agent', '司策', '记忆与代理']]);
   assert.equal(app.find('[data-nav-scroll="gongbi"]').textContent, '时序山水');
   assert.equal(app.find('[data-nav-scroll="xieyi"]').textContent, '手札烟水');
   assert.equal(app.find('[data-nav-scroll="xingyun"]').textContent, '青云之志');
@@ -1406,4 +1406,60 @@ test('观澜 is its own page: 案头伴读 opens from it, needs >=60s to log, a 
   assert.match(app.find('#focusView .gl-title').textContent, /本周砚耕 35分/);
   assert.match(app.find('#focusView .gl-journal').textContent, /电路实验整理/);
   assert.match(app.find('.cal-folio-ledger').textContent, /本周 砚耕 35分/);
+});
+
+test('司策 independent pillar saves memory facts, decomposes goals into 青云之志/手札, and simulates scenario costs', async t => {
+  const app = await boot(t);
+  app.click('[data-tab="agent"]');
+  await settle(60);
+  assert.equal(app.find('#siceView .sc-eyebrow').textContent.includes('司策'), true);
+
+  // Switch to 记忆与反馈, save profile and add one memory fact
+  app.click('#siceView [data-sice-tab="memory"]');
+  await settle(40);
+  const profForm = app.find('#siceView [data-sice-profile-form]');
+  profForm.querySelector('input[name="major"]').value = '智能科学与技术';
+  profForm.querySelector('input[name="primary_goals"]').value = '多智能体论文, 具身智能';
+  profForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(40);
+
+  const factForm = app.find('#siceView [data-sice-fact-form]');
+  factForm.querySelector('input[name="text"]').value = '上午只排硬核推导任务';
+  factForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(40);
+  assert.match(app.find('#siceView .sc-fact-list').textContent, /上午只排硬核推导任务/);
+  const savedProf = JSON.parse(app.window.localStorage.getItem('sixu.profile.v1'));
+  assert.equal(savedProf.major, '智能科学与技术');
+  assert.deepEqual(savedProf.primary_goals, ['多智能体论文', '具身智能']);
+
+  // Decompose a goal and adopt into 青云之志 + snapshot.tasks
+  app.click('#siceView [data-sice-tab="goals"]');
+  await settle(40);
+  const goalForm = app.find('#siceView [data-sice-goal-form]');
+  goalForm.querySelector('input[name="goal_title"]').value = '完成传播模型实验';
+  goalForm.querySelector('input[name="weekly_hours_hint"]').value = '5';
+  goalForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(80);
+  assert.match(app.find('#siceView .sc-verdict-box').textContent, /完成传播模型实验/);
+  app.click('#siceView [data-sice-adopt-plan]');
+  await settle(80);
+  const stored = app.stored();
+  assert.ok(stored.tasks.length >= 4, 'adopted milestones become personal tasks');
+  const savedXieyi = JSON.parse(app.window.localStorage.getItem('sixu.xieyi.v1'));
+  assert.ok(savedXieyi.goals.some(g => g.title === '完成传播模型实验'), 'goal landed in 青云之志');
+
+  // Counterfactual opportunity-cost simulation
+  app.click('#siceView [data-sice-tab="simulate"]');
+  await settle(40);
+  const simForm = app.find('#siceView [data-sice-sim-form]');
+  simForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(80);
+  assert.equal(app.all('#siceView .sc-sim-card').length, 2);
+
+  // Weekly report generation in 主动信箱
+  app.click('#siceView [data-sice-tab="inbox"]');
+  await settle(40);
+  app.click('#siceView [data-sice-weekly-report]');
+  await settle(80);
+  assert.match(app.find('#siceView .sc-report-box').textContent, /司序周报/);
 });

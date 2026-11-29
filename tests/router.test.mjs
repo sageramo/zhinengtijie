@@ -70,6 +70,15 @@ test('the landing page has no page arrows and the keys do nothing there', () => 
   assert.equal(app.current(), 'home');
 });
 
+test('司策 route switches cleanly to #/agent without workbench step arrows', () => {
+  const app = boot('#/agent');
+  assert.equal(app.current(), 'agent');
+  assert.equal(app.doc.title, '司策 · 司序');
+  assert.equal(app.find('[data-tab="agent"]').getAttribute('aria-current'), 'page');
+  assert.equal(app.find('.page-arrow.is-prev').hidden, true);
+  assert.equal(app.find('.page-arrow.is-next').hidden, true);
+});
+
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 test('leaving the workbench for the landing gathers the ink veil, switches, then lets it recede', async () => {

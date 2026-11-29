@@ -1,9 +1,9 @@
-// One page per function, addressed by hash: #/ (landing), #/import (研墨), #/items (笔墨), #/time (铺纸), #/calendar (画卷), #/focus (观澜).
+// One page per function, addressed by hash: #/ (landing), #/import (研墨), #/items (笔墨), #/time (铺纸), #/calendar (画卷), #/focus (观澜), #/agent (司策).
 // Old links #/review and #/plan open their unified replacements.
 // The current page is html[data-current]; CSS shows only that page, so back/forward and reload all work.
 (() => {
   const root = document.documentElement;
-  const titles = { home: '司序 Marshal · 知所先后', time: '铺纸 · 司序', import: '研墨 · 司序', items: '笔墨 · 司序', calendar: '画卷 · 司序', focus: '观澜 · 司序' };
+  const titles = { home: '司序 Marshal · 知所先后', time: '铺纸 · 司序', import: '研墨 · 司序', items: '笔墨 · 司序', calendar: '画卷 · 司序', focus: '观澜 · 司序', agent: '司策 · 司序' };
   const aliases = { review: 'items', plan: 'calendar' };
   const routeOf = hash => {
     if (!hash.startsWith('#/')) return hash && root.dataset.current ? root.dataset.current : 'home';
@@ -108,8 +108,8 @@
   // 作画 in painting order (研墨 → 铺纸 → 画卷); inside 画卷, arrows also flip 时序 ↔ 手札. 观澜 stands apart:
   // it is reached from the header and has no side arrows.
   const ORDER = ['import', 'time', 'calendar'];
-  const WORKBENCH = ['import', 'time', 'calendar', 'focus'];
-  const NAMES = { time: '铺纸', import: '研墨', calendar: '画卷', focus: '观澜' };
+  const WORKBENCH = ['import', 'time', 'calendar', 'focus', 'agent'];
+  const NAMES = { time: '铺纸', import: '研墨', calendar: '画卷', focus: '观澜', agent: '司策' };
 
   // A link click fires both hashchange and popstate; the veil already on its way absorbs the second.
   let pending = null;
