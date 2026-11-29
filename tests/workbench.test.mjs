@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 import { STORAGE_KEY as V2_KEY } from '../task-state.js';
-import { TIME_STORAGE_KEY, createTimeSnapshot, addImported, addTask, serializeTimeSnapshot } from '../time-state.js';
+import { TIME_STORAGE_KEY, createTimeSnapshot, addImported, addTask, addPersonalTask, serializeTimeSnapshot } from '../time-state.js';
 import { weekRange, weekStart } from '../calendar.js';
 
 const HTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -1475,4 +1475,87 @@ test('司策 only watches (信箱 · 记得 · 巡检) while 量力 — goal che
   const savedXieyi = JSON.parse(app.window.localStorage.getItem('sixu.xieyi.v1'));
   assert.ok(savedXieyi.goals.some(g => g.title === '完成传播模型实验'), 'goal landed in 青云之志');
   assert.equal(app.find('#calendarView .yun-plan .sc-verdict-box'), null, 'verdict clears once adopted');
+});
+
+// A fake 司序 cloud: one workspace per user with a revision counter, the same 409 rule as auth.py.
+function fakeCloud(seed = null) {
+  const cloud = { revision: 0, ws: null, registers: 0, syncs: [] };
+  if (seed) { cloud.revision = seed.revision; cloud.ws = seed; }
+  const workspace = () => (cloud.ws ? { ...cloud.ws, revision: cloud.revision } : { revision: 0, snapshot: null, xieyi: null });
+  const routes = {
+    '/api/v3/auth/register': async () => { cloud.registers += 1; await sleep(30); return [200, { token: 'tok', user: { id: 'u1', email: 'a@edu.cn', display_name: '阿墨' } }]; },
+    '/api/v3/auth/login': async () => [200, { token: 'tok', user: { id: 'u1', email: 'a@edu.cn', display_name: '阿墨' } }],
+    '/api/v3/workspace': async () => [200, workspace()],
+    '/api/v3/workspace/sync': async body => {
+      cloud.syncs.push(body.base_revision);
+      if (cloud.revision > body.base_revision && body.merge_strategy !== 'client_wins') return [409, { error: '云端已有更新版本的工作区数据。', code: 'workspace_conflict', server_workspace: workspace() }];
+      cloud.revision = Math.max(cloud.revision, body.base_revision) + 1;
+      cloud.ws = { snapshot: body.snapshot, xieyi: body.xieyi, focus: body.focus, calibration: body.calibration, memory: body.memory };
+      return [200, { revision: cloud.revision, updated_at: 'now' }];
+    },
+    '/api/v3/agent/profile': async () => [200, { profile: {} }],
+    '/api/v3/agent/inbox': async () => [200, { items: [] }],
+    '/api/v3/agent/subscriptions': async () => [200, { subscriptions: [] }],
+  };
+  return { cloud, routes };
+}
+
+test('sign-in popover renders outside the clipping header, and a double-clicked 注册 sends one request (.113)', async t => {
+  const { cloud, routes } = fakeCloud();
+  const app = await boot(t, { routes });
+  app.click('#hdrAccountBtn');
+  await settle(30);
+  assert.ok(app.find('#accountLayer #accountPopover'), 'popover lives in the body-level layer');
+  assert.equal(app.find('.site-header #accountPopover'), null, 'not inside the overflow:hidden header');
+  app.click('#accountLayer [data-sice-auth-mode="register"]');
+  await settle(30);
+  const form = app.find('#accountLayer [data-sice-auth-form]');
+  form.querySelector('input[name="email"]').value = 'a@edu.cn';
+  form.querySelector('input[name="password"]').value = 'secret123';
+  form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(200);
+  assert.equal(cloud.registers, 1, 'one register request however often it is clicked');
+  assert.match(app.find('#hdrAccountBtn').textContent, /阿墨/);
+});
+
+test('a 409 from another device heals itself: the cloud copy is merged in and the push retried, no reload (.113)', async t => {
+  const { cloud, routes } = fakeCloud();
+  const app = await boot(t, { routes });
+  app.click('#hdrAccountBtn');
+  await settle(30);
+  const form = app.find('#accountLayer [data-sice-auth-form]');
+  form.querySelector('input[name="email"]').value = 'a@edu.cn';
+  form.querySelector('input[name="password"]').value = 'secret123';
+  form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(200);
+  const firstRevision = cloud.revision;
+  // Meanwhile a phone adds a task and bumps the revision.
+  const phoneSnapshot = addPersonalTask(structuredClone(cloud.ws.snapshot || app.stored()), { title: '手机上记的实验报告', day: '2026-12-02', slot: 'bu' });
+  cloud.ws = { ...cloud.ws, snapshot: phoneSnapshot };
+  cloud.revision = firstRevision + 3;
+  app.click('#hdrAccountBtn');
+  await settle(30);
+  app.click('#accountLayer [data-sice-sync="now"]');
+  await settle(250);
+  assert.ok(app.stored().tasks.some(task => task.title === '手机上记的实验报告'), 'the phone task was merged into this device');
+  assert.equal(cloud.revision, firstRevision + 4, 'the retried push landed on top of the phone revision');
+  assert.ok(cloud.ws.snapshot.tasks.some(task => task.title === '手机上记的实验报告'), 'and the cloud kept it');
+});
+
+test('after clearing browser data, signing in brings the whole workspace back from the cloud (.113)', async t => {
+  const saved = addPersonalTask(createTimeSnapshot({ referenceTime: '2026-11-30T09:00:00+08:00' }), { title: '答辩 PPT 定稿', day: '2026-12-03', slot: 'chen' });
+  const { routes } = fakeCloud({ revision: 6, snapshot: saved, xieyi: { version: 1, goals: [{ id: 'g1', horizon: 'week', periodKey: '2026-W49', title: '交完大创中期', done: false }], notes: [], logs: [], slots: {} } });
+  const app = await boot(t, { routes });
+  assert.equal(app.stored()?.tasks?.length || 0, 0, 'a cleared browser starts empty');
+  app.click('#hdrAccountBtn');
+  await settle(30);
+  const form = app.find('#accountLayer [data-sice-auth-form]');
+  form.querySelector('input[name="email"]').value = 'a@edu.cn';
+  form.querySelector('input[name="password"]').value = 'secret123';
+  form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(250);
+  assert.ok(app.stored().tasks.some(task => task.title === '答辩 PPT 定稿'));
+  assert.ok(JSON.parse(app.data.get('sixu.xieyi.v1')).goals.some(g => g.title === '交完大创中期'));
 });

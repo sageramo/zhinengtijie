@@ -4685,3 +4685,7 @@ html[data-current="import"] [data-page="import"] {
 .yun-plan .sc-kpis strong { color: var(--qing); font-variant-numeric: lining-nums tabular-nums; }
 @media (max-width: 760px) { .yun-plan { padding: 18px; } .yun-plan .sc-form-grid { grid-template-columns: 1fr; } }
 .sc-verdict-box.is-unknown .sc-verdict-head span { background: none; color: #6b7781; box-shadow: inset 0 0 0 1px rgba(29, 70, 96, .3); }
+
+/* ==== UI .113 · 登录弹窗渲染在 body 层的 #accountLayer（顶栏 overflow:hidden 会裁掉它），按按钮位置 fixed 定位 ===== */
+.account-layer .hdr-account-pop { position: fixed; left: auto; z-index: 80; max-height: calc(100vh - 90px); overflow-y: auto; }
+.hdr-pop-submit:disabled { opacity: .7; cursor: progress; }

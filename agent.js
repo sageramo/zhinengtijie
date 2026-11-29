@@ -18,6 +18,7 @@ import { parseJwTimetable, termStartFrom } from './jw-timetable.js';
 import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorage, sealVault, supportsLocalFileSync, writeLocalBackupFile } from './vault.js';
 import { addGoal, addNote, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, xingyunBoardMarkup, xingyunCoverMeta, xingyunSceneMarkup } from './xieyi-scroll.js';
 import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
+import { isBlankWorkspace, mergeWorkspaces } from './cloud-merge.js';
 import { AUTH_STORAGE_KEY, PROFILE_STORAGE_KEY, SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, computeLocalFeedback, liangliMarkup, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
 
 /*
@@ -231,6 +232,7 @@ function readLocalSice() {
 }
 const cachedSice = readLocalSice();
 const siceState = {
+  authBusy: false,
   authPanelOpen: false,
   authMode: 'login',
   syncStatus: authSession ? '云端已连接' : '',
@@ -3688,6 +3690,15 @@ $('calendarView').addEventListener('click', event => {
 });
 
 // ---- 司策 · 替你盯着（#/agent：信箱、记忆、通知订阅）+ 右上角账号同步胶囊；量力（拆志向与对照）在青云之志 ------------
+// 顶栏是 overflow:hidden 且带 backdrop-filter，弹窗留在里面会被裁掉，所以移到 body 下的 #accountLayer，按按钮位置固定定位。
+function placeAccountPopover() {
+  const pop = $('accountLayer')?.querySelector('.hdr-account-pop');
+  const btn = $('hdrAccountBtn');
+  if (!pop || !btn) return;
+  const rect = btn.getBoundingClientRect();
+  pop.style.top = `${Math.round(rect.bottom + 10)}px`;
+  pop.style.right = `${Math.max(12, Math.round(document.documentElement.clientWidth - rect.right))}px`;
+}
 function renderHeaderAccount() {
   const host = $('headerAccount');
   if (!host) return;
@@ -3697,7 +3708,16 @@ function renderHeaderAccount() {
     open: siceState.authPanelOpen,
     mode: siceState.authMode,
   });
+  const layer = $('accountLayer');
+  if (!layer) return;
+  layer.replaceChildren();
+  const pop = host.querySelector('.hdr-account-pop');
+  if (pop) {
+    layer.append(pop);
+    placeAccountPopover();
+  }
 }
+window.addEventListener('resize', placeAccountPopover);
 
 function renderSicePage() {
   renderHeaderAccount();
@@ -3715,7 +3735,17 @@ function renderSicePage() {
   });
 }
 
-async function syncWorkspaceToCloud({ strategy = 'strict', silent = false } = {}) {
+// 把云端版本并进本机（并集、本机优先），返回补进来的条目数；补进来的会照常写盘、重绘。
+function absorbServerWorkspace(server) {
+  if (!server || typeof server !== 'object') return 0;
+  const merged = mergeWorkspaces({ snapshot, xieyi: xieyiState }, server);
+  if (!merged.added) return 0;
+  if (merged.snapshot) commit(merged.snapshot);
+  if (merged.xieyi) commitXieyi(merged.xieyi);
+  return merged.added;
+}
+
+async function syncWorkspaceToCloud({ strategy = 'strict', silent = false, retried = false } = {}) {
   if (!authSession?.token) return;
   try {
     const res = await request('/api/v3/workspace/sync', {
@@ -3734,10 +3764,23 @@ async function syncWorkspaceToCloud({ strategy = 'strict', silent = false } = {}
     renderSicePage();
     if (!silent) tell('已同步记忆、日程与手札至云端。');
   } catch (err) {
-    if (err.status === 409) {
-      siceState.syncStatus = '云端有更新版本（冲突未覆盖）';
+    if (err.status === 409 && !retried) {
+      // 另一台设备先写过：取回云端版本，按条目合并（宁可多留不可丢），以云端修订号为底再推一次。
+      const server = err.serverWorkspace || await request('/api/v3/workspace', undefined, apiBase, 15000).catch(() => null);
+      if (server) {
+        siceState.serverRevision = Number(server.revision) || siceState.serverRevision;
+        const added = absorbServerWorkspace(server);
+        window.clearTimeout(cloudSyncTimer);
+        if (added && !silent) tell(`另一台设备上有 ${added} 条新内容，已合并进来。`);
+        await syncWorkspaceToCloud({ strategy, silent, retried: true });
+        return;
+      }
+      siceState.syncStatus = '云端有更新版本，稍后自动重试';
       renderSicePage();
-      tell('云端已有更新版本，未自动覆盖。请核对后重试。', 'error');
+      if (!silent) tell('云端暂时取不回最新版本，本机数据已保留，稍后会自动重试。', 'error');
+    } else if (err.status === 409) {
+      siceState.syncStatus = '云端有更新版本，稍后自动重试';
+      renderSicePage();
     } else if (err.status === 401) {
       authSession = null;
       writeAuth(storage, null);
@@ -3784,14 +3827,19 @@ async function refreshCloudAgentState() {
   }
   if (wsRes.status === 'fulfilled' && wsRes.value) {
     const ws = wsRes.value;
+    const prevRevision = siceState.serverRevision;
     siceState.serverRevision = Number(ws.revision) || siceState.serverRevision;
-    const localEmpty = !snapshot.tasks.length && !snapshot.events.length && !snapshot.routines.length;
-    if (localEmpty && ws.snapshot) {
+    if (isBlankWorkspace(snapshot, xieyiState) && ws.snapshot) {
+      // 清过浏览记录或换了设备：本机是一张白纸，云端整份取回。
       commit(ws.snapshot);
       if (ws.xieyi) commitXieyi(ws.xieyi);
       if (ws.focus) saveFocus(ws.focus);
       if (Array.isArray(ws.calibration)) writeCalibration(storage, ws.calibration);
       if (ws.memory && typeof ws.memory === 'object') writeMemory(storage, ws.memory);
+      tell('已从云端取回你的清单、手札与专注记录。');
+    } else if (Number(ws.revision) > prevRevision && ws.snapshot) {
+      const added = absorbServerWorkspace(ws);
+      if (added) tell(`另一台设备上有 ${added} 条新内容，已合并进来。`);
     }
     siceState.syncStatus = '云端已连接';
   }
@@ -3827,7 +3875,7 @@ function scanLocalDeadlinesToInbox() {
   return added;
 }
 
-$('headerAccount')?.addEventListener('click', async event => {
+async function onAccountClick(event) {
   event._siceKeepPopover = true;
   if (event.target.closest('[data-sice-auth-toggle]')) {
     siceState.authPanelOpen = !siceState.authPanelOpen;
@@ -3855,9 +3903,11 @@ $('headerAccount')?.addEventListener('click', async event => {
     renderSicePage();
     tell('已退出云端账号，本机数据保留不变。');
   }
-});
+}
+$('headerAccount')?.addEventListener('click', onAccountClick);
+$('accountLayer')?.addEventListener('click', onAccountClick);
 
-$('headerAccount')?.addEventListener('submit', async event => {
+async function onAccountSubmit(event) {
   const authForm = event.target.closest('[data-sice-auth-form]');
   if (!authForm) return;
   event.preventDefault();
@@ -3867,6 +3917,11 @@ $('headerAccount')?.addEventListener('submit', async event => {
   const password = String(data.get('password') || '');
   const displayName = String(data.get('display_name') || '').trim();
   const endpoint = siceState.authMode === 'register' ? '/api/v3/auth/register' : '/api/v3/auth/login';
+  if (siceState.authBusy) return;
+  siceState.authBusy = true;
+  const submitBtn = authForm.querySelector('button[type="submit"]');
+  const submitLabel = submitBtn?.textContent || '';
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = siceState.authMode === 'register' ? '正在注册…' : '正在登录…'; }
   try {
     const res = await request(endpoint, { email, password, ...(displayName ? { display_name: displayName } : {}) }, apiBase, 20000);
     authSession = { token: res.token, user: res.user };
@@ -3882,12 +3937,17 @@ $('headerAccount')?.addEventListener('submit', async event => {
     tell(siceState.authMode === 'register' ? '已注册司序账号并同步本机数据。' : '已登录司序云端账号。');
   } catch (err) {
     tell(err.message || '账号认证失败，请核对后端地址或凭证。', 'error');
+    if (submitBtn?.isConnected) { submitBtn.disabled = false; submitBtn.textContent = submitLabel; }
+  } finally {
+    siceState.authBusy = false;
   }
-});
+}
+$('headerAccount')?.addEventListener('submit', onAccountSubmit);
+$('accountLayer')?.addEventListener('submit', onAccountSubmit);
 
 document.addEventListener('click', event => {
   if (!siceState.authPanelOpen || event._siceKeepPopover) return;
-  if (event.target.closest('#headerAccount') || event.target.closest('[data-sice-open-auth]')) return;
+  if (event.target.closest('#headerAccount') || event.target.closest('#accountLayer') || event.target.closest('[data-sice-open-auth]')) return;
   siceState.authPanelOpen = false;
   renderHeaderAccount();
 });
