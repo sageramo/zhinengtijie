@@ -1631,3 +1631,29 @@ test('收 · 待收: an opportunity the backend caught shows in 研墨, and 收�
   await settle(60);
   assert.doesNotMatch(app.find('#siceView').textContent, /具身智能挑战赛/);
 });
+
+test('the demo line closes the loop: two 观澜 logs linked to estimated 写作 tasks turn into a ×1.42 bias on 司策 · 省 (.115)', async t => {
+  let snap = createTimeSnapshot({ referenceTime: '2026-11-30T09:00:00+08:00' });
+  snap = addPersonalTask(snap, { title: '实验报告', day: '2026-11-30', slot: 'chen', estimate_minutes: 60 });
+  snap = addPersonalTask(snap, { title: '读书心得', day: '2026-11-30', slot: 'bu', estimate_minutes: 30 });
+  const app = await boot(t, { initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(snap) } });
+  const [report, essay] = app.stored().tasks;
+  app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'focus' }));
+  await settle(80);
+  for (const [task, minutes] of [[report, 90], [essay, 40]]) {
+    const form = app.find('#focusView .gl-log-form');
+    form.querySelector('select[name="kind"]').value = 'study';
+    form.querySelector('input[name="minutes"]').value = String(minutes);
+    form.querySelector('select[name="taskId"]').value = task.id;
+    form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+    await settle(60);
+  }
+  const calibration = JSON.parse(app.data.get('sixu.calibration'));
+  assert.deepEqual(calibration.map(e => [e.kind, e.estimated_minutes, e.actual_minutes]), [['写作', 60, 90], ['写作', 30, 40]]);
+  app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'agent' }));
+  await settle(60);
+  const card = app.find('#siceView .sc-cal').textContent;
+  assert.match(card, /比预想多花 42%/);
+  assert.match(card, /写作/);
+  assert.match(card, /×1\.42/);
+});
