@@ -133,8 +133,8 @@ test('accountMenuMarkup renders the header popover; sicePageMarkup is 省 (校�
     ],
     subscriptions: [{ id: 's1', name: '学院公告', url: 'https://example.edu.cn/rss', keywords: ['科研'] }],
   });
-  assert.match(page, /司策 · 省/);
-  assert.match(page, /暂无新到/, 'the opportunity is not a 司策 message');
+  assert.match(page, /题跋 · 复盘与提醒/);
+  assert.match(page, /暂无新到/, 'the opportunity is not a 题跋 message');
   assert.doesNotMatch(page, /具身智能竞赛通知/, 'opportunities live in 研墨 · 待收');
   assert.match(page, /筛到 1 条机会/);
   assert.match(page, /看过的 1 条/);

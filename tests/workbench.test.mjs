@@ -144,10 +144,10 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
   assert.equal(app.find('[data-starter-result]').hidden, true);
 });
 
-test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 → 司策 (笔墨 entry bottom-left in 研墨), 时序｜手札 sits in header, 计算说明 and the header 伴读 button are gone', async t => {
+test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 → 题跋 (笔墨 entry bottom-left in 研墨), 时序｜手札 sits in header, 计算说明 and the header 伴读 button are gone', async t => {
   const app = await boot(t);
   assert.deepEqual(app.all('.page-tabs a').map(tab => [tab.dataset.tab, tab.querySelector('.tab-name').textContent, tab.querySelector('.tab-sub').textContent]),
-    [[undefined, '作画', '三步成画'], ['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休'], ['agent', '司策', '复盘与提醒']]);
+    [[undefined, '作画', '三步成画'], ['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休'], ['agent', '题跋', '复盘与提醒']]);
   assert.equal(app.find('[data-nav-scroll="gongbi"]').textContent, '时序山水');
   assert.equal(app.find('[data-nav-scroll="xieyi"]').textContent, '手札烟水');
   assert.equal(app.find('[data-nav-scroll="xingyun"]').textContent, '青云之志');
@@ -160,7 +160,7 @@ test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 → 司策 (笔墨 entry 
   assert.ok(app.find('#addPersonal') && app.find('#addTask') && app.find('#addEvent') && app.find('#addAppointment'));
   assert.equal(app.find('.aux-nav'), null, '项目介绍 left the header; the brand mark still links to the landing');
   assert.equal(app.find('.brand-lockup').getAttribute('href'), '#/');
-  assert.ok(app.find('.page-tabs #zuohuaTab'), '作画 heads the three steps like 观澜 and 司策');
+  assert.ok(app.find('.page-tabs #zuohuaTab'), '作画 heads the three steps like 观澜 and 题跋');
   assert.deepEqual(app.all('.next-step').map(link => link.getAttribute('href')).sort(), ['#/calendar', '#/calendar', '#/time']);
   assert.deepEqual(app.all('.feature-card').map(card => card.getAttribute('href')), ['#/import', '#/time', '#/calendar']);
   assert.equal(app.find('.hero-actions .cta').getAttribute('href'), '#/import');
@@ -1410,7 +1410,7 @@ test('观澜 is its own page: 案头伴读 opens from it, needs >=60s to log, a 
   assert.match(app.find('.cal-folio-ledger').textContent, /本周 砚耕 35分/);
 });
 
-test('司策 is 省 (校准 · 消息 · 记得 · 巡检) while 量力 — goal check, rival commitment and adoption — lives on 青云之志 (.112)', async t => {
+test('题跋 is 省 (校准 · 消息 · 记得 · 巡检) while 量力 — goal check, rival commitment and adoption — lives on 青云之志 (.112)', async t => {
   const app = await boot(t);
   // Top header keeps login pill, while export/clear sit under #settingsPanel
   assert.ok(app.find('#headerAccount #hdrAccountBtn'));
@@ -1427,9 +1427,9 @@ test('司策 is 省 (校准 · 消息 · 记得 · 巡检) while 量力 — goal
 
   app.click('[data-tab="agent"]');
   await settle(60);
-  assert.match(app.find('#siceView .sc-eyebrow').textContent, /司策 · 省/);
+  assert.match(app.find('#siceView .sc-eyebrow').textContent, /题跋 · 复盘与提醒/);
   assert.ok(app.find('#siceView .sc-cal'), '校准 leads the page');
-  assert.equal(app.find('#siceView [data-sice-goal-form]'), null, '拆志向 no longer on 司策');
+  assert.equal(app.find('#siceView [data-sice-goal-form]'), null, '拆志向 no longer on 题跋');
   assert.equal(app.find('#siceView .sc-brief'), null, 'no duplicate stats strip');
 
   // Memory: save profile and add one fact
@@ -1576,7 +1576,7 @@ test('after clearing browser data, signing in brings the whole workspace back fr
   assert.ok(JSON.parse(app.data.get('sixu.xieyi.v1')).goals.some(g => g.title === '交完大创中期'));
 });
 
-test('提醒 on 司策: the calendar subscription and phone push work with the page closed; signed-in users stop seeing the export nudge (.114)', async t => {
+test('提醒 on 题跋: the calendar subscription and phone push work with the page closed; signed-in users stop seeing the export nudge (.114)', async t => {
   const { cloud, routes } = fakeCloud();
   const app = await boot(t, { routes });
   app.click('[data-tab="agent"]');
@@ -1617,7 +1617,7 @@ test('收 · 待收: an opportunity the backend caught shows in 研墨, and 收�
     { id: 'inb-2', kind: 'deadline_alert', title: '48小时内截止：实验报告', summary: '截止时间 12月01日 23:59', status: 'unread', created_at: '2026-11-30', payload: {} }];
   const app = await boot(t, { initial: { 'sixu.sice.local.v1': JSON.stringify({ serverRevision: 0, inbox, subscriptions: [], report: null }) } });
   assert.equal(app.find('#catchCount').textContent, '1', '研墨 carries the caught-opportunity count');
-  assert.equal(app.find('#agentInboxCount').textContent, '1', '司策 keeps only the deadline alert');
+  assert.equal(app.find('#agentInboxCount').textContent, '1', '题跋 keeps only the deadline alert');
   assert.equal(app.find('#railCatchBlock').hidden, false);
   assert.match(app.find('#railCatch').textContent, /具身智能挑战赛/);
   app.click('#railCatch [data-catch-take="inb-1"]');
@@ -1634,7 +1634,7 @@ test('收 · 待收: an opportunity the backend caught shows in 研墨, and 收�
   assert.doesNotMatch(app.find('#siceView').textContent, /具身智能挑战赛/);
 });
 
-test('the demo line closes the loop: two 观澜 logs linked to estimated 写作 tasks turn into a ×1.42 bias on 司策 · 省 (.115)', async t => {
+test('the demo line closes the loop: two 观澜 logs linked to estimated 写作 tasks turn into a ×1.42 bias on 题跋 · 复盘与提醒 (.115)', async t => {
   let snap = createTimeSnapshot({ referenceTime: '2026-11-30T09:00:00+08:00' });
   snap = addPersonalTask(snap, { title: '实验报告', day: '2026-11-30', slot: 'chen', estimate_minutes: 60 });
   snap = addPersonalTask(snap, { title: '读书心得', day: '2026-11-30', slot: 'bu', estimate_minutes: 30 });

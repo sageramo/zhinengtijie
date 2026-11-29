@@ -1,5 +1,5 @@
 /**
- * 「司策」：独立于「作画（研墨/铺纸/画卷）」与「观澜（专注与学休）」的个人管理代理层。
+ * 「题跋」：独立于「作画（研墨/铺纸/画卷）」与「观澜（专注与学休）」的个人管理代理层。
  * 页面只做「替你盯着」：主动信箱（机会、截止、周报）+ 长期记忆 + 通知订阅；志向拆解与机会成本对照作为「量力」嵌在青云之志。
  * 纯数据变换与 HTML 片段渲染，不绑定 DOM，可独立单测。
  */
@@ -501,7 +501,7 @@ export function calibrationCardMarkup({ calibration = [], memory = {}, report = 
 }
 
 /**
- * 「司策 · 省」（.116 起的版式）：上面一张像观澜那样的大纸——一句话说清你一贯低估还是高估，
+ * 「题跋 · 复盘与提醒」（.116 起的版式）：上面一张像观澜那样的大纸——一句话说清你一贯低估还是高估，
  * 右边一把「尺」：每类事的预想（空心）与实际（实墨）并排；下面两栏，左边消息成一条时间线，右边提醒、记得、巡检。
  */
 function kindRuler(summary) {
@@ -586,10 +586,10 @@ export function sicePageMarkup({
     ? `<ul class="sc-sub-list">${subscriptions.map(s => `<li><div><strong>${escapeHTML(s.name)}</strong><span>${escapeHTML(s.url)}</span><em>${escapeHTML((s.keywords || []).join('、') || '按青云之志自动匹配')} · ${escapeHTML(s.last_status || '待巡检')}</em></div><button type="button" class="xy-del" data-sice-sub-del="${escapeHTML(s.id)}" aria-label="删除订阅">×</button></li>`).join('')}</ul>`
     : '<p class="xy-empty-hint">还没有通知源。添加院系公告的 RSS、Atom 或公开通知页，筛中的会放进研墨的「待收」。</p>';
 
-  return `<section class="sice" aria-label="司策 · 省">
+  return `<section class="sice" aria-label="题跋 · 复盘与提醒">
     <section class="sc-hero sc-cal" aria-label="省 · 校准">
       <div class="sc-hero-text">
-        <p class="sc-eyebrow">司策 · 省</p>
+        <p class="sc-eyebrow">题跋 · 复盘与提醒</p>
         ${headline}
         ${kpis}
         ${kindLines ? `<ul class="sc-hero-next">${kindLines}</ul>` : ''}

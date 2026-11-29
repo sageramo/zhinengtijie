@@ -3770,7 +3770,7 @@ $('calendarView').addEventListener('click', event => {
   }
 });
 
-// ---- 司策 · 替你盯着（#/agent：信箱、记忆、通知订阅）+ 右上角账号同步胶囊；量力（拆志向与对照）在青云之志 ------------
+// ---- 题跋 · 替你盯着（#/agent：信箱、记忆、通知订阅）+ 右上角账号同步胶囊；量力（拆志向与对照）在青云之志 ------------
 // 顶栏是 overflow:hidden 且带 backdrop-filter，弹窗留在里面会被裁掉，所以移到 body 下的 #accountLayer，按按钮位置固定定位。
 function placeAccountPopover() {
   const pop = $('accountLayer')?.querySelector('.hdr-account-pop');
