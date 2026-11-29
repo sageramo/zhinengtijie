@@ -149,3 +149,18 @@ test('parseRoughSchedule turns 研墨 natural-language slot requests into slotte
     assert.equal(parseRoughSchedule(skip, nowMs), null, skip);
   }
 });
+
+test('研墨 default mode knows 点墨: goals go to 青云之志, untimed 待办 to 手札烟水, anything dated stays 落笔 (.118)', async () => {
+  const { parseGoalIntent, parseTodoIntent, parseChatAction } = await import('../chat-actions.js');
+  assert.deepEqual(parseGoalIntent('这学期要把六级过了'), { kind: 'goal', horizon: 'term', title: '过六级' });
+  assert.deepEqual(parseGoalIntent('本月目标：读完三篇具身智能论文'), { kind: 'goal', horizon: 'month', title: '读完三篇具身智能论文' });
+  assert.equal(parseGoalIntent('这周要把实验报告写完').horizon, 'week');
+  assert.equal(parseGoalIntent('我的目标是保研').horizon, 'term');
+  assert.equal(parseGoalIntent('周五前交大创PPT'), null, 'a weekday makes it 落笔');
+  assert.equal(parseGoalIntent('明天下午三点组会'), null);
+  assert.equal(parseGoalIntent('这周好累'), null, 'no goal cue, no goal');
+  assert.deepEqual(parseTodoIntent('帮我记一下：洗校服、买牙膏'), { kind: 'todo', items: ['洗校服', '买牙膏'] });
+  assert.equal(parseTodoIntent('记一下明天交表'), null, 'a day makes it 落笔');
+  assert.equal(parseChatAction('记一下买牙膏').kind, 'todo');
+  assert.equal(parseChatAction('这学期争取发一篇论文').kind, 'goal');
+});

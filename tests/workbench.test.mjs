@@ -1265,7 +1265,8 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   assert.equal(created.title, '整理相机标定公式');
   assert.match(created.earliest_start_at, /T06:00:00\+08:00$/);
   assert.match(created.deadline_at, /T12:00:00\+08:00$/);
-  assert.equal(app.find(`#item-${created.id}`).dataset.tier, 'day');
+  assert.equal(app.find(`#item-${created.id}`), null, 'a light 定日 to-do is 点墨, not a 落笔 card');
+  assert.match(app.find('#todoList').textContent, /整理相机标定公式/, 'it sits in 点墨 · 待办');
 
   // Opening the minimalist clock popover & upgrading to 45m keeps the task visible in 待办卷 AND keeps 06:00–12:00 bounds
   app.click(`[data-xy-dur-toggle="${created.id}"]`);
@@ -1278,6 +1279,8 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   assert.equal(upgraded.estimate_minutes, 45);
   assert.match(upgraded.deadline_at, /T12:00:00\+08:00$/);
   assert.equal(app.find(`[data-xy-dur-toggle="${created.id}"]`).textContent, '45分', 'task stays visible in 待办卷 after entering 时序卷');
+  assert.ok(app.find(`#personalList #item-${created.id}`), 'with an estimate it becomes a 落笔 card');
+  assert.doesNotMatch(app.find('#todoList').textContent, /整理相机标定公式/);
 
   // Clearing duration reverts cleanly back to timeless light to-do
   app.click(`[data-xy-dur-toggle="${created.id}"]`);
@@ -1676,4 +1679,24 @@ test('落笔 is everything with a time (约定 · 个人任务 · 截止之事 �
   assert.match(dianmo.querySelector('#goalList').textContent, /六级 550/);
   assert.match(app.find('#rollSummary-event').textContent, /1 件待办 · 1 个目标/);
   assert.equal(app.find('[data-roll="event"] [data-goto-scroll="xingyun"]').getAttribute('href'), '#/calendar');
+});
+
+test('研墨 default mode: a goal sentence lands in 青云之志 and a 记一下 lands in 手札烟水 as an untimed 待办, neither becomes a 落笔 截止之事 (.118)', async t => {
+  const app = await boot(t);
+  app.find('#noticeText').value = '这学期要把六级过了';
+  app.submit('#noticeForm');
+  await settle(120);
+  const xieyi = JSON.parse(app.data.get('sixu.xieyi.v1'));
+  assert.ok(xieyi.goals.some(g => g.title === '过六级' && g.horizon === 'term'), 'a 学期志 cloud');
+  assert.match(app.find('#inkThread').textContent, /已立一朵云/);
+  assert.equal((app.stored()?.tasks || []).some(task => /六级/.test(task.title)), false, 'no 截止之事 without a deadline');
+  app.find('#noticeText').value = '记一下买牙膏';
+  app.submit('#noticeForm');
+  await settle(120);
+  const todo = app.stored().tasks.find(task => task.title === '买牙膏');
+  assert.ok(todo, 'saved as a task');
+  assert.equal(todo.deadline_at, null);
+  assert.equal(todo.estimate_minutes, null);
+  assert.match(app.find('#todoList').textContent, /买牙膏/, 'listed under 点墨 · 待办');
+  assert.equal(app.find(`#personalList #item-${todo.id}`), null, 'not a 落笔 card');
 });

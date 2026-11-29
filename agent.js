@@ -80,7 +80,7 @@ let solveState = null; // 精确重排 for the shown week: { loading } | { error
 let pendingDiff = null; // a change notice waiting for the user's word: { text, revision, result }
 let skipDiffFor = ''; // the text the user chose to import as new despite a detected change
 let groupMask = null; // my anonymous free mask for the shown week: { code, mask, range, slot }
-let workGroup = null; // which 落笔 group is spread open ('appointment' | 'personal' | 'deadline'); null = pick one
+let workGroup = null; // which 落笔 group is spread open ('appointment' | 'personal' | 'deadline' | 'temporary'); null = pick one
 const weighs = {}; // conflictKey -> { loading, error, pick, reason, note } from 请模型权衡
 const COVER_DAY_KEY = 'sixu.cover.seenDay';
 const TIER_LABEL = { timed: '定时', deadline: '定期限', day: '定日', pending: '待定' };
@@ -200,7 +200,7 @@ function renderRollFaces() {
   const pendingTasks = tasks.filter(task => task.deadline_at === null).length;
   const pendingEvents = events.filter(item => !item.start_at || !item.end_at).length;
   // 个人任务里只有填了预计用时（定了时）的算落笔；没填的是点墨里的待办，不重复计数。
-  const timedPersonal = tasks.filter(task => isPersonal(task) && task.estimate_minutes !== null).length;
+  const timedPersonal = tasks.filter(task => isPersonal(task) && task.estimate_minutes !== null).length; // 与落笔卷里列出的同一口径
   set('work', [`<b>${appointments.length}</b> 件约定 · <b>${timedPersonal}</b> 件个人任务 · <b>${tasks.length - personal}</b> 件截止之事 · <b>${events.length}</b> 件突发`, pendingTasks + pendingEvents ? `<em>${pendingTasks + pendingEvents} 件待书</em>` : '']);
   const todos = tasks.filter(task => isPersonal(task) && task.estimate_minutes === null).length;
   const goals = (xieyiState.goals || []).filter(goal => !goal.done);
@@ -764,14 +764,15 @@ function renderItems() {
   $('eventList').innerHTML = points.length ? points.map(eventMarkup).join('') : '<p class="empty-note">还没有突发事项。导入通知或手动添加。</p>';
   $('appointmentList').innerHTML = appointments.length ? appointments.map(eventMarkup).join('') : '<p class="empty-note">还没有约定。和别人约好的事可以加在这里。</p>';
   renderDianmo();
-  const personal = snapshot.tasks.filter(isPersonal);
+  // 落笔只收定了时间的个人任务（填了预计用时）；没填用时的是点墨里的待办，在点墨卷与手札烟水里。
+  const personal = snapshot.tasks.filter(task => isPersonal(task) && task.estimate_minutes !== null);
   const deadlines = snapshot.tasks.filter(task => !isPersonal(task));
-  $('personalList').innerHTML = personal.length ? personal.map(taskMarkup).join('') : '<p class="empty-note">还没有个人任务。点“添加个人任务”，或在手札卷里随笔记下。</p>';
+  $('personalList').innerHTML = personal.length ? personal.map(taskMarkup).join('') : '<p class="empty-note">还没有定了时间的个人任务。点“添加个人任务”，或在手札烟水里给一件事补上预计用时。</p>';
   $('taskList').innerHTML = deadlines.length ? deadlines.map(taskMarkup).join('') : '<p class="empty-note">还没有截止之事。导入通知或手动添加。</p>';
   for (const [id, list] of [['eventCount', points], ['appointmentCount', appointments], ['personalCount', personal], ['deadlineCount', deadlines]]) $(id).textContent = String(list.length);
-  const sizes = { appointment: appointments.length, personal: personal.length, deadline: deadlines.length };
+  const sizes = { appointment: appointments.length, personal: personal.length, deadline: deadlines.length, temporary: points.length };
   for (const [key, size] of Object.entries(sizes)) document.querySelector(`[data-group-count="${key}"]`)?.replaceChildren(document.createTextNode(String(size)));
-  spreadWorkGroup(workGroup || ['deadline', 'personal', 'appointment'].find(key => sizes[key]) || 'deadline');
+  spreadWorkGroup(workGroup || ['deadline', 'personal', 'appointment', 'temporary'].find(key => sizes[key]) || 'deadline');
 }
 /** Spread one 落笔 group open when strips exist; inside flat 笔墨 pool all groups stay legible. */
 function spreadWorkGroup(key) {
@@ -1656,7 +1657,7 @@ $('taskSection').addEventListener('click', event => {
   strip.closest('[data-group]').querySelector('.group-head button')?.focus({ preventScroll: true });
 });
 $('addPersonal').addEventListener('click', () => {
-  let next = addPersonalTask(snapshot, { day: localDate(Date.now()), slot: 'bu' });
+  let next = addPersonalTask(snapshot, { day: localDate(Date.now()), slot: 'bu', estimate_minutes: 60 });
   const created = next.tasks[next.tasks.length - 1];
   if (created) {
     xieyiState = normalizeXieyiState(setTaskSlot(xieyiState, created.id, 'bu'));
@@ -2409,6 +2410,24 @@ async function runChatAction(text, action) {
     const guess = action.guessed ? `没说具体几点，先按${action.guessed} 记下，可以在铺纸 · 留白里微调。` : '';
     return reply(replyMarkup({ text: `记下了：${said} 是你的常用专注时段。${guess}计划被打断时，标了“需要专注”的事会优先排进这里；平时不打扰你。` }), titles.length ? [`${titles[0]}需要专注`] : []);
   }
+  // 点墨 · 目标 → 青云之志
+  if (action.kind === 'goal') {
+    const HORIZON = { week: '周志', month: '月志', term: '学期志' };
+    try {
+      commitXieyi(addGoal(xieyiState, { horizon: action.horizon, periodKey: periodKeyFor(action.horizon, Date.now()), title: action.title }));
+    } catch (error) { return reply(replyMarkup({ text: error.message })); }
+    const html = `<div class="turn-result" data-turn-result><section class="turn-group is-goal"><h4>已立一朵云<small>点墨 · 目标，在青云之志</small></h4><ul class="turn-items"><li class="turn-item is-goal"><i class="turn-glyph" aria-hidden="true"></i><span class="turn-kind">${HORIZON[action.horizon]}</span><strong>${escapeHTML(action.title)}</strong><span class="turn-when"><small>不占时序山水的时段；要落到某天，在青云之志里点「量力」核一核再拆</small></span></li></ul></section></div><p class="inline-links"><a href="#/calendar" data-open-scroll="xingyun">去青云之志看</a></p>`;
+    return reply(html, ['这周还剩多少时间？']);
+  }
+  // 点墨 · 待办 → 手札烟水的「待定」（不定日、不定时）
+  if (action.kind === 'todo') {
+    let next = snapshot;
+    for (const title of action.items) next = addPersonalTask(next, { title, day: null, estimate_minutes: null });
+    commit(next);
+    const rows = action.items.map(title => `<li class="turn-item is-todo"><i class="turn-glyph" aria-hidden="true"></i><span class="turn-kind">待办</span><strong>${escapeHTML(title)}</strong><span class="turn-when"><small>还没定哪天 · 在手札烟水的「待定」里，点「落今日」就放进今天</small></span></li>`).join('');
+    const html = `<div class="turn-result" data-turn-result><section class="turn-group is-todo"><h4>已记进手札烟水<small>点墨 · 待办，不占时序山水</small></h4><ul class="turn-items">${rows}</ul></section></div><p class="inline-links"><a href="#/calendar" data-open-scroll="xieyi">去手札烟水看</a></p>`;
+    return reply(html, []);
+  }
   if (action.kind === 'rough-schedule' && Array.isArray(action.items) && action.items.length) {
     let next = snapshot;
     const defaulted = !next.daily_window;
@@ -2566,7 +2585,12 @@ async function adoptProposal(id, button) {
       if (!next.daily_window) next = setDailyWindow(next, DEFAULT_WINDOW);
       const addedEvents = next.events.filter(ev => !prevEventIds.has(ev.id));
       const addedTasks = next.tasks.filter(tk => !prevTaskIds.has(tk.id));
+      for (const item of (proposal.items || []).filter(it => it.layer === 'goal')) {
+        const horizon = ['week', 'month', 'term'].includes(item.horizon) ? item.horizon : 'month';
+        try { xieyiState = normalizeXieyiState(addGoal(xieyiState, { horizon, periodKey: periodKeyFor(horizon, Date.now()), title: item.title })); } catch { /* duplicate or empty title */ }
+      }
       for (const tk of addedTasks) {
+        if (isPersonal(tk) && !tk.deadline_at && !tk.earliest_start_at) continue; // 点墨 · 待办：不定日，留在「待定」
         if (isPersonal(tk) && !hasPersonalClock(tk) && !xieyiState.slots?.[tk.id]) {
           xieyiState = normalizeXieyiState(setTaskSlot(xieyiState, tk.id, inferSlotFromText(tk.title) || slotFromTimestamp(tk.earliest_start_at || tk.deadline_at) || 'bu'));
         }
@@ -2586,6 +2610,17 @@ async function adoptProposal(id, button) {
     const disruptions = [];
     for (const [index, item] of (proposal.items || []).entries()) {
       const chosen = choices[index] || 'appointment';
+      if (chosen === 'goal') {
+        const horizon = ['week', 'month', 'term'].includes(item.horizon) ? item.horizon : 'month';
+        try { xieyiState = normalizeXieyiState(addGoal(xieyiState, { horizon, periodKey: periodKeyFor(horizon, Date.now()), title: item.title })); writeXieyi(storage, xieyiState); } catch { /* duplicate */ }
+        addedCount += 1;
+        continue;
+      }
+      if (chosen === 'todo') {
+        next = addPersonalTask(next, { title: item.title, day: null, estimate_minutes: null });
+        addedCount += 1;
+        continue;
+      }
       if (chosen === 'disruption') {
         const startAt = item.start_at || item.deadline_at;
         if (!startAt) continue;
@@ -2614,6 +2649,7 @@ async function adoptProposal(id, button) {
       addedEvents = next.events.filter(ev => !prevEventIds.has(ev.id));
       addedTasks = next.tasks.filter(tk => !prevTaskIds.has(tk.id));
       for (const tk of addedTasks) {
+        if (isPersonal(tk) && !tk.deadline_at && !tk.earliest_start_at) continue; // 点墨 · 待办：留在「待定」
         if (isPersonal(tk) && !hasPersonalClock(tk) && !xieyiState.slots?.[tk.id]) {
           xieyiState = normalizeXieyiState(setTaskSlot(xieyiState, tk.id, inferSlotFromText(tk.title) || slotFromTimestamp(tk.earliest_start_at || tk.deadline_at) || 'bu'));
         }

@@ -230,9 +230,49 @@ export function parseRoughSchedule(text, nowMs = Date.now()) {
   return { kind: 'rough-schedule', items };
 }
 
+// ---- 点墨（.118）：研墨默认模式也要认得「目标」和「待办」，否则它们会被当成没截止的截止之事掉进落笔 ----------
+// 有具体日子或钟点（周五、3号、下午三点……）的是落笔，交给后面的抽取；这里只接「不定时」的两类。
+const DATED = /(\d{1,2}\s*[点時:：]|\d{1,2}\s*[号日](?!志)|周[一二三四五六日天](?!志)|星期[一二三四五六日天]|礼拜[一二三四五六日天]|今天|明天|后天|今晚|明早|明晚|大后天|上午|中午|下午|晚上|早上|凌晨)/;
+const HORIZON_WORDS = [
+  [/(?:这|本)(?:个)?学期|学期内|这学期|期末前/, 'term'],
+  [/(?:这|本)(?:个)?月|月底前|这个月/, 'month'],
+  [/(?:这|本)周|这个星期|周末前/, 'week'],
+];
+const GOAL_CUE = /目标|立志|志向|争取|力争|计划|打算|要(?:把|将)?[^，。,]{0,24}?(?:过|拿到|拿下|读完|学完|写完|做完|完成|达到|考到|刷完|背完|练完|搞定|上岸)/;
+
+/** 「这学期要把六级过了」「本月目标：读完三篇论文」→ 一朵云（周志 / 月志 / 学期志）。 */
+export function parseGoalIntent(text) {
+  const raw = String(text || '').trim();
+  if (!raw || raw.length > 80 || /[\n\r]/.test(raw) || DATED.test(raw)) return null;
+  const hit = HORIZON_WORDS.find(([pattern]) => pattern.test(raw));
+  const goalWord = /目标|立志|志向/.test(raw);
+  if (!GOAL_CUE.test(raw) || (!hit && !goalWord)) return null;
+  const horizon = hit ? hit[1] : 'term'; // 只说「目标是…」没说多久，按学期志立，可在青云之志里挪
+  const title = raw
+    .replace(/^(?:我|我的)?/, '')
+    .replace(/(?:这|本)(?:个)?(?:学期|月|周)|学期内|月底前|期末前|周末前|这个星期/g, '')
+    .replace(/^[的\s]*(?:目标|志向|立志|立个志|计划|打算)(?:是|为)?[:：，,\s]*/, '')
+    .replace(/^(?:要|想|争取|力争|计划|打算)(?:把|将)?/, '')
+    .replace(/[。.!！]+$/, '')
+    .replace(/^(.{2,12}?)过了?$/, '过$1')
+    .trim();
+  if (title.length < 2) return null;
+  return { kind: 'goal', horizon, title: title.slice(0, 80) };
+}
+
+/** 「记一下：买牙膏」「待办 洗校服」→ 一件不定时的待办（落进手札烟水的「待定」）。 */
+export function parseTodoIntent(text) {
+  const raw = String(text || '').trim();
+  const m = raw.match(/^(?:帮我)?(?:记一下|记个|记一笔|待办|备忘|todo)[:：，,\s]*(.+)$/i);
+  if (!m || DATED.test(m[1]) || m[1].length > 60) return null;
+  const items = m[1].split(/[、；;，,]|\s+和\s*/).map(part => part.replace(/[。.!！]+$/, '').trim()).filter(part => part.length >= 2);
+  return items.length ? { kind: 'todo', items: items.slice(0, 8) } : null;
+}
+
 /** First match of all the sentence actions above, in a fixed order. */
 export function parseChatAction(text, { afterAsk = null, now = Date.now() } = {}) {
-  return parseStarter(text) || parseFocusWindow(text, { afterAsk }) || parseMark(text) || parseNamedUpdate(text) || parseRoughSchedule(text, now);
+  return parseStarter(text) || parseFocusWindow(text, { afterAsk }) || parseMark(text) || parseNamedUpdate(text) || parseRoughSchedule(text, now)
+    || parseGoalIntent(text) || parseTodoIntent(text);
 }
 
 // ---- Markup in the 研墨 thread ------------------------------------------------------
@@ -308,9 +348,12 @@ const PROPOSAL_KINDS = [
   ['temporary', '突发', '外部安排，到点必须到场'],
   ['appointment', '约定', '自己或和朋友定的固定时段'],
   ['deadline', '截止', '有明确交付节点的任务'],
-  ['personal', '个人任务', '给自己立的弹性待办'],
+  ['personal', '个人任务', '给自己定了哪天做的事'],
   ['disruption', '临时打断', '突发插入，按此重算这一周'],
+  ['todo', '待办', '点墨：还没定哪天，记进手札烟水'],
+  ['goal', '目标', '点墨：一周 / 一月 / 一学期的志向，立在青云之志'],
 ];
+const GOAL_HORIZON = { week: '周志', month: '月志', term: '学期志' };
 export const PROPOSAL_KIND_LABEL = Object.fromEntries(PROPOSAL_KINDS.map(([key, label]) => [key, label]));
 export function proposalCardMarkup(proposal, id = '') {
   if (!proposal || typeof proposal !== 'object' || !id) return '';
@@ -320,7 +363,9 @@ export function proposalCardMarkup(proposal, id = '') {
     const rows = items.map((item, index) => {
       const layer = item.layer || (item.kind === 'event' ? 'appointment' : 'deadline');
       const badge = PROPOSAL_KIND_LABEL[layer] || (item.kind === 'event' ? '约定' : '截止');
-      const when = item.kind === 'event'
+      const when = layer === 'goal' ? `${GOAL_HORIZON[item.horizon] || '月志'} · 立在青云之志`
+        : layer === 'todo' ? '不定时 · 记进手札烟水'
+        : item.kind === 'event'
         ? (item.start_at ? `${fmtBeijing(item.start_at)}${item.end_at ? `–${fmtBeijing(item.end_at).split(' ')[1]}` : ''}` : '时间待书')
         : (item.deadline_at ? `${fmtBeijing(item.deadline_at)} 前` : '时间待书');
       const extra = [item.estimate_minutes ? `约 ${span(item.estimate_minutes)}` : '', item.location || ''].filter(Boolean).join(' · ');
