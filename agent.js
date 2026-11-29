@@ -18,7 +18,7 @@ import { parseJwTimetable, termStartFrom } from './jw-timetable.js';
 import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorage, sealVault, supportsLocalFileSync, writeLocalBackupFile } from './vault.js';
 import { addGoal, addNote, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, xingyunBoardMarkup, xingyunCoverMeta, xingyunSceneMarkup } from './xieyi-scroll.js';
 import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
-import { AUTH_STORAGE_KEY, PROFILE_STORAGE_KEY, SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, computeLocalFeedback, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
+import { AUTH_STORAGE_KEY, PROFILE_STORAGE_KEY, SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, computeLocalFeedback, liangliMarkup, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
 
 /*
  * Workbench for the four time layers (backend docs/time_layers_v3.md):
@@ -231,9 +231,6 @@ function readLocalSice() {
 }
 const cachedSice = readLocalSice();
 const siceState = {
-  tool: 'goals',
-  settingsOpen: false,
-  inboxOpen: false,
   authPanelOpen: false,
   authMode: 'login',
   syncStatus: authSession ? '云端已连接' : '',
@@ -519,7 +516,7 @@ function renderCalendar() {
     xieyiBoard: isXieyi ? xieyiBoardMarkup({ state: xieyiState, result: calendarResult, start: startMs, now: nowMs, snapshot, openLogDate, openDurTaskId }) : '',
     xieyiPainting,
     xieyiCoverMeta,
-    xingyunBoard: isYun ? xingyunBoardMarkup({ state: xieyiState, start: startMs, now: nowMs, snapshot }) : '',
+    xingyunBoard: isYun ? xingyunBoardMarkup({ state: xieyiState, start: startMs, now: nowMs, snapshot, planHtml: liangliMarkup({ goals: xieyiState.goals || [], decomposition: siceState.decomposition, simulation: siceState.simulation, loading: siceState.loading }) }) : '',
     xingyunPainting: isYun ? xingyunSceneMarkup({ state: xieyiState, start: startMs, now: nowMs, id: rolled ? 'ys-cover' : 'ys-board' }) : '',
     xingyunCoverMeta: isYun ? xingyunCoverMeta(xieyiState, startMs) : '',
     weekLedgerBrief: weeklyLedgerBrief(xieyiState, startMs),
@@ -3607,7 +3604,90 @@ $('focusView')?.addEventListener('submit', event => {
 document.addEventListener('sixu:route', event => { if (event.detail === 'focus') renderFocusPage(); });
 if (document.documentElement.dataset.current === 'focus') renderFocusPage();
 
-// ---- 司策 · 记忆、推演与主动代理（#/agent，第三大独立功能模块）+ 右上角账号同步胶囊 ------------
+$('calendarView').addEventListener('submit', async event => {
+  const planForm = event.target.closest('[data-yun-plan-form]');
+  if (!planForm) return;
+  event.preventDefault();
+  const data = new (planForm.ownerDocument.defaultView?.FormData || FormData)(planForm);
+  const goalTitle = String(data.get('goal_title') || '').trim();
+  const horizon = String(data.get('horizon') || 'month');
+  const weeklyHours = Number(data.get('weekly_hours_hint')) || 4;
+  const rivalTitle = String(data.get('compare_title') || '').trim();
+  const rivalHours = Number(data.get('compare_hours'));
+  if (!goalTitle) return;
+  siceState.loading = 'plan';
+  siceState.simulation = null;
+  renderCalendar();
+  const online = authSession?.token || health?.ok;
+  let dec = null;
+  if (online) {
+    try {
+      dec = await request('/api/v3/agent/decompose-goal', { goal_title: goalTitle, horizon, weekly_hours_hint: weeklyHours, snapshot, now: planNow(), mode: 'rules' }, apiBase, 25000);
+    } catch { dec = null; }
+  }
+  if (!dec) dec = localDecomposeGoal({ goalTitle, horizon, weeklyHours, result: calendarResult, start: shownWeek(), now: Date.now() });
+  let sim = null;
+  if (rivalTitle && rivalHours > 0) {
+    const scenarios = [
+      { id: 'sc-a', title: goalTitle, weekly_hours: weeklyHours, preferred_slot: 'bu' },
+      { id: 'sc-b', title: rivalTitle, weekly_hours: rivalHours, preferred_slot: 'bu' },
+    ];
+    if (online) {
+      try { sim = await request('/api/v3/agent/simulate', { snapshot, now: planNow(), scenarios }, apiBase, 25000); } catch { sim = null; }
+    }
+    if (!sim) sim = localSimulateScenarios({ scenarios, result: calendarResult, start: shownWeek(), now: Date.now() });
+  }
+  siceState.decomposition = dec;
+  siceState.simulation = sim;
+  siceState.loading = '';
+  renderCalendar();
+});
+$('calendarView').addEventListener('click', event => {
+  const pickGoalBtn = event.target.closest('[data-yun-plan-pick]');
+  if (pickGoalBtn) {
+    const input = $('yunPlanTitle');
+    if (input) {
+      input.value = pickGoalBtn.dataset.yunPlanPick || '';
+      input.focus();
+    }
+    return;
+  }
+  if (event.target.closest('[data-yun-plan-adopt]')) {
+    const dec = siceState.decomposition;
+    if (!dec) return;
+    const nowMs = Date.now();
+    const horizon = ['week', 'month', 'term'].includes(dec.horizon) ? dec.horizon : 'month';
+    let nextSnap = snapshot;
+    let nextXieyi = xieyiState;
+    const dupGoal = (nextXieyi.goals || []).some(g => g.title === dec.goal_title && g.horizon === horizon);
+    if (!dupGoal) {
+      nextXieyi = addGoal(nextXieyi, { horizon, periodKey: periodKeyFor(horizon, nowMs), title: dec.goal_title });
+    }
+    const baseWeekMs = shownWeek();
+    let count = 0;
+    for (const [idx, m] of (dec.milestones || []).entries()) {
+      const day = localDate(baseWeekMs + ((Number(m.week_offset) || 0) * 7 + (idx % 5)) * DAY);
+      const slot = ['chen', 'wu', 'bu', 'mu'].includes(m.slot) ? m.slot : 'bu';
+      nextSnap = addPersonalTask(nextSnap, {
+        title: m.title,
+        day,
+        slot,
+        estimate_minutes: Number(m.estimate_minutes) || 60,
+      });
+      const created = nextSnap.tasks[nextSnap.tasks.length - 1];
+      if (created?.id) nextXieyi = setTaskSlot(nextXieyi, created.id, slot);
+      count += 1;
+    }
+    commit(nextSnap);
+    commitXieyi(nextXieyi);
+    siceState.decomposition = null;
+    siceState.simulation = null;
+    renderCalendar();
+    tell(`一朵云已立上天：「${dec.goal_title}」，四步已排进手札与时序（${count} 项）。`);
+  }
+});
+
+// ---- 司策 · 替你盯着（#/agent：信箱、记忆、通知订阅）+ 右上角账号同步胶囊；量力（拆志向与对照）在青云之志 ------------
 function renderHeaderAccount() {
   const host = $('headerAccount');
   if (!host) return;
@@ -3623,29 +3703,15 @@ function renderSicePage() {
   renderHeaderAccount();
   const view = $('siceView');
   if (!view) return;
-  const feedback = authSession && siceState.feedback
-    ? siceState.feedback
-    : computeLocalFeedback({
-        snapshot,
-        xieyiState,
-        calibration: readCalibration(storage),
-        profile: userProfile,
-        now: Date.now(),
-      });
+  const profileOpen = Boolean(view.querySelector('.sc-profile')?.open);
   view.innerHTML = sicePageMarkup({
-    activeTool: siceState.tool,
-    settingsOpen: siceState.settingsOpen,
-    inboxOpen: siceState.inboxOpen,
     auth: authSession,
     profile: userProfile,
-    feedback,
     subscriptions: siceState.subscriptions,
     inbox: siceState.inbox,
-    goals: xieyiState.goals || [],
-    decomposition: siceState.decomposition,
-    simulation: siceState.simulation,
     report: siceState.report,
     loading: siceState.loading,
+    profileOpen,
   });
 }
 
@@ -3833,22 +3899,6 @@ document.addEventListener('keydown', event => {
 });
 
 $('siceView')?.addEventListener('click', async event => {
-  const toolBtn = event.target.closest('[data-sice-tool]');
-  if (toolBtn) {
-    siceState.tool = toolBtn.dataset.siceTool === 'simulate' ? 'simulate' : 'goals';
-    renderSicePage();
-    return;
-  }
-  if (event.target.closest('[data-sice-settings-toggle]')) {
-    siceState.settingsOpen = !siceState.settingsOpen;
-    renderSicePage();
-    return;
-  }
-  if (event.target.closest('[data-sice-inbox-toggle]')) {
-    siceState.inboxOpen = !siceState.inboxOpen;
-    renderSicePage();
-    return;
-  }
   if (event.target.closest('[data-sice-open-auth]')) {
     siceState.authPanelOpen = true;
     renderHeaderAccount();
@@ -3869,58 +3919,7 @@ $('siceView')?.addEventListener('click', async event => {
     }
     return;
   }
-  const pickGoalBtn = event.target.closest('[data-sice-pick-goal]');
-  if (pickGoalBtn) {
-    const input = $('siceGoalTitle');
-    if (input) {
-      input.value = pickGoalBtn.dataset.sicePickGoal || '';
-      input.focus();
-    }
-    return;
-  }
-  if (event.target.closest('[data-sice-adopt-plan]')) {
-    const dec = siceState.decomposition;
-    if (!dec) return;
-    const nowMs = Date.now();
-    const horizon = ['week', 'month', 'term'].includes(dec.horizon) ? dec.horizon : 'month';
-    let nextSnap = snapshot;
-    let nextXieyi = xieyiState;
-    const dupGoal = (nextXieyi.goals || []).some(g => g.title === dec.goal_title && g.horizon === horizon);
-    if (!dupGoal) {
-      nextXieyi = addGoal(nextXieyi, { horizon, periodKey: periodKeyFor(horizon, nowMs), title: dec.goal_title });
-    }
-    const baseWeekMs = shownWeek();
-    let count = 0;
-    for (const [idx, m] of (dec.milestones || []).entries()) {
-      const day = localDate(baseWeekMs + ((Number(m.week_offset) || 0) * 7 + (idx % 5)) * DAY);
-      const slot = ['chen', 'wu', 'bu', 'mu'].includes(m.slot) ? m.slot : 'bu';
-      nextSnap = addPersonalTask(nextSnap, {
-        title: m.title,
-        day,
-        slot,
-        estimate_minutes: Number(m.estimate_minutes) || 60,
-      });
-      const created = nextSnap.tasks[nextSnap.tasks.length - 1];
-      if (created?.id) nextXieyi = setTaskSlot(nextXieyi, created.id, slot);
-      count += 1;
-    }
-    commit(nextSnap);
-    commitXieyi(nextXieyi);
-    tell(`已将「${dec.goal_title}」收入青云之志，并排入 ${count} 个阶段里程碑。`);
-    return;
-  }
-  const adoptSimBtn = event.target.closest('[data-sice-adopt-sim]');
-  if (adoptSimBtn) {
-    const title = (adoptSimBtn.dataset.siceAdoptSim || '').trim();
-    if (!title) return;
-    if (!(xieyiState.goals || []).some(g => g.title === title)) {
-      commitXieyi(addGoal(xieyiState, { horizon: 'month', periodKey: periodKeyFor('month', Date.now()), title }));
-    }
-    tell(`已将「${title}」定为本月青云之志。`);
-    return;
-  }
   if (event.target.closest('[data-sice-run-now]')) {
-    siceState.inboxOpen = true;
     if (authSession?.token) {
       siceState.loading = 'run-now';
       renderSicePage();
@@ -3947,7 +3946,6 @@ $('siceView')?.addEventListener('click', async event => {
     return;
   }
   if (event.target.closest('[data-sice-weekly-report]')) {
-    siceState.inboxOpen = true;
     siceState.loading = 'report';
     renderSicePage();
     let rep = null;
@@ -4095,73 +4093,6 @@ $('siceView')?.addEventListener('submit', async event => {
     }
     renderSicePage();
     tell('已记住这条长期偏好。');
-    return;
-  }
-
-  const goalForm = event.target.closest('[data-sice-goal-form]');
-  if (goalForm) {
-    event.preventDefault();
-    const data = readForm(goalForm);
-    const goalTitle = String(data.get('goal_title') || '').trim();
-    const horizon = String(data.get('horizon') || 'month');
-    const weeklyHours = Number(data.get('weekly_hours_hint')) || 4;
-    if (!goalTitle) return;
-    siceState.loading = 'decompose';
-    renderSicePage();
-    let dec = null;
-    if (authSession?.token || health?.ok) {
-      try {
-        dec = await request('/api/v3/agent/decompose-goal', {
-          goal_title: goalTitle,
-          horizon,
-          weekly_hours_hint: weeklyHours,
-          snapshot,
-          now: planNow(),
-          mode: 'rules',
-        }, apiBase, 25000);
-      } catch { dec = null; }
-    }
-    if (!dec) {
-      dec = localDecomposeGoal({ goalTitle, horizon, weeklyHours, result: calendarResult, start: shownWeek(), now: Date.now() });
-    }
-    siceState.decomposition = dec;
-    siceState.loading = '';
-    renderSicePage();
-    return;
-  }
-
-  const simForm = event.target.closest('[data-sice-sim-form]');
-  if (simForm) {
-    event.preventDefault();
-    const data = readForm(simForm);
-    const scenarios = [];
-    for (const suffix of ['a', 'b', 'c']) {
-      const title = String(data.get(`title_${suffix}`) || '').trim();
-      const hours = Number(data.get(`hours_${suffix}`));
-      if (title && hours > 0) scenarios.push({ id: `sc-${suffix}`, title, weekly_hours: hours, preferred_slot: 'bu' });
-    }
-    if (scenarios.length < 2) {
-      tell('请至少填写两个对比方案及其每周预计小时数。', 'error');
-      return;
-    }
-    siceState.loading = 'simulate';
-    renderSicePage();
-    let sim = null;
-    if (authSession?.token || health?.ok) {
-      try {
-        sim = await request('/api/v3/agent/simulate', {
-          snapshot,
-          now: planNow(),
-          scenarios,
-        }, apiBase, 25000);
-      } catch { sim = null; }
-    }
-    if (!sim) {
-      sim = localSimulateScenarios({ scenarios, result: calendarResult, start: shownWeek(), now: Date.now() });
-    }
-    siceState.simulation = sim;
-    siceState.loading = '';
-    renderSicePage();
     return;
   }
 

@@ -1102,7 +1102,7 @@ export function xingyunCoverMeta(state, start) {
   return `${all.filter(g => g.done).length} / ${all.length} 已成`;
 }
 
-export function xingyunBoardMarkup({ state, start, now = Date.now(), snapshot = null } = {}) {
+export function xingyunBoardMarkup({ state, start, now = Date.now(), snapshot = null, planHtml = '' } = {}) {
   const todayYmd = dateStr(now);
   const targetDropDate = Array.from({ length: 7 }, (_, i) => dateStr(start + i * DAY)).includes(todayYmd) ? todayYmd : dateStr(start);
   const columns = YUN_LAYERS.map(layer => {
@@ -1137,6 +1137,7 @@ export function xingyunBoardMarkup({ state, start, now = Date.now(), snapshot = 
   return `<div class="ys-board">
     <section class="ys-hero" aria-label="行云 · 三层云">${xingyunSceneMarkup({ state, start, now, id: 'yun-board-hero', titles: true })}</section>
     <div class="ys-columns">${columns}</div>
+    ${planHtml}
     ${pending}
   </div>`;
 }

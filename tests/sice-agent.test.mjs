@@ -9,6 +9,7 @@ import {
   localWeeklyReport,
   accountMenuMarkup,
   sicePageMarkup,
+  liangliMarkup,
 } from '../sice-agent.js';
 
 const OFFSET = 8 * 3600000;
@@ -111,7 +112,7 @@ test('localSimulateScenarios and localWeeklyReport summarize opportunity costs c
   assert.match(rep.markdown, /# 司序周报/);
 });
 
-test('accountMenuMarkup and 3-layer sicePageMarkup render header account popover, brief strip, drawers, and decision tools', () => {
+test('accountMenuMarkup renders the header popover; sicePageMarkup is 信箱 · 记得 · 巡检 and liangliMarkup carries the goal check (.112)', () => {
   const guestClosed = accountMenuMarkup({ auth: null, open: false });
   assert.match(guestClosed, /登录 \/ 同步/);
   assert.doesNotMatch(guestClosed, /id="accountPopover"/);
@@ -123,39 +124,39 @@ test('accountMenuMarkup and 3-layer sicePageMarkup render header account popover
   assert.match(signedOpen, /阿墨/);
   assert.match(signedOpen, /云端已同步/);
 
-  const goalsHtml = sicePageMarkup({
-    activeTool: 'goals',
+  const page = sicePageMarkup({
+    profile: normalizeProfile({ major: '智能科学与技术', memory_facts: [{ id: 'm1', text: '早上推导' }] }),
+    inbox: [
+      { id: 'i1', kind: 'opportunity', title: '具身智能竞赛通知', summary: '匹配关键词', status: 'unread', created_at: '2026-11-29' },
+      { id: 'i2', kind: 'deadline_alert', title: '实验报告', summary: '明天截止', status: 'dismissed', created_at: '2026-11-28' },
+    ],
+    subscriptions: [{ id: 's1', name: '学院公告', url: 'https://example.edu.cn/rss', keywords: ['科研'] }],
+  });
+  assert.match(page, /司策 · 替你盯着/);
+  assert.match(page, /新到 1 封/);
+  assert.match(page, /具身智能竞赛通知/);
+  assert.match(page, /看过的 1 封/);
+  assert.match(page, /早上推导/);
+  assert.match(page, /data-sice-profile-form/);
+  assert.match(page, /学院公告/);
+  assert.doesNotMatch(page, /data-sice-goal-form|data-sice-sim-form|sc-brief/);
+
+  const plan = liangliMarkup({
     goals: [{ id: 'g1', title: '完成论文初稿' }],
     decomposition: localDecomposeGoal({ goalTitle: '完成论文初稿', weeklyHours: 4, result: sampleCalendarResult(), start: MON_MS, now: MON_MS }),
-  });
-  assert.match(goalsHtml, /司策 · 参谋与推演/);
-  assert.match(goalsHtml, /画像与订阅设置/);
-  assert.match(goalsHtml, /一键落入青云之志并排进手札/);
-  assert.doesNotMatch(goalsHtml, /data-sice-profile-form/);
-
-  const drawersHtml = sicePageMarkup({
-    activeTool: 'simulate',
-    settingsOpen: true,
-    inboxOpen: true,
-    profile: normalizeProfile({ major: '智能科学与技术', memory_facts: [{ id: 'm1', text: '早上推导' }] }),
-    inbox: [{ id: 'i1', kind: 'opportunity', title: '具身智能竞赛通知', summary: '匹配关键词', status: 'unread', created_at: '2026-11-29' }],
-    subscriptions: [{ id: 's1', name: '学院公告', url: 'https://example.edu.cn/rss', keywords: ['科研'] }],
     simulation: localSimulateScenarios({ scenarios: [{ title: 'A', weekly_hours: 2 }, { title: 'B', weekly_hours: 8 }], result: sampleCalendarResult(), start: MON_MS, now: MON_MS }),
   });
-  assert.match(drawersHtml, /data-sice-profile-form/);
-  assert.match(drawersHtml, /具身智能竞赛通知/);
-  assert.match(drawersHtml, /学院公告/);
-  assert.match(drawersHtml, /定为青云之志/);
+  assert.match(plan, /data-yun-plan-form/);
+  assert.match(plan, /data-yun-plan-pick="完成论文初稿"/);
+  assert.match(plan, /立这朵云，并排进手札/);
+  assert.equal((plan.match(/class="sc-sim-card"/g) || []).length, 2);
 });
 
-test('司策 does not fake certainty offline: no calendar → 待核 with — for free time, and no 100% alignment on an empty ledger (.111)', () => {
+test('量力 does not fake certainty offline: no calendar → 待核 with — for free time (.111)', () => {
   const sim = localSimulateScenarios({ scenarios: [{ title: 'A', weekly_hours: 6 }, { title: 'B', weekly_hours: 4 }], result: null, start: MON_MS, now: MON_MS });
   assert.equal(sim.results[0].offline, true);
   assert.equal(sim.results[0].pressure_level, '待核');
-  const html = sicePageMarkup({ activeTool: 'simulate', simulation: sim });
+  const html = liangliMarkup({ simulation: sim });
   assert.match(html, /class="sc-pressure is-idle">待核</);
-  assert.match(html, /<em>余留白<\/em><strong>—<\/strong>/);
-  const blank = sicePageMarkup({});
-  assert.match(blank, /<em>志向对齐<\/em><strong class="is-accent">—<\/strong>/);
-  assert.match(blank, /class="sc-seal" aria-hidden="true">批</);
+  assert.match(html, /<em>余下留白<\/em><strong>—<\/strong>/);
 });

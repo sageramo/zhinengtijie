@@ -1,6 +1,6 @@
 /**
  * 「司策」：独立于「作画（研墨/铺纸/画卷）」与「观澜（专注与学休）」的个人管理代理层。
- * 承载 01 动态长期记忆 + 07 28天执行反馈与对齐 + 02 留白约束志向拆解 + 06 时间机会成本推演 + 04/08 主动感知信箱与周报。
+ * 页面只做「替你盯着」：主动信箱（机会、截止、周报）+ 长期记忆 + 通知订阅；志向拆解与机会成本对照作为「量力」嵌在青云之志。
  * 纯数据变换与 HTML 片段渲染，不绑定 DOM，可独立单测。
  */
 const DAY = 86400000;
@@ -411,188 +411,171 @@ export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, 
   </div>`;
 }
 
+function inboxItemMarkup(item) {
+  const kindLabel = item.kind === 'weekly_report' ? '复盘周报' : (item.kind === 'deadline_alert' ? '截止将至' : '校园机会');
+  const statusCls = item.status === 'unread' ? 'is-unread' : `is-${item.status}`;
+  return `<article class="sc-inbox-item ${statusCls}" data-inbox-id="${escapeHTML(item.id)}">
+    <header class="sc-inbox-head"><span class="sc-pill is-${escapeHTML(item.kind)}">${kindLabel}</span><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML((item.created_at || '').slice(0, 10))}</small></header>
+    <p class="sc-inbox-sum">${escapeHTML(item.summary)}</p>
+    ${item.payload?.markdown ? `<details class="sc-inbox-more"><summary>展开全文</summary><pre class="sc-report-pre">${escapeHTML(item.payload.markdown)}</pre></details>` : ''}
+    <footer class="sc-inbox-ops">
+      ${item.status === 'unread' && item.kind === 'opportunity' ? `<button type="button" class="primary-button" data-sice-inbox-accept="${escapeHTML(item.id)}">收入手札</button>` : ''}
+      ${item.status === 'unread' ? `<button type="button" data-sice-inbox-dismiss="${escapeHTML(item.id)}">${item.kind === 'opportunity' ? '不必理会' : '知道了'}</button>` : `<em class="sc-done-tag">${item.status === 'accepted' ? '已收入手札' : '已读'}</em>`}
+    </footer>
+  </article>`;
+}
+
+/**
+ * 「司策」（.112 起）只做一件事：替你盯着。主体是信箱——学院通知里筛出的机会、快到期的事、每周日的复盘；
+ * 旁边是它记得的关于你的事，和它替你去看的通知源。拆志向与算取舍已挪到「青云之志」的「量力」里。
+ */
 export function sicePageMarkup({
-  activeTool = 'goals',
-  settingsOpen = false,
-  inboxOpen = false,
   auth = null,
   profile = createProfile(),
-  feedback = null,
   subscriptions = [],
   inbox = [],
-  goals = [],
-  decomposition = null,
-  simulation = null,
   report = null,
   loading = '',
+  profileOpen = false,
 } = {}) {
-  const fb = feedback || computeLocalFeedback({ profile });
-  const unreadCount = inbox.filter(i => i.status === 'unread').length;
-  const topRec = (fb.adaptive_recommendations || [])[0];
+  const unread = inbox.filter(i => i.status === 'unread');
+  const read = inbox.filter(i => i.status !== 'unread').slice(0, 8);
+
+  const watching = auth
+    ? `后台每小时替你看一遍 ${subscriptions.length} 个通知源，每周日 20:00 写好复盘周报，都投进这里。`
+    : '现在只在本机扫描快到期的事。登录后，后台会每小时替你看订阅的学院通知，每周日写好复盘周报，关掉网页也照样进行。';
+
+  const inboxBody = unread.length || read.length
+    ? `${unread.length ? `<div class="sc-inbox-list">${unread.map(inboxItemMarkup).join('')}</div>` : '<p class="sc-inbox-clear">新到的都看过了。</p>'}
+       ${read.length ? `<details class="sc-inbox-read"><summary>看过的 ${read.length} 封</summary><div class="sc-inbox-list">${read.map(inboxItemMarkup).join('')}</div></details>` : ''}`
+    : '<p class="xy-empty-hint">信箱还是空的。点「现在巡检」看看最近 48 小时内有没有快到期的事，或者先写一份本周复盘。</p>';
+
+  const reportBox = report
+    ? `<div class="sc-card sc-report-box"><div class="sc-report-head"><strong>${escapeHTML(report.title)}</strong><button type="button" data-sice-copy-report>复制 Markdown</button></div><pre class="sc-report-pre">${escapeHTML(report.markdown)}</pre></div>`
+    : '';
 
   const facts = (profile.memory_facts || []).map(f =>
     `<li class="sc-fact-item"><span>${escapeHTML(f.text)}</span><button type="button" class="xy-del" data-sice-fact-del="${escapeHTML(f.id)}" aria-label="删除记忆">×</button></li>`
-  ).join('') || '<p class="xy-empty-hint">暂无额外记忆条。例如：“周三晚上通常不开新坑”“论文精读需要连续 90 分钟”。</p>';
+  ).join('');
+  const portrait = [profile.major, profile.grade, profile.stage].filter(Boolean).join(' · ');
 
   const subRows = subscriptions.length
     ? `<ul class="sc-sub-list">${subscriptions.map(s => `<li><div><strong>${escapeHTML(s.name)}</strong><span>${escapeHTML(s.url)}</span><em>${escapeHTML((s.keywords || []).join('、') || '按青云之志自动匹配')} · ${escapeHTML(s.last_status || '待巡检')}</em></div><button type="button" class="xy-del" data-sice-sub-del="${escapeHTML(s.id)}" aria-label="删除订阅">×</button></li>`).join('')}</ul>`
-    : '<p class="xy-empty-hint">还没有订阅公开通知源。可添加院系公告 RSS、Atom 或公开通知页链接（出于安全仅允许公网地址）。</p>';
+    : '<p class="xy-empty-hint">还没有通知源。可以添加院系公告的 RSS、Atom 或公开通知页链接。</p>';
 
-  const settingsDrawer = settingsOpen
-    ? `<section class="sc-settings-drawer" aria-label="长期画像与通知订阅设置">
-        <div class="sc-two-col">
-          <div class="sc-stack">
-            <form class="sc-card" data-sice-profile-form>
-              <h3>个人画像与长期记忆</h3>
-              <p class="sc-muted">这些事实会在「研墨」对话、拆志向与机会筛选时自动作为背景记忆注入。</p>
-              <div class="sc-form-grid">
-                <label>专业方向<input name="major" type="text" maxlength="60" value="${escapeHTML(profile.major)}" placeholder="如：智能科学与技术"></label>
-                <label>年级阶段<input name="grade" type="text" maxlength="40" value="${escapeHTML(profile.grade)}" placeholder="如：大三上"></label>
-                <label class="sc-wide">当前阶段主线<input name="stage" type="text" maxlength="60" value="${escapeHTML(profile.stage)}" placeholder="如：科研产出 + 保研/竞赛准备"></label>
-                <label class="sc-wide">核心长期目标（逗号分隔）<input name="primary_goals" type="text" maxlength="200" value="${escapeHTML((profile.primary_goals || []).join(', '))}" placeholder="如：多智能体论文, 六级冲刺, 嵌入式视觉"></label>
-                <label class="sc-wide">兴趣与关注标签（逗号分隔）<input name="interests" type="text" maxlength="160" value="${escapeHTML((profile.interests || []).join(', '))}" placeholder="如：具身智能, 机器人竞赛, 大创"></label>
-                <label class="sc-wide">硬性作息/习惯约束<input name="constraints" type="text" maxlength="240" value="${escapeHTML(profile.constraints)}" placeholder="如：23:30 必睡，周六晚保留运动与放松"></label>
-              </div>
-              <div class="sc-form-foot"><button type="submit" class="primary-button">保存长期画像</button></div>
-              <div class="sc-facts-wrap">
-                <h4>已确认长期记忆条</h4>
-                <ul class="sc-fact-list">${facts}</ul>
-              </div>
-            </form>
-            <form class="sc-card sc-inline-add" data-sice-fact-form>
-              <label class="sr-only" for="siceFactInput">新增一条长期记忆</label>
-              <input id="siceFactInput" name="text" type="text" maxlength="140" placeholder="＋ 记一条习惯或偏好（如：推导类任务排在上午）" required>
-              <button type="submit">记住</button>
-            </form>
-          </div>
-          <section class="sc-card sc-sub-box">
-            <h3>校园公开通知订阅源</h3>
-            <p class="sc-muted">后台定时扫描这些来源，并按你的「青云之志」或关键词自动筛选投递到主动信箱。</p>
-            ${subRows}
-            ${auth ? `<form class="sc-sub-form" data-sice-sub-form>
-              <input name="name" type="text" maxlength="60" placeholder="来源名称（如：人工智能学院通知）" required>
-              <input name="url" type="url" maxlength="500" placeholder="https://... 公开 RSS / Atom / 网页链接" required>
-              <select name="kind" aria-label="来源类型"><option value="rss">RSS</option><option value="atom">Atom</option><option value="html_links">公开网页链接</option><option value="json_feed">JSON Feed</option></select>
-              <input name="keywords" type="text" maxlength="120" placeholder="关键词（逗号分隔，如：竞赛, 科研, 奖学金）">
-              <button type="submit" class="primary-button">添加订阅</button>
-            </form>` : '<div class="sc-sub-guest"><p class="xy-empty-hint">后台定时抓取与通知推送需要绑定云端账号。</p><button type="button" data-sice-open-auth>在右上角登录 / 注册</button></div>'}
-          </section>
+  return `<section class="sice" aria-label="司策 · 替你盯着">
+    <header class="sc-head">
+      <div><p class="sc-eyebrow">司策 · 替你盯着</p><h2>你去忙，通知、截止和复盘我替你看着</h2><p class="sc-sub">${escapeHTML(watching)}</p></div>
+    </header>
+
+    <section class="sc-card sc-inbox" aria-label="信箱">
+      <header class="sc-inbox-top">
+        <div><p class="sc-sec-name">信 箱</p><h3>${unread.length ? `新到 ${unread.length} 封` : '暂无新到'}</h3></div>
+        <div class="sc-toolbar-btns">
+          <button type="button" data-sice-run-now ${loading === 'run-now' ? 'disabled' : ''}>${loading === 'run-now' ? '巡检中…' : '现在巡检'}</button>
+          <button type="button" data-sice-weekly-report ${loading === 'report' ? 'disabled' : ''}>${loading === 'report' ? '正在写…' : '写本周复盘'}</button>
         </div>
-      </section>`
-    : '';
+      </header>
+      ${reportBox}
+      ${inboxBody}
+    </section>
 
-  const inboxCards = inbox.length
-    ? inbox.map(item => {
-        const kindLabel = item.kind === 'weekly_report' ? '复盘周报' : (item.kind === 'deadline_alert' ? '截止雷达' : '校园机会');
-        const statusCls = item.status === 'unread' ? 'is-unread' : `is-${item.status}`;
-        return `<article class="sc-inbox-item ${statusCls}" data-inbox-id="${escapeHTML(item.id)}">
-          <header class="sc-inbox-head"><span class="sc-pill is-${escapeHTML(item.kind)}">${kindLabel}</span><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML((item.created_at || '').slice(0, 10))}</small></header>
-          <p class="sc-inbox-sum">${escapeHTML(item.summary)}</p>
-          ${item.payload?.markdown ? `<pre class="sc-report-pre">${escapeHTML(item.payload.markdown)}</pre>` : ''}
-          <footer class="sc-inbox-ops">
-            ${item.status === 'unread' && item.kind === 'opportunity' ? `<button type="button" class="primary-button" data-sice-inbox-accept="${escapeHTML(item.id)}">收入手札与笔墨</button>` : ''}
-            ${item.status === 'unread' ? `<button type="button" data-sice-inbox-dismiss="${escapeHTML(item.id)}">已阅忽略</button>` : `<em class="sc-done-tag">${item.status === 'accepted' ? '已采纳落卷' : '已忽略'}</em>`}
-          </footer>
-        </article>`;
-      }).join('')
-    : '<p class="xy-empty-hint">暂无主动消息。点击「立即巡检」扫描近期截止风险与已订阅通知，或直接生成本周复盘周报。</p>';
+    <div class="sc-two-col">
+      <section class="sc-card sc-memory" aria-label="它记得的事">
+        <p class="sc-sec-name">记 得</p>
+        <h3>关于你，它记得这些</h3>
+        <p class="sc-muted">研墨对话、青云之志的量力和巡检筛选，都会参照这里。${portrait ? `当前画像：${escapeHTML(portrait)}。` : ''}</p>
+        ${facts ? `<ul class="sc-fact-list">${facts}</ul>` : '<p class="xy-empty-hint">还没有记下什么。比如：“周三晚上不开新坑”“论文精读要连续 90 分钟”。</p>'}
+        <form class="sc-inline-add" data-sice-fact-form>
+          <label class="sr-only" for="siceFactInput">新增一条长期记忆</label>
+          <input id="siceFactInput" name="text" type="text" maxlength="140" placeholder="＋ 记一条习惯或偏好" required>
+          <button type="submit">记住</button>
+        </form>
+        <details class="sc-profile"${profileOpen ? ' open' : ''}>
+          <summary>专业、目标与作息约束</summary>
+          <form data-sice-profile-form>
+            <div class="sc-form-grid">
+              <label>专业方向<input name="major" type="text" maxlength="60" value="${escapeHTML(profile.major)}" placeholder="如：智能科学与技术"></label>
+              <label>年级阶段<input name="grade" type="text" maxlength="40" value="${escapeHTML(profile.grade)}" placeholder="如：大三上"></label>
+              <label class="sc-wide">当前主线<input name="stage" type="text" maxlength="60" value="${escapeHTML(profile.stage)}" placeholder="如：科研产出 + 保研准备"></label>
+              <label class="sc-wide">长期目标（逗号分隔）<input name="primary_goals" type="text" maxlength="200" value="${escapeHTML((profile.primary_goals || []).join(', '))}" placeholder="如：多智能体论文, 六级"></label>
+              <label class="sc-wide">关注的方向（逗号分隔）<input name="interests" type="text" maxlength="160" value="${escapeHTML((profile.interests || []).join(', '))}" placeholder="如：具身智能, 机器人竞赛"></label>
+              <label class="sc-wide">作息约束<input name="constraints" type="text" maxlength="240" value="${escapeHTML(profile.constraints)}" placeholder="如：23:30 必睡，周六晚留给运动"></label>
+            </div>
+            <div class="sc-form-foot"><button type="submit" class="primary-button">保存</button></div>
+          </form>
+        </details>
+      </section>
 
-  const inboxDrawer = inboxOpen
-    ? `<section class="sc-inbox-drawer" aria-label="主动巡检信箱与周报">
-        ${report ? `<div class="sc-card sc-report-box"><div class="sc-report-head"><strong>${escapeHTML(report.title)}</strong><button type="button" data-sice-copy-report>复制 Markdown</button></div><pre class="sc-report-pre">${escapeHTML(report.markdown)}</pre></div>` : ''}
-        <div class="sc-inbox-list">${inboxCards}</div>
-      </section>`
-    : '';
-
-  // 没有砚耕记录时，「志向对齐」不报 100%，免得空白账本看起来像满分。
-  const alignText = fb.study_28d_minutes ? `${fb.goal_alignment_pct}%` : '—';
-  const briefStrip = `<section class="sc-brief sc-card" aria-label="近期状态简报">
-    <div class="sc-brief-top">
-      <div class="sc-brief-metrics">
-        <span><em>近七日砚耕</em><strong>${minutesLabel(fb.study_7d_minutes)}</strong></span>
-        <span><em>四周动笔</em><strong>${fb.active_days_28d} 天</strong></span>
-        <span><em>志向对齐</em><strong class="is-accent">${alignText}</strong></span>
-        <span><em>耗时偏差</em><strong>×${fb.optimism_factor}</strong></span>
-      </div>
-      <div class="sc-toolbar-btns">
-        <button type="button" data-sice-inbox-toggle aria-expanded="${inboxOpen}">主动信箱${unreadCount ? ` · ${unreadCount}` : ''}</button>
-        <button type="button" data-sice-run-now ${loading === 'run-now' ? 'disabled' : ''}>${loading === 'run-now' ? '巡检中…' : '立即巡检'}</button>
-        <button type="button" data-sice-weekly-report ${loading === 'report' ? 'disabled' : ''}>${loading === 'report' ? '生成中…' : '复盘周报'}</button>
-      </div>
+      <section class="sc-card sc-sub-box" aria-label="替你看的通知源">
+        <p class="sc-sec-name">巡 检</p>
+        <h3>替你看的通知源</h3>
+        <p class="sc-muted">按你的青云之志和关键词筛选，筛中的投进信箱。</p>
+        ${subRows}
+        ${auth ? `<form class="sc-sub-form" data-sice-sub-form>
+          <input name="name" type="text" maxlength="60" placeholder="来源名称（如：人工智能学院通知）" required>
+          <input name="url" type="url" maxlength="500" placeholder="https://… 公开 RSS / Atom / 网页链接" required>
+          <select name="kind" aria-label="来源类型"><option value="rss">RSS</option><option value="atom">Atom</option><option value="html_links">公开网页链接</option><option value="json_feed">JSON Feed</option></select>
+          <input name="keywords" type="text" maxlength="120" placeholder="关键词（逗号分隔，如：竞赛, 科研, 奖学金）">
+          <button type="submit" class="primary-button">添加</button>
+        </form>` : '<div class="sc-sub-guest"><p class="xy-empty-hint">后台巡检需要云端账号。</p><button type="button" data-sice-open-auth>登录 / 注册</button></div>'}
+      </section>
     </div>
-    ${topRec ? `<p class="sc-brief-note is-${escapeHTML(topRec.level || 'info')}"><i class="sc-seal" aria-hidden="true">批</i><strong>${escapeHTML(topRec.title)}</strong> · ${escapeHTML(topRec.detail)}</p>` : ''}
   </section>`;
+}
 
-  let toolHtml = '';
-  if (activeTool === 'simulate') {
-    const simHtml = simulation
-      ? `<div class="sc-sim-cards">${(simulation.results || []).map(r => {
-          const tone = r.offline ? 'idle' : (r.pressure_level === '超载' || !r.feasible ? 'warn' : (r.pressure_level === '紧凑' ? 'tight' : 'ok'));
-          return `<article class="sc-card sc-sim-card ${r.feasible ? 'is-ok' : 'is-warn'}">
+/**
+ * 「量力」（.112）：青云之志里立一朵云之前先核一核——这个志向每周要多少小时，本周真实留白放不放得下，
+ * 拆成哪四步；可再填一个与之争时间的承诺，两相对照。数据来自 localDecomposeGoal / localSimulateScenarios 或后端同名接口。
+ */
+export function liangliMarkup({ goals = [], decomposition = null, simulation = null, loading = '' } = {}) {
+  const picks = goals.length
+    ? `<div class="sc-goal-chips" role="group" aria-label="从已立的云里选一个">${goals.slice(0, 6).map(g => `<button type="button" class="sc-chip-pick" data-yun-plan-pick="${escapeHTML(g.title)}">${escapeHTML(g.title)}</button>`).join('')}</div>`
+    : '';
+  // 没有作息就算不出真实留白（weekly_available_minutes 为 null），章上只写「待核」。
+  const unknown = Boolean(decomposition) && 'weekly_available_minutes' in decomposition && decomposition.weekly_available_minutes === null;
+  const verdict = decomposition
+    ? `<div class="sc-verdict-box ${unknown ? 'is-unknown' : (decomposition.feasible ? 'is-feasible' : 'is-overload')}">
+        <header class="sc-verdict-head"><strong>${escapeHTML(decomposition.goal_title)}</strong><span>${unknown ? '待核' : (decomposition.feasible ? '放得下' : '放不下')}</span></header>
+        <p>${escapeHTML(decomposition.verdict)}</p>
+        <ul class="sc-milestones">${(decomposition.milestones || []).map(m => `<li><b>第 ${m.week_offset + 1} 周 · ${escapeHTML(SLOT_LABELS[m.slot] || m.slot)}</b><strong>${escapeHTML(m.title)}</strong><span>预计 ${minutesLabel(m.estimate_minutes)} · ${escapeHTML(m.rationale || '')}</span></li>`).join('')}</ul>
+        <div class="sc-form-foot"><span class="sc-muted">采纳后：这朵云立上天，四步排进手札与时序。</span><button type="button" class="primary-button" data-yun-plan-adopt>立这朵云，并排进手札</button></div>
+      </div>`
+    : '';
+  const compare = simulation && (simulation.results || []).length > 1
+    ? `<div class="sc-sim-cards">${simulation.results.map(r => {
+        const tone = r.offline ? 'idle' : (r.pressure_level === '超载' || !r.feasible ? 'warn' : (r.pressure_level === '紧凑' ? 'tight' : 'ok'));
+        return `<article class="sc-sim-card">
           <header><strong>${escapeHTML(r.title)}</strong><span class="sc-pressure is-${tone}">${escapeHTML(r.pressure_level)}</span></header>
           <p class="sc-sim-sum">${escapeHTML(r.tradeoff_summary)}</p>
           <div class="sc-kpis is-compact">
-            <div><em>投入</em><strong>${minutesLabel(r.weekly_minutes)}</strong></div>
-            <div><em>余留白</em><strong>${r.offline ? '—' : minutesLabel(r.remaining_free_minutes)}</strong></div>
-            <div><em>最长连续</em><strong>${r.offline ? '—' : minutesLabel(r.longest_free_minutes)}</strong></div>
+            <div><em>每周投入</em><strong>${minutesLabel(r.weekly_minutes)}</strong></div>
+            <div><em>余下留白</em><strong>${r.offline ? '—' : minutesLabel(r.remaining_free_minutes)}</strong></div>
+            <div><em>最长整块</em><strong>${r.offline ? '—' : minutesLabel(r.longest_free_minutes)}</strong></div>
           </div>
-          <div class="sc-form-foot"><button type="button" data-sice-adopt-sim="${escapeHTML(r.title)}">定为青云之志</button></div>
         </article>`;
-        }).join('')}</div>`
-      : '<p class="xy-empty-hint">把犹豫不决的两个承诺并排摆在这里（如「再接竞赛 6h/周」vs「专注科研 4h/周」），司策按你当前的课表与本周真实留白推演时间机会成本。</p>';
-
-    toolHtml = `<section class="sc-section">
-      <form class="sc-card" data-sice-sim-form>
-        <h3>时间机会成本推演（What-if 对照）</h3>
-        <div class="sc-sim-inputs">
-          <div class="sc-sim-row"><input name="title_a" type="text" maxlength="80" value="参与学院智能体竞赛" placeholder="方案 A"><input name="hours_a" type="number" step="0.5" min="0.5" max="60" value="6"><span>h/周</span></div>
-          <div class="sc-sim-row"><input name="title_b" type="text" maxlength="80" value="聚焦课题组论文推进" placeholder="方案 B"><input name="hours_b" type="number" step="0.5" min="0.5" max="60" value="4"><span>h/周</span></div>
-          <div class="sc-sim-row"><input name="title_c" type="text" maxlength="80" placeholder="方案 C（可选）"><input name="hours_c" type="number" step="0.5" min="0.5" max="60" value=""><span>h/周</span></div>
-        </div>
-        <div class="sc-form-foot"><span class="sc-muted">所有推演只在独立沙箱快照里试算，不会直接改你的日历。</span><button type="submit" class="primary-button" ${loading === 'simulate' ? 'disabled' : ''}>${loading === 'simulate' ? '推演中…' : '推演时间机会成本'}</button></div>
-      </form>
-      ${simHtml}
-    </section>`;
-  } else {
-    const goalOptions = goals.length
-      ? `<div class="sc-goal-chips" role="group" aria-label="从青云之志选一个目标">${goals.slice(0, 6).map(g => `<button type="button" class="sc-chip-pick" data-sice-pick-goal="${escapeHTML(g.title)}">${escapeHTML(g.title)}</button>`).join('')}</div>`
-      : '';
-    const decHtml = decomposition
-      ? `<div class="sc-card sc-verdict-box ${decomposition.feasible ? 'is-feasible' : 'is-overload'}">
-          <header class="sc-verdict-head"><strong>${escapeHTML(decomposition.goal_title)}</strong><span>${decomposition.feasible ? '时间物理可行' : '留白过载预警'}</span></header>
-          <p>${escapeHTML(decomposition.verdict)}</p>
-          <ul class="sc-milestones">${(decomposition.milestones || []).map(m => `<li><b>第 ${m.week_offset + 1} 周 · ${escapeHTML(SLOT_LABELS[m.slot] || m.slot)}</b><strong>${escapeHTML(m.title)}</strong><span>预计 ${minutesLabel(m.estimate_minutes)} · ${escapeHTML(m.rationale || '')}</span></li>`).join('')}</ul>
-          <div class="sc-form-foot"><button type="button" class="primary-button" data-sice-adopt-plan>一键落入青云之志并排进手札 / 时序</button></div>
-        </div>`
-      : '<p class="xy-empty-hint">写下一个长期志向并填写每周计划投入，司策会先对照「铺纸 + 时序」的真实净留白核验可不可行，再拆成可执行里程碑。</p>';
-
-    toolHtml = `<section class="sc-section">
-      <form class="sc-card" data-sice-goal-form>
-        <h3>长期志向留白拆解</h3>
-        ${goalOptions}
+      }).join('')}</div>`
+    : '';
+  const busy = loading === 'plan';
+  return `<section class="yun-plan sc-card" aria-label="量力 · 立志之前先核一核">
+    <header><p class="sc-sec-name">量 力</p><h3>立一朵云之前，先看本周放不放得下</h3><p class="sc-muted">对照铺纸的作息与时序里已排的事，算出本周真实留白；只是试算，不会改动画卷。</p></header>
+    <form data-yun-plan-form>
+      ${picks}
+      <div class="sc-form-grid">
+        <label class="sc-wide">志向<input id="yunPlanTitle" name="goal_title" type="text" maxlength="80" required placeholder="例如：完成复杂网络传播论文初稿"></label>
+        <label>尺度<select name="horizon"><option value="week">周志</option><option value="month" selected>月志</option><option value="term">学期志</option></select></label>
+        <label>每周投入（小时）<input name="weekly_hours_hint" type="number" step="0.5" min="0.5" max="60" value="4" required></label>
+      </div>
+      <details class="yun-plan-vs">
+        <summary>它要和别的事争时间？再填一个对照</summary>
         <div class="sc-form-grid">
-          <label class="sc-wide">志向名称<input id="siceGoalTitle" name="goal_title" type="text" maxlength="80" required placeholder="例如：完成复杂网络传播论文初稿 / 备考六级 600+"></label>
-          <label>尺度<select name="horizon"><option value="week">周志</option><option value="month" selected>月志</option><option value="term">学期志</option></select></label>
-          <label>每周计划投入（小时）<input name="weekly_hours_hint" type="number" step="0.5" min="0.5" max="60" value="4" required></label>
+          <label class="sc-wide">另一个承诺<input name="compare_title" type="text" maxlength="80" placeholder="例如：参加学院智能体竞赛"></label>
+          <label>每周投入（小时）<input name="compare_hours" type="number" step="0.5" min="0.5" max="60" placeholder="6"></label>
         </div>
-        <div class="sc-form-foot"><span class="sc-muted">会自动校验是否超出你本周的真实可用留白。</span><button type="submit" class="primary-button" ${loading === 'decompose' ? 'disabled' : ''}>${loading === 'decompose' ? '正在核验留白并拆解…' : '按真实留白拆解'}</button></div>
-      </form>
-      ${decHtml}
-    </section>`;
-  }
-
-  return `<section class="sice" aria-label="司策个人管理代理">
-    <header class="sc-head">
-      <div><p class="sc-eyebrow">司策 · 参谋与推演</p><h2>拿不准的事先在这里算清，再落入画卷</h2><p class="sc-sub">对照你真实的作息与留白试算，可行了再落笔；所有推演都不会改动画卷。</p></div>
-      <button type="button" class="sc-settings-btn" data-sice-settings-toggle aria-expanded="${settingsOpen}">画像与订阅设置</button>
-    </header>
-    ${settingsDrawer}
-    ${briefStrip}
-    ${inboxDrawer}
-    <div class="sc-stage-switch" role="tablist" aria-label="核心推演工具">
-      <button type="button" class="sc-tab" data-sice-tool="goals" role="tab" aria-selected="${activeTool !== 'simulate'}" aria-pressed="${activeTool !== 'simulate'}"><b>拆志向</b><small>一个长志，拆成四步</small></button>
-      <button type="button" class="sc-tab" data-sice-tool="simulate" role="tab" aria-selected="${activeTool === 'simulate'}" aria-pressed="${activeTool === 'simulate'}"><b>算取舍</b><small>几个承诺，并排试算</small></button>
-    </div>
-    <div class="sc-body">${toolHtml}</div>
+      </details>
+      <div class="sc-form-foot"><span class="sc-muted">没定作息时只能粗算；去「铺纸」定好作息，结果才准。</span><button type="submit" class="primary-button" ${busy ? 'disabled' : ''}>${busy ? '正在核算…' : '核一核'}</button></div>
+    </form>
+    ${compare}
+    ${verdict}
   </section>`;
 }

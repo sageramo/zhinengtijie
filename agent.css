@@ -4648,3 +4648,40 @@ html[data-current="import"] [data-page="import"] {
 .sc-pressure.is-idle { background: none; color: #6b7781; box-shadow: inset 0 0 0 1px rgba(29, 70, 96, .3); }
 .sice .sc-form-foot button:not(.primary-button), .sc-report-head button, .sc-sub-guest button, .sc-inbox-ops button:not(.primary-button) { padding: 7px 14px; border-radius: 4px; border: 1px solid rgba(29, 70, 96, .24); background: rgba(255, 255, 255, .45); color: var(--qing); letter-spacing: .08em; cursor: pointer; }
 .sice .sc-form-foot button:not(.primary-button):hover { background: #fff; border-color: var(--qing); }
+
+/* ==== UI .112 · 司策只做「替你盯着」：信箱为主，记得的事与通知源在下；量力挪进青云之志 ============================ */
+.sc-sec-name { margin: 0 0 6px; font-family: var(--font-kai); font-size: .86rem; letter-spacing: .4em; color: var(--zhu); }
+.sc-inbox { display: grid; gap: 16px; }
+.sc-inbox-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid rgba(29, 70, 96, .1); }
+.sc-inbox-top h3 { margin: 0; font-size: 1.45rem !important; }
+.sc-inbox-clear { margin: 0; color: #6b7781; font-size: .94rem; }
+.sc-inbox-read > summary, .sc-inbox-more > summary, .sc-profile > summary, .yun-plan-vs > summary { cursor: pointer; color: var(--qing); font-size: .9rem; letter-spacing: .06em; list-style: none; }
+.sc-inbox-read > summary::before, .sc-profile > summary::before, .yun-plan-vs > summary::before { content: "＋ "; color: var(--zhu); }
+.sc-inbox-read[open] > summary::before, .sc-profile[open] > summary::before, .yun-plan-vs[open] > summary::before { content: "－ "; }
+.sc-inbox-read > .sc-inbox-list { margin-top: 12px; opacity: .78; }
+.sc-inbox-more pre { margin-top: 8px; }
+.sice .sc-inbox-item { background: rgba(255, 255, 255, .5); }
+.sc-memory, .sc-sub-box { display: grid; align-content: start; gap: 10px; }
+.sc-memory h3, .sc-sub-box h3 { margin: 0 !important; }
+.sice .sc-inline-add { display: flex; gap: 10px; padding: 4px 0 0; }
+.sice .sc-inline-add input { flex: 1; padding: 9px 2px; border: 0; border-bottom: 1px solid rgba(29, 70, 96, .28); border-radius: 0; background: transparent; font-size: 1rem; color: var(--mo); }
+.sice .sc-inline-add button { padding: 7px 16px; border-radius: 4px; border: 1px solid rgba(29, 70, 96, .24); background: rgba(255, 255, 255, .45); color: var(--qing); letter-spacing: .1em; cursor: pointer; }
+.sc-profile { padding-top: 10px; border-top: 1px dashed rgba(29, 70, 96, .14); }
+
+/* 量力：青云之志三列之下的一张纸，沿用司策的纸墨写法 */
+.yun-plan { margin-top: 4px; display: grid; gap: 18px; position: relative; border-radius: 18px; background: var(--juan); box-shadow: 0 0 0 1px rgba(29, 70, 96, .08), 0 30px 60px -48px rgba(29, 70, 96, .5); padding: 24px 28px; font-family: var(--font-serif); color: var(--mo); }
+.yun-plan button, .yun-plan input, .yun-plan select { font-family: var(--font-serif); }
+.yun-plan h3 { margin: 0; font-size: 1.3rem; font-weight: 700; letter-spacing: .04em; color: var(--mo); }
+.yun-plan .sc-muted { margin: 6px 0 0; color: #6b7781; font-size: .9rem; }
+.yun-plan input, .yun-plan select { width: 100%; box-sizing: border-box; padding: 9px 2px; border: 0; border-bottom: 1px solid rgba(29, 70, 96, .28); border-radius: 0; background: transparent; font-size: 1rem; color: var(--mo); }
+.yun-plan input:focus, .yun-plan select:focus { outline: none; border-bottom-color: var(--qing); box-shadow: 0 1px 0 var(--qing); }
+.yun-plan .primary-button { border-radius: 4px; background: var(--qing); border-color: var(--qing); color: #f6f1e6; letter-spacing: .14em; padding: 9px 20px; }
+.yun-plan .primary-button:hover { background: #163a50; }
+.yun-plan-vs { margin-top: 16px; }
+.yun-plan .sc-verdict-box { padding: 20px 0 0; border-top: 1px solid rgba(29, 70, 96, .12); }
+.yun-plan .sc-sim-card { padding: 16px 18px; border-radius: 12px; background: rgba(255, 255, 255, .5); box-shadow: 0 0 0 1px rgba(29, 70, 96, .08); }
+.yun-plan .sc-kpis > div { border: 0; border-radius: 0; background: none; padding: 0 0 0 12px; border-left: 1px solid rgba(29, 70, 96, .14); }
+.yun-plan .sc-kpis em { letter-spacing: .1em; color: #6b7781; }
+.yun-plan .sc-kpis strong { color: var(--qing); font-variant-numeric: lining-nums tabular-nums; }
+@media (max-width: 760px) { .yun-plan { padding: 18px; } .yun-plan .sc-form-grid { grid-template-columns: 1fr; } }
+.sc-verdict-box.is-unknown .sc-verdict-head span { background: none; color: #6b7781; box-shadow: inset 0 0 0 1px rgba(29, 70, 96, .3); }

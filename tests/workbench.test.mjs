@@ -147,7 +147,7 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
 test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 → 司策 (笔墨 entry bottom-left in 研墨), 时序｜手札 sits in header, 计算说明 and the header 伴读 button are gone', async t => {
   const app = await boot(t);
   assert.deepEqual(app.all('.page-tabs a').map(tab => [tab.dataset.tab, tab.querySelector('.tab-name').textContent, tab.querySelector('.tab-sub').textContent]),
-    [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休'], ['agent', '司策', '记忆与代理']]);
+    [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休'], ['agent', '司策', '替你盯着']]);
   assert.equal(app.find('[data-nav-scroll="gongbi"]').textContent, '时序山水');
   assert.equal(app.find('[data-nav-scroll="xieyi"]').textContent, '手札烟水');
   assert.equal(app.find('[data-nav-scroll="xingyun"]').textContent, '青云之志');
@@ -1408,7 +1408,7 @@ test('观澜 is its own page: 案头伴读 opens from it, needs >=60s to log, a 
   assert.match(app.find('.cal-folio-ledger').textContent, /本周 砚耕 35分/);
 });
 
-test('司策 independent pillar houses top-right account popover, demoted export/clear in 服务与备份, collapsible settings/inbox, and focused 拆志向/算取舍 tools', async t => {
+test('司策 only watches (信箱 · 记得 · 巡检) while 量力 — goal check, rival commitment and adoption — lives on 青云之志 (.112)', async t => {
   const app = await boot(t);
   // Top header keeps login pill, while export/clear sit under #settingsPanel
   assert.ok(app.find('#headerAccount #hdrAccountBtn'));
@@ -1425,17 +1425,17 @@ test('司策 independent pillar houses top-right account popover, demoted export
 
   app.click('[data-tab="agent"]');
   await settle(60);
-  assert.equal(app.find('#siceView .sc-eyebrow').textContent.includes('司策'), true);
+  assert.match(app.find('#siceView .sc-eyebrow').textContent, /司策 · 替你盯着/);
+  assert.ok(app.find('#siceView .sc-inbox'), '信箱 is the main body');
+  assert.equal(app.find('#siceView [data-sice-goal-form]'), null, '拆志向 no longer on 司策');
+  assert.equal(app.find('#siceView .sc-brief'), null, 'no duplicate stats strip');
 
-  // Open 画像与订阅设置 drawer, save profile and add one memory fact
-  app.click('#siceView [data-sice-settings-toggle]');
-  await settle(40);
+  // Memory: save profile and add one fact
   const profForm = app.find('#siceView [data-sice-profile-form]');
   profForm.querySelector('input[name="major"]').value = '智能科学与技术';
   profForm.querySelector('input[name="primary_goals"]').value = '多智能体论文, 具身智能';
   profForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
   await settle(40);
-
   const factForm = app.find('#siceView [data-sice-fact-form]');
   factForm.querySelector('input[name="text"]').value = '上午只排硬核推导任务';
   factForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
@@ -1445,30 +1445,34 @@ test('司策 independent pillar houses top-right account popover, demoted export
   assert.equal(savedProf.major, '智能科学与技术');
   assert.deepEqual(savedProf.primary_goals, ['多智能体论文', '具身智能']);
 
-  // Default main stage tool: 拆志向 -> decompose goal and adopt into 青云之志 + snapshot.tasks
-  const goalForm = app.find('#siceView [data-sice-goal-form]');
-  goalForm.querySelector('input[name="goal_title"]').value = '完成传播模型实验';
-  goalForm.querySelector('input[name="weekly_hours_hint"]').value = '5';
-  goalForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  // Weekly report lands in the inbox
+  app.click('#siceView [data-sice-weekly-report]');
   await settle(80);
-  assert.match(app.find('#siceView .sc-verdict-box').textContent, /完成传播模型实验/);
-  app.click('#siceView [data-sice-adopt-plan]');
+  assert.match(app.find('#siceView .sc-report-box').textContent, /司序周报/);
+  assert.match(app.find('#siceView .sc-inbox').textContent, /复盘周报/);
+
+  // 量力 on 青云之志: check a goal against a rival commitment, then adopt it
+  app.click('[data-tab="calendar"]');
+  await settle(60);
+  app.click('[data-nav-scroll="xingyun"]');
+  await settle(80);
+  app.find('#calendarView [data-scroll-open]')?.click();
+  await settle(80);
+  const planForm = app.find('#calendarView [data-yun-plan-form]');
+  assert.ok(planForm, '量力 sits on 青云之志');
+  planForm.querySelector('input[name="goal_title"]').value = '完成传播模型实验';
+  planForm.querySelector('input[name="weekly_hours_hint"]').value = '5';
+  planForm.querySelector('input[name="compare_title"]').value = '参加学院智能体竞赛';
+  planForm.querySelector('input[name="compare_hours"]').value = '6';
+  planForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(120);
+  assert.match(app.find('#calendarView .yun-plan .sc-verdict-box').textContent, /完成传播模型实验/);
+  assert.equal(app.all('#calendarView .yun-plan .sc-sim-card').length, 2, 'goal and rival side by side');
+  app.click('#calendarView [data-yun-plan-adopt]');
   await settle(80);
   const stored = app.stored();
   assert.ok(stored.tasks.length >= 4, 'adopted milestones become personal tasks');
   const savedXieyi = JSON.parse(app.window.localStorage.getItem('sixu.xieyi.v1'));
   assert.ok(savedXieyi.goals.some(g => g.title === '完成传播模型实验'), 'goal landed in 青云之志');
-
-  // Switch to 算取舍 tool and run counterfactual simulation
-  app.click('#siceView [data-sice-tool="simulate"]');
-  await settle(40);
-  const simForm = app.find('#siceView [data-sice-sim-form]');
-  simForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
-  await settle(80);
-  assert.equal(app.all('#siceView .sc-sim-card').length, 2);
-
-  // Weekly report generation opens inbox drawer automatically
-  app.click('#siceView [data-sice-weekly-report]');
-  await settle(80);
-  assert.match(app.find('#siceView .sc-report-box').textContent, /司序周报/);
+  assert.equal(app.find('#calendarView .yun-plan .sc-verdict-box'), null, 'verdict clears once adopted');
 });
