@@ -147,7 +147,7 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
 test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 → 司策 (笔墨 entry bottom-left in 研墨), 时序｜手札 sits in header, 计算说明 and the header 伴读 button are gone', async t => {
   const app = await boot(t);
   assert.deepEqual(app.all('.page-tabs a').map(tab => [tab.dataset.tab, tab.querySelector('.tab-name').textContent, tab.querySelector('.tab-sub').textContent]),
-    [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休'], ['agent', '司策', '复盘与提醒']]);
+    [[undefined, '作画', '三步成画'], ['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休'], ['agent', '司策', '复盘与提醒']]);
   assert.equal(app.find('[data-nav-scroll="gongbi"]').textContent, '时序山水');
   assert.equal(app.find('[data-nav-scroll="xieyi"]').textContent, '手札烟水');
   assert.equal(app.find('[data-nav-scroll="xingyun"]').textContent, '青云之志');
@@ -158,7 +158,9 @@ test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 → 司策 (笔墨 entry 
   assert.equal(app.find('[data-page="items"] .subpage-back').getAttribute('href'), '#/import');
   assert.ok(app.find('[data-page="items"] [data-roll="work"]') && app.find('[data-page="items"] [data-roll="event"]'), '笔墨 renders double-scroll layout matching 铺纸');
   assert.ok(app.find('#addPersonal') && app.find('#addTask') && app.find('#addEvent') && app.find('#addAppointment'));
-  assert.equal(app.find('.aux-nav a[href="#/"]').textContent, '项目介绍');
+  assert.equal(app.find('.aux-nav'), null, '项目介绍 left the header; the brand mark still links to the landing');
+  assert.equal(app.find('.brand-lockup').getAttribute('href'), '#/');
+  assert.ok(app.find('.page-tabs #zuohuaTab'), '作画 heads the three steps like 观澜 and 司策');
   assert.deepEqual(app.all('.next-step').map(link => link.getAttribute('href')).sort(), ['#/calendar', '#/calendar', '#/time']);
   assert.deepEqual(app.all('.feature-card').map(card => card.getAttribute('href')), ['#/import', '#/time', '#/calendar']);
   assert.equal(app.find('.hero-actions .cta').getAttribute('href'), '#/import');
@@ -177,7 +179,7 @@ test('rules import adds events and tasks at once, explains what is still undefin
   const stored = app.stored();
   assert.deepEqual([stored.events.length, stored.tasks.length, stored.sources.length], [1, 2, 1]);
   assert.equal(stored.sources[0].kind, 'synthetic');
-  assert.match(app.find('#importSummary').textContent, /已加入 1 处点墨、2 件截止之事/);
+  assert.match(app.find('#importSummary').textContent, /已加入 1 件突发、2 件截止之事/);
   assert.match(app.find("#importSummary").textContent, /预计用时可以不填，只标截止/);
   assert.doesNotMatch(app.find("#importSummary").textContent, /预计用时还是待书/);
   assert.equal(app.find('#noticeText').value, '');
@@ -213,7 +215,7 @@ test('笔墨 keeps tier badge metadata, opens card editors when needed, and spre
   app.click('#inkItemsEntry');
   app.find('#addEvent').click();
   await settle();
-  assert.equal(app.find('#eventList').lastElementChild.querySelector('.item-edit').open, true, 'a 点墨 without a time opens its editor');
+  assert.equal(app.find('#eventList').lastElementChild.querySelector('.item-edit').open, true, 'a 突发 without a time opens its editor');
   card = app.find(`#item-${first.id}`);
   assert.equal(card.querySelector('.item-edit').open, false, 'a complete card folds after a re-render');
   card.querySelector('.item-edit > summary').click();
@@ -439,7 +441,7 @@ test('complete, cancel, delete and manual add on the items page', async t => {
   app.click('#addEvent');
   await settle();
   assert.equal(app.stored().tasks.at(-1).title, '新的截止之事');
-  assert.equal(app.stored().events.at(-1).title, '新的点墨');
+  assert.equal(app.stored().events.at(-1).title, '新的突发事项');
   assert.match(app.find('#eventList').textContent, /时间待定/);
 });
 
@@ -456,7 +458,7 @@ test('appointments are added under 落笔 and switching the kind moves the card'
   select.dispatchEvent(new app.window.Event('change', { bubbles: true }));
   await settle();
   assert.equal(app.stored().events[0].kind, 'temporary');
-  assert.ok(app.find(`#eventList [data-item-id="${id}"]`), 'card moved to 点墨');
+  assert.ok(app.find(`#eventList [data-item-id="${id}"]`), 'card moved to 突发');
   assert.equal(app.find(`#appointmentList [data-item-id="${id}"]`), null);
 });
 
@@ -780,7 +782,7 @@ test('messages float and fade on their own; a click dismisses them', async t => 
   assert.ok(app.find('#appMessage').classList.contains('toast'));
 });
 
-test('after import, 点墨 with only a start are asked 大约几点结束 with a suggested time, saved on one click', async t => {
+test('after import, 突发 with only a start are asked 大约几点结束 with a suggested time, saved on one click', async t => {
   const extract = structuredClone(API.extract);
   extract.events = [{ ...extract.events[0], id: 'e-open', title: '学术讲座', end_at: null, evidence: [] }];
   const estimates = [];
@@ -905,7 +907,7 @@ test('画卷 opens full-width by default, toggles 解析画卷, and scopes confl
   app.click('#calendarView [data-cal-week="1"]');
   await settle();
   assert.equal(app.find('#conflictCount').textContent, '1');
-  assert.match(app.find('#calendarView .scroll-side').textContent, /点墨压在底色上/);
+  assert.match(app.find('#calendarView .scroll-side').textContent, /突发压在底色上/);
   // Toggle close returns to full-width solo mode
   app.find('#calendarView [data-cal-analyze]').click();
   assert.equal(app.find('#calendarView .scroll-side').hidden, true);
@@ -1031,7 +1033,7 @@ test('chat proposal card and one-click model escalation commit only after user c
   assert.equal(app.stored().tasks.some(task => task.title === '大创结题PPT'), true);
 });
 
-test('user can switch a proposed item layer inline (点墨/约定/截止/个人任务/临时打断) before confirming', async t => {
+test('user can switch a proposed item layer inline (突发/约定/截止/个人任务/临时打断) before confirming', async t => {
   const replans = [];
   const app = await boot(t, {
     health: { capabilities: [...CAPABILITIES, 'agenda_chat_v1', 'agenda_chat_tools_v1', 'agenda_chat_proposals_v1', 'replan_loop_v1'], timetable_model: { configured: true } },
@@ -1656,4 +1658,22 @@ test('the demo line closes the loop: two 观澜 logs linked to estimated 写作 
   assert.match(card, /比预想多花 42%/);
   assert.match(card, /写作/);
   assert.match(card, /×1\.42/);
+});
+
+test('落笔 is everything with a time (约定 · 个人任务 · 截止之事 · 突发), 点墨 is the untimed 待办 and the 目标 (.116)', async t => {
+  let snap = createTimeSnapshot({ referenceTime: '2026-11-30T09:00:00+08:00' });
+  snap = addPersonalTask(snap, { title: '整理读书笔记', day: '2026-12-01', slot: 'mu', estimate_minutes: null });
+  snap = addPersonalTask(snap, { title: '写实验报告', day: '2026-12-01', slot: 'chen', estimate_minutes: 90 });
+  const xieyi = { version: 1, goals: [{ id: 'g1', horizon: 'month', periodKey: '2026-12', title: '六级 550', done: false }], notes: [], logs: [], slots: {} };
+  const app = await boot(t, { initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(snap), 'sixu.xieyi.v1': JSON.stringify(xieyi) } });
+  const workRoll = app.find('[data-roll="work"]');
+  assert.ok(workRoll.querySelector('#eventList'), '突发 now sits inside the 落笔 roll');
+  assert.match(workRoll.querySelector('#rollGloss-work').textContent, /突发事项/);
+  const dianmo = app.find('[data-roll="event"]');
+  assert.equal(dianmo.querySelector('#rollName-event').textContent, '点墨');
+  assert.match(dianmo.querySelector('#todoList').textContent, /整理读书笔记/);
+  assert.doesNotMatch(dianmo.querySelector('#todoList').textContent, /写实验报告/, 'a task with an estimate is 落笔, not 点墨');
+  assert.match(dianmo.querySelector('#goalList').textContent, /六级 550/);
+  assert.match(app.find('#rollSummary-event').textContent, /1 件待办 · 1 个目标/);
+  assert.equal(app.find('[data-roll="event"] [data-goto-scroll="xingyun"]').getAttribute('href'), '#/calendar');
 });

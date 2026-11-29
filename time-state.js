@@ -2,7 +2,7 @@ import { isTimestamp, parseSnapshot, STORAGE_KEY as V2_STORAGE_KEY } from './tas
 
 /**
  * Four-layer time list (snapshot v3, see backend docs/time_layers_v3.md). On screen the layers
- * are named 底色 (routine), 留白 (free), 落笔 (work and the user's own appointments) and 点墨 (temporary).
+ * are named 底色 (routine), 留白 (free), 落笔 (work and the user's own appointments) and 突发 (temporary).
  * Imported items are used at once; missing values stay null ("undefined") and
  * never block other items. Every change returns a new snapshot with a higher
  * revision. The backend re-validates everything; checks here only stop
@@ -157,7 +157,7 @@ function checkEvent(event) {
   if (event.end_at && !event.start_at) fail('有结束时间时也需要开始时间');
   if (event.start_at && event.end_at && Date.parse(event.end_at) <= Date.parse(event.start_at)) fail('结束要晚于开始');
   if (!['active', 'cancelled'].includes(event.status)) fail('状态无效');
-  if (event.kind !== undefined && !EVENT_KINDS.includes(event.kind)) fail('类别只能是点墨或约定');
+  if (event.kind !== undefined && !EVENT_KINDS.includes(event.kind)) fail('类别只能是突发或约定');
 }
 
 export function updateTask(snapshot, id, patch) {

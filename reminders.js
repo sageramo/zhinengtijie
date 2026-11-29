@@ -1,5 +1,5 @@
 /**
- * Reminders before 截止 and before 点墨 / 约定 start. Pure functions of the list:
+ * Reminders before 截止 and before 突发 / 约定 start. Pure functions of the list:
  * the page asks which reminders are due now (shown while it is open), and can write
  * an .ics calendar file whose alarms ring from the phone's own calendar app, so a
  * reminder still arrives when the page is closed. Nothing leaves the browser.
@@ -13,7 +13,7 @@ const WEEKDAY_ICS = ['', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const active = item => item.status === 'active' || item.status === undefined;
 const at = iso => (typeof iso === 'string' ? Date.parse(iso) : NaN);
 
-/** Every future moment worth a reminder: task deadlines, and starts of 点墨 and 约定. */
+/** Every future moment worth a reminder: task deadlines, and starts of 突发 and 约定. */
 export function reminderTargets(snapshot, now) {
   const targets = [];
   for (const task of snapshot.tasks || []) {
@@ -116,7 +116,7 @@ export function icsCalendar(snapshot, { now, lead, calendarResult = null, includ
     'PRODID:-//Sixu Marshal//知所先后//ZH',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:${full ? '司序 · 完整日程' : '司序 · 截止与点墨'}`,
+    `X-WR-CALNAME:${full ? '司序 · 完整日程' : '司序 · 截止与落笔'}`,
   ];
   if (routines.length) {
     lines.push(
@@ -140,7 +140,7 @@ export function icsCalendar(snapshot, { now, lead, calendarResult = null, includ
     if (deadline) deadlines += 1;
     else events += 1;
     const end = deadline ? target.at : target.end || target.at + 60 * MINUTE;
-    const summary = deadline ? `截止｜${target.title}` : `${target.kind === 'appointment' ? '约定' : '点墨'}｜${target.title}`;
+    const summary = deadline ? `截止｜${target.title}` : `${target.kind === 'appointment' ? '约定' : '突发'}｜${target.title}`;
     lines.push('BEGIN:VEVENT', `UID:${target.id}-${target.at}@sixu.marshal`, `DTSTAMP:${stamp(now)}`,
       `DTSTART:${stamp(deadline ? target.at - 15 * MINUTE : target.at)}`, `DTEND:${stamp(end)}`, `SUMMARY:${escapeText(summary)}`);
     if (target.location) lines.push(`LOCATION:${escapeText(target.location)}`);

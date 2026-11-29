@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="把校园通知整理成可核对的事项，用真实空闲生成经过校验的个人安排。">
-  <meta name="sixu-ui-version" content="2026.11.30.115">
+  <meta name="sixu-ui-version" content="2026.11.30.116">
   <title>司序 Marshal · 知所先后</title>
   <link rel="icon" href="./assets/sixu-mark.svg" type="image/svg+xml">
   <link rel="manifest" href="./manifest.webmanifest">
@@ -12,9 +12,9 @@
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <script>{ const h = location.hash; document.documentElement.dataset.current = h.startsWith('#/') && ['import', 'items', 'time', 'calendar', 'focus', 'agent', 'review', 'plan'].includes(h.slice(2).split('?')[0]) ? ({ review: 'items', plan: 'calendar' }[h.slice(2).split('?')[0]] || h.slice(2).split('?')[0]) : 'home'; if (document.documentElement.dataset.current === 'home' && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('intro'); }</script>
   <link rel="preload" as="image" href="./assets/hero-poster.webp">
-  <link rel="stylesheet" href="./agent.css?v=2026.11.30.115">
+  <link rel="stylesheet" href="./agent.css?v=2026.11.30.116">
   <!-- The workbench's whole module graph at once: without this the browser finds it four imports deep, one round trip per level. -->
-  <link rel="modulepreload" href="./agent.js?v=2026.11.30.115"><link rel="modulepreload" href="./task-state.js?v=2026.11.30.115"><link rel="modulepreload" href="./snapshot-store.js?v=2026.11.30.115"><link rel="modulepreload" href="./vault.js?v=2026.11.30.115"><link rel="modulepreload" href="./xieyi-scroll.js?v=2026.11.30.115"><link rel="modulepreload" href="./sice-agent.js?v=2026.11.30.115"><link rel="modulepreload" href="./cloud-merge.js?v=2026.11.30.115"><link rel="modulepreload" href="./companion.js?v=2026.11.30.115"><link rel="modulepreload" href="./agenda.js?v=2026.11.30.115"><link rel="modulepreload" href="./calendar.js?v=2026.11.30.115"><link rel="modulepreload" href="./shanshui.js?v=2026.11.30.115"><link rel="modulepreload" href="./reminders.js?v=2026.11.30.115"><link rel="modulepreload" href="./bell-toggle.js?v=2026.11.30.115"><link rel="modulepreload" href="./estimate-memory.js?v=2026.11.30.115"><link rel="modulepreload" href="./screenshot-ocr.js?v=2026.11.30.115"><link rel="modulepreload" href="./chat-actions.js?v=2026.11.30.115"><link rel="modulepreload" href="./focus.js?v=2026.11.30.115"><link rel="modulepreload" href="./jw-timetable.js?v=2026.11.30.115"><link rel="modulepreload" href="./time-state.js?v=2026.11.30.115">
+  <link rel="modulepreload" href="./agent.js?v=2026.11.30.116"><link rel="modulepreload" href="./task-state.js?v=2026.11.30.116"><link rel="modulepreload" href="./snapshot-store.js?v=2026.11.30.116"><link rel="modulepreload" href="./vault.js?v=2026.11.30.116"><link rel="modulepreload" href="./xieyi-scroll.js?v=2026.11.30.116"><link rel="modulepreload" href="./sice-agent.js?v=2026.11.30.116"><link rel="modulepreload" href="./cloud-merge.js?v=2026.11.30.116"><link rel="modulepreload" href="./companion.js?v=2026.11.30.116"><link rel="modulepreload" href="./agenda.js?v=2026.11.30.116"><link rel="modulepreload" href="./calendar.js?v=2026.11.30.116"><link rel="modulepreload" href="./shanshui.js?v=2026.11.30.116"><link rel="modulepreload" href="./reminders.js?v=2026.11.30.116"><link rel="modulepreload" href="./bell-toggle.js?v=2026.11.30.116"><link rel="modulepreload" href="./estimate-memory.js?v=2026.11.30.116"><link rel="modulepreload" href="./screenshot-ocr.js?v=2026.11.30.116"><link rel="modulepreload" href="./chat-actions.js?v=2026.11.30.116"><link rel="modulepreload" href="./focus.js?v=2026.11.30.116"><link rel="modulepreload" href="./jw-timetable.js?v=2026.11.30.116"><link rel="modulepreload" href="./time-state.js?v=2026.11.30.116">
 </head>
 <body>
   <div class="intro" id="intro" aria-hidden="true">
@@ -49,7 +49,7 @@
         <canvas class="about-sky" id="aboutSky" aria-hidden="true"></canvas>
         <p class="about-label">出自《大学》</p>
         <h2 class="about-title" id="aboutTitle" data-pull><span class="brush-lettering"><span class="brush-text"><span class="serif">物有本末，事有终始。</span><br><span class="kai">知所先后，</span><span class="serif">则近道矣。</span></span><img class="brush-art w" style="--i:0" src="./assets/landing-lettering/university.webp" alt="" width="1600" height="453" decoding="async" fetchpriority="low"></span></h2>
-        <p class="about-body" data-reveal>司序不替你做决定。它把一周看作一张纸：每周照例的课程与例会是底色，自己能支配的时间是留白，约定、个人任务与截止之事是落笔，讲座、考试、突发事务这类临时、突发的事项是点墨。两件事落在同一处叫叠墨，还没写清楚的先记作待书。每一项都能回看原文依据，取舍留给你。</p>
+        <p class="about-body" data-reveal>司序不替你做决定。它把一周看作一张纸：每周照例的课程与例会是底色，自己能支配的时间是留白，定了时间的约定、个人任务、截止之事与突发事项是落笔，排在时序山水；还没定几点的待办与长远的目标是点墨，记在手札烟水与青云之志。两件事落在同一处叫叠墨，还没写清楚的先记作待书。每一项都能回看原文依据，取舍留给你。</p>
       </div>
     </section>
     <section class="features" id="features" aria-labelledby="featuresTitle">
@@ -63,8 +63,8 @@
   <div class="app" data-app>
   <header class="site-header">
     <a class="brand-lockup brand-title mk-lockup" href="#/" aria-label="司序 Marshal · 知所先后，项目介绍"><svg class="brand-mark mk-mark" viewBox="14 10 72 80" aria-hidden="true"><path d="M22 86V28H30.56L50 63.64L69.44 28H78V86H70V43.69L54.56 72H45.44L30 43.69V86Z" fill="currentColor"/><g class="mark-needle"><path d="M50 14L53.2 40.4H46.8Z" fill="currentColor"/><path d="M46.8 40.4L50 62L53.2 40.4" fill="none" stroke="currentColor" stroke-width="2.6"/></g></svg><span class="mk-rule" aria-hidden="true"></span><span class="mk-words" aria-hidden="true"><span class="mk-en">MARSHAL</span><span class="mk-cn">司序 · 知所先后</span></span></a>
-    <nav class="page-tabs" aria-label="功能页面"><a href="#/import" data-tab="import"><span class="tab-no">1</span><span class="tab-name">研墨</span><span class="tab-sub">通知与笔墨</span><span class="tab-count is-alert" id="catchCount" aria-label="条待收"></span></a><a href="#/time" data-tab="time"><span class="tab-no">2</span><span class="tab-name">铺纸</span><span class="tab-sub">底色与留白</span></a><div class="tab-calendar-wrap" data-tab-wrap="calendar"><a href="#/calendar" data-tab="calendar"><span class="tab-no">3</span><span class="tab-name">画卷</span><span class="tab-sub sr-only">一周日历</span><span class="tab-count is-alert" id="conflictCount" aria-label="处叠墨"></span></a><span class="tab-scroll-switch" role="group" aria-label="画卷的三页"><button type="button" data-nav-scroll="gongbi" aria-pressed="true" aria-label="时序山水">时序<span class="tab-scroll-tail">山水</span></button><i aria-hidden="true">｜</i><button type="button" data-nav-scroll="xieyi" aria-pressed="false" aria-label="手札烟水">手札<span class="tab-scroll-tail">烟水</span></button><i aria-hidden="true">｜</i><button type="button" data-nav-scroll="xingyun" aria-pressed="false" aria-label="青云之志">青云<span class="tab-scroll-tail">之志</span></button></span></div><span class="tab-divider" aria-hidden="true"></span><a href="#/focus" data-tab="focus" class="tab-guanlan"><span class="tab-no tab-glyph"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M2 14c2.4 0 2.4-3 4.8-3s2.4 3 4.8 3 2.4-3 4.8-3 2.4 3 4.8 3M2 19c2.4 0 2.4-3 4.8-3s2.4 3 4.8 3 2.4-3 4.8-3 2.4 3 4.8 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 8.5c1.2-2.6 3.6-4 6.6-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="tab-name">观澜</span><span class="tab-sub">专注与学休</span></a><a href="#/agent" data-tab="agent" class="tab-sice"><span class="tab-no tab-glyph"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 6.5L14.3 12 12 17.5 9.7 12Z" fill="currentColor"/></svg></span><span class="tab-name">司策</span><span class="tab-sub">复盘与提醒</span><span class="tab-count is-alert" id="agentInboxCount" aria-label="条待阅"></span></a></nav>
-    <div class="hdr-right"><div class="hdr-account" id="headerAccount"></div><nav class="aux-nav" aria-label="辅助入口"><a href="#/">项目介绍</a></nav></div>
+    <nav class="page-tabs" aria-label="功能页面"><a href="#/import" class="tab-zuohua" id="zuohuaTab" aria-label="作画：研墨、铺纸、画卷三步"><span class="tab-no tab-glyph"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M14.5 3.5l6 6-8.2 8.2c-1 1-2.4 1.3-3.7.9l-1.1-.4-2.6 2.3-.8-.8 2.3-2.6-.4-1.1c-.4-1.3-.1-2.7.9-3.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M11 7l6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="tab-name">作画</span><span class="tab-sub">三步成画</span></a><a href="#/import" data-tab="import"><span class="tab-no">1</span><span class="tab-name">研墨</span><span class="tab-sub">通知与笔墨</span><span class="tab-count is-alert" id="catchCount" aria-label="条待收"></span></a><a href="#/time" data-tab="time"><span class="tab-no">2</span><span class="tab-name">铺纸</span><span class="tab-sub">底色与留白</span></a><div class="tab-calendar-wrap" data-tab-wrap="calendar"><a href="#/calendar" data-tab="calendar"><span class="tab-no">3</span><span class="tab-name">画卷</span><span class="tab-sub sr-only">一周日历</span><span class="tab-count is-alert" id="conflictCount" aria-label="处叠墨"></span></a><span class="tab-scroll-switch" role="group" aria-label="画卷的三页"><button type="button" data-nav-scroll="gongbi" aria-pressed="true" aria-label="时序山水">时序<span class="tab-scroll-tail">山水</span></button><i aria-hidden="true">｜</i><button type="button" data-nav-scroll="xieyi" aria-pressed="false" aria-label="手札烟水">手札<span class="tab-scroll-tail">烟水</span></button><i aria-hidden="true">｜</i><button type="button" data-nav-scroll="xingyun" aria-pressed="false" aria-label="青云之志">青云<span class="tab-scroll-tail">之志</span></button></span></div><span class="tab-divider" aria-hidden="true"></span><a href="#/focus" data-tab="focus" class="tab-guanlan"><span class="tab-no tab-glyph"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M2 14c2.4 0 2.4-3 4.8-3s2.4 3 4.8 3 2.4-3 4.8-3 2.4 3 4.8 3M2 19c2.4 0 2.4-3 4.8-3s2.4 3 4.8 3 2.4-3 4.8-3 2.4 3 4.8 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 8.5c1.2-2.6 3.6-4 6.6-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="tab-name">观澜</span><span class="tab-sub">专注与学休</span></a><a href="#/agent" data-tab="agent" class="tab-sice"><span class="tab-no tab-glyph"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 6.5L14.3 12 12 17.5 9.7 12Z" fill="currentColor"/></svg></span><span class="tab-name">司策</span><span class="tab-sub">复盘与提醒</span><span class="tab-count is-alert" id="agentInboxCount" aria-label="条待阅"></span></a></nav>
+    <div class="hdr-right"><div class="hdr-account" id="headerAccount"></div></div>
   </header>
   <button type="button" class="hdr-handle" id="hdrHandle" aria-label="显示导航" hidden><span aria-hidden="true">司序</span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <main class="workspace">
@@ -114,7 +114,7 @@
               <p class="section-note">粘贴群通知、记一件个人任务，或问问这周还能不能接新活动。</p>
               <ol class="ink-steps" aria-label="研墨之后会发生什么">
                 <li><i class="step-glyph is-paste" aria-hidden="true"></i>粘贴群通知或一句话</li>
-                <li><i class="step-glyph is-temporary" aria-hidden="true"></i>分出要到场的点墨</li>
+                <li><i class="step-glyph is-temporary" aria-hidden="true"></i>分出要到场的突发事项</li>
                 <li><i class="step-glyph is-deadline" aria-hidden="true"></i>和要完成的截止</li>
                 <li><i class="step-glyph is-scroll" aria-hidden="true"></i>一起落进画卷</li>
               </ol>
@@ -153,14 +153,14 @@
           <button type="button" class="roll-face" data-roll-open="work" aria-controls="roll-work" aria-expanded="false" aria-labelledby="rollName-work" aria-describedby="rollGloss-work rollSummary-work">
             <span class="roll-intro">
               <span class="roll-name" id="rollName-work">落笔</span>
-              <span class="roll-gloss" id="rollGloss-work">约定、个人任务与截止之事</span>
+              <span class="roll-gloss" id="rollGloss-work">定时之事：约定、个人任务、截止之事与突发事项 · 都在时序山水</span>
               <span class="roll-summary" id="rollSummary-work"></span>
               <span class="roll-hint" aria-hidden="true">进入<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
             </span>
           </button>
           <div class="roll-body" id="roll-work"><div class="roll-bar"><button type="button" class="roll-back" data-roll-close><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>返回</button></div>
             <section class="surface" id="taskSection" aria-labelledby="taskHeading">
-              <h2 id="taskHeading">落笔 <span class="layer-gloss">约定、个人任务与截止之事</span></h2>
+              <h2 id="taskHeading">落笔 <span class="layer-gloss">定时之事 · 约定、个人任务、截止之事与突发事项</span></h2>
               <section class="item-group is-appointment" data-group="appointment" aria-labelledby="appointmentHeading">
                 <button type="button" class="group-expand" data-group-open="appointment" aria-label="展开约定"><span class="group-expand-name">约定</span><span class="group-expand-count" data-group-count="appointment">0</span><span class="group-expand-hint">展开</span></button>
                 <div class="group-head"><i class="group-glyph" aria-hidden="true"></i><div class="group-text"><h3 id="appointmentHeading">约定 <span class="group-count" id="appointmentCount">0</span></h3><p class="section-note">自己约好的事，比如周末和朋友出去玩。有固定的起止，占用留白。</p></div><button type="button" id="addAppointment">添加约定</button></div>
@@ -176,6 +176,10 @@
                 <div class="group-head"><i class="group-glyph" aria-hidden="true"></i><div class="group-text"><h3 id="deadlineHeading">截止之事 <span class="group-count" id="deadlineCount">0</span></h3><p class="section-note">必须完成但没定在几点的事，填上预计用时，时序卷会在截止前替你排进留白。</p></div><button type="button" id="addTask">添加截止之事</button></div>
                 <div class="item-list" id="taskList"></div>
               </section>
+              <section class="item-group is-temporary" data-group="temporary" aria-label="突发事项">
+                <div class="group-head"><i class="group-glyph" aria-hidden="true"></i><div class="group-text"><h3>突发事项 <span class="group-count" id="eventCount">0</span></h3><p class="section-note">讲座、考试、面试这类临时插进来、他人定下起止的事，到点必须到场，排在时序山水里。</p></div><button type="button" id="addEvent">添加点墨</button></div>
+                <div class="item-list" id="eventList"></div>
+              </section>
             </section>
           </div>
         </article>
@@ -183,17 +187,21 @@
           <button type="button" class="roll-face" data-roll-open="event" aria-controls="roll-event" aria-expanded="false" aria-labelledby="rollName-event" aria-describedby="rollGloss-event rollSummary-event">
             <span class="roll-intro">
               <span class="roll-name" id="rollName-event">点墨</span>
-              <span class="roll-gloss" id="rollGloss-event">临时、突发事项与原文记录</span>
+              <span class="roll-gloss" id="rollGloss-event">待办与目标 · 手札烟水与青云之志，另附原文记录</span>
               <span class="roll-summary" id="rollSummary-event"></span>
               <span class="roll-hint" aria-hidden="true">进入<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
             </span>
           </button>
           <div class="roll-body" id="roll-event"><div class="roll-bar"><button type="button" class="roll-back" data-roll-close><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>返回</button></div>
             <section class="surface" id="eventSection" aria-labelledby="eventHeading">
-              <h2 id="eventHeading">点墨 <span class="layer-gloss">临时、突发事项</span></h2>
-              <section class="item-group is-temporary" aria-label="点墨">
-                <div class="group-head"><i class="group-glyph" aria-hidden="true"></i><div class="group-text"><h3>点墨 <span class="group-count" id="eventCount">0</span></h3><p class="section-note">讲座、考试、面试、突发事务这类他人定下起止的事项，时序卷与手札卷共同可见。</p></div><button type="button" id="addEvent">添加点墨</button></div>
-                <div class="item-list" id="eventList"></div>
+              <h2 id="eventHeading">点墨 <span class="layer-gloss">不定时的待办与目标</span></h2>
+              <section class="item-group is-dianmo" aria-labelledby="todoHeading">
+                <div class="group-head"><i class="group-glyph" aria-hidden="true"></i><div class="group-text"><h3 id="todoHeading">待办 <span class="group-count" id="todoCount">0</span></h3><p class="section-note">想做、还没定几点的事。记在手札烟水的某天某时段里；补上预计用时，就会变成落笔、排进时序山水。</p></div><a class="group-link" href="#/calendar" data-goto-scroll="xieyi">去手札烟水</a></div>
+                <ul class="dianmo-list" id="todoList"></ul>
+              </section>
+              <section class="item-group is-dianmo is-goal" aria-labelledby="goalHeading">
+                <div class="group-head"><i class="group-glyph" aria-hidden="true"></i><div class="group-text"><h3 id="goalHeading">目标 <span class="group-count" id="goalCount">0</span></h3><p class="section-note">周志、月志、学期志。立在青云之志里，量力核过本周放不放得下，再拆成待办与落笔。</p></div><a class="group-link" href="#/calendar" data-goto-scroll="xingyun">去青云之志</a></div>
+                <ul class="dianmo-list" id="goalList"></ul>
               </section>
             </section>
             <aside class="import-side" aria-label="原文">
@@ -312,7 +320,7 @@
         <p class="field-help" id="persistStatus" role="status">浏览器防清理保护：检查中…</p>
       </section>
       <p class="field-help">导出文件包含原文与个人安排，请妥善保存。</p>
-      <p class="field-help" id="uiVersion">界面版本 2026.11.30.115</p>
+      <p class="field-help" id="uiVersion">界面版本 2026.11.30.116</p>
     </details>
     <footer class="page-footer"><span>以确认后的信息计算，把取舍留给你。</span></footer>
   </main>
@@ -323,7 +331,7 @@
   <div class="route-veil" id="routeVeil" aria-hidden="true"><i class="ink ink-1"></i><i class="ink ink-2"></i><i class="ink ink-3"></i><svg class="veil-mark" viewBox="0 0 100 100"><path class="mark-ring" d="M22 86V28H30.56L50 63.64L69.44 28H78V86H70V43.69L54.56 72H45.44L30 43.69V86Z" fill="currentColor"/><g class="veil-needle"><path d="M50 14L53.2 40.4H46.8Z" fill="currentColor"/><path d="M46.8 40.4L50 62L53.2 40.4" fill="none" stroke="currentColor" stroke-width="1.8"/></g></svg><p class="veil-word"><span>司序</span><span>知所先后</span></p></div>
   <noscript>此页面需要启用JavaScript才能编辑和计算任务。</noscript>
   <div id="accountLayer" class="account-layer"></div>
-  <script type="importmap">{"imports":{"./task-state.js":"./task-state.js?v=2026.11.30.115","./snapshot-store.js":"./snapshot-store.js?v=2026.11.30.115","./vault.js":"./vault.js?v=2026.11.30.115","./xieyi-scroll.js":"./xieyi-scroll.js?v=2026.11.30.115","./sice-agent.js":"./sice-agent.js?v=2026.11.30.115","./cloud-merge.js":"./cloud-merge.js?v=2026.11.30.115","./companion.js":"./companion.js?v=2026.11.30.115","./model-candidates.js":"./model-candidates.js?v=2026.11.30.115","./time-review.js":"./time-review.js?v=2026.11.30.115","./planning-result.js":"./planning-result.js?v=2026.11.30.115","./agenda.js":"./agenda.js?v=2026.11.30.115","./calendar.js":"./calendar.js?v=2026.11.30.115","./shanshui.js":"./shanshui.js?v=2026.11.30.115","./reminders.js":"./reminders.js?v=2026.11.30.115","./bell-toggle.js":"./bell-toggle.js?v=2026.11.30.115","./estimate-memory.js":"./estimate-memory.js?v=2026.11.30.115","./time-state.js":"./time-state.js?v=2026.11.30.115","./scenario.js":"./scenario.js?v=2026.11.30.115","./screenshot-ocr.js":"./screenshot-ocr.js?v=2026.11.30.115","./jw-timetable.js":"./jw-timetable.js?v=2026.11.30.115","./focus.js":"./focus.js?v=2026.11.30.115","./chat-actions.js":"./chat-actions.js?v=2026.11.30.115"}}</script>
-  <script src="./koi.js?v=2026.11.30.115"></script><script src="./router.js?v=2026.11.30.115"></script><script src="./about-sky.js?v=2026.11.30.115"></script><script src="./landing.js?v=2026.11.30.115"></script><script src="./api-config.js?v=2026.11.30.115"></script><script type="module" src="./agent.js?v=2026.11.30.115"></script>
+  <script type="importmap">{"imports":{"./task-state.js":"./task-state.js?v=2026.11.30.116","./snapshot-store.js":"./snapshot-store.js?v=2026.11.30.116","./vault.js":"./vault.js?v=2026.11.30.116","./xieyi-scroll.js":"./xieyi-scroll.js?v=2026.11.30.116","./sice-agent.js":"./sice-agent.js?v=2026.11.30.116","./cloud-merge.js":"./cloud-merge.js?v=2026.11.30.116","./companion.js":"./companion.js?v=2026.11.30.116","./model-candidates.js":"./model-candidates.js?v=2026.11.30.116","./time-review.js":"./time-review.js?v=2026.11.30.116","./planning-result.js":"./planning-result.js?v=2026.11.30.116","./agenda.js":"./agenda.js?v=2026.11.30.116","./calendar.js":"./calendar.js?v=2026.11.30.116","./shanshui.js":"./shanshui.js?v=2026.11.30.116","./reminders.js":"./reminders.js?v=2026.11.30.116","./bell-toggle.js":"./bell-toggle.js?v=2026.11.30.116","./estimate-memory.js":"./estimate-memory.js?v=2026.11.30.116","./time-state.js":"./time-state.js?v=2026.11.30.116","./scenario.js":"./scenario.js?v=2026.11.30.116","./screenshot-ocr.js":"./screenshot-ocr.js?v=2026.11.30.116","./jw-timetable.js":"./jw-timetable.js?v=2026.11.30.116","./focus.js":"./focus.js?v=2026.11.30.116","./chat-actions.js":"./chat-actions.js?v=2026.11.30.116"}}</script>
+  <script src="./koi.js?v=2026.11.30.116"></script><script src="./router.js?v=2026.11.30.116"></script><script src="./about-sky.js?v=2026.11.30.116"></script><script src="./landing.js?v=2026.11.30.116"></script><script src="./api-config.js?v=2026.11.30.116"></script><script type="module" src="./agent.js?v=2026.11.30.116"></script>
 </body>
 </html>

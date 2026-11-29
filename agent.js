@@ -36,7 +36,7 @@ const WEEKDAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六
 const DEFAULT_WINDOW = [...Array(5).fill({ start: '08:00', end: '23:00' }), ...Array(2).fill({ start: '09:00', end: '23:00' })];
 const DEFAULT_PERIODS = ['1 08:00-08:50', '2 09:00-09:50', '3 10:10-11:00', '4 11:10-12:00', '5 13:30-14:20', '6 14:20-15:10',
   '7 15:30-16:20', '8 16:20-17:00', '9 18:00-18:50', '10 19:00-19:50', '11 20:00-20:50', '12 21:00-21:50'].join('\n');
-// 书画 names: 底色 routine, 留白 free, 落笔 work and appointments, 点墨 temporary, 叠墨 conflict, 待书 undefined.
+// 书画 names: 底色 routine, 留白 free, 落笔 work and appointments, 突发 temporary, 叠墨 conflict, 待书 undefined.
 const TASK_STATE = { time_invalid: ['待书：请核对任务时间', 'undefined'], scheduled: ['已落笔', 'ok'], estimate_undefined: ['只标截止', ''], deadline_undefined: ['待书：截止未填', 'undefined'],
   free_time_undefined: ['待书：留白未设定', 'undefined'], short: ['留白不够落笔', 'conflict'], overdue: ['已过截止', 'conflict'],
   beyond_horizon: ['截止超出31天，临近再排', 'undefined'], not_attempted: ['暂未安排', 'undefined'], completed: ['已完成', 'done'], cancelled: ['不做了', 'done'] };
@@ -198,9 +198,13 @@ function renderRollFaces() {
   const tasks = active(snapshot.tasks);
   const personal = tasks.filter(isPersonal).length;
   const pendingTasks = tasks.filter(task => task.deadline_at === null).length;
-  set('work', [`<b>${appointments.length}</b> 件约定 · <b>${personal}</b> 件个人任务 · <b>${tasks.length - personal}</b> 件截止之事`, pendingTasks ? `<em>${pendingTasks} 件待书</em>` : '']);
   const pendingEvents = events.filter(item => !item.start_at || !item.end_at).length;
-  set('event', [`<b>${events.length}</b> 处点墨`, events.slice(0, 2).map(item => escapeHTML(item.title)).join('、'), pendingEvents ? `<em>${pendingEvents} 处时间待书</em>` : '']);
+  // 个人任务里只有填了预计用时（定了时）的算落笔；没填的是点墨里的待办，不重复计数。
+  const timedPersonal = tasks.filter(task => isPersonal(task) && task.estimate_minutes !== null).length;
+  set('work', [`<b>${appointments.length}</b> 件约定 · <b>${timedPersonal}</b> 件个人任务 · <b>${tasks.length - personal}</b> 件截止之事 · <b>${events.length}</b> 件突发`, pendingTasks + pendingEvents ? `<em>${pendingTasks + pendingEvents} 件待书</em>` : '']);
+  const todos = tasks.filter(task => isPersonal(task) && task.estimate_minutes === null).length;
+  const goals = (xieyiState.goals || []).filter(goal => !goal.done);
+  set('event', [`<b>${todos}</b> 件待办 · <b>${goals.length}</b> 个目标`, goals.slice(0, 2).map(goal => escapeHTML(goal.title)).join('、')]);
 }
 function busy(button, value, idle, working) {
   button.disabled = value;
@@ -277,6 +281,7 @@ syncLegacyXieyiNotes();
 function commitXieyi(next) {
   xieyiState = normalizeXieyiState(next);
   writeXieyi(storage, xieyiState);
+  renderDianmo();
   renderCalendar();
   renderFocusPage();
   renderSicePage();
@@ -625,7 +630,7 @@ function renderBadges() {
     const activeTasks = snapshot.tasks.filter(t => t.status === 'active').length;
     const activeEvents = snapshot.events.filter(e => e.status === 'active').length;
     summaryNote.textContent = (activeTasks + activeEvents) > 0
-      ? `落笔 ${activeTasks} 件 · 点墨 ${activeEvents} 处`
+      ? `落笔 ${activeTasks + activeEvents} 件 · 点墨 ${snapshot.tasks.filter(t => t.status === 'active' && isPersonal(t) && t.estimate_minutes === null).length + (xieyiState.goals || []).filter(g => !g.done).length} 处`
       : '查看与管理导入事项';
   }
   const weekClashCount = calendarResult ? visibleConflicts(conflictsInWeek(calendarResult.conflicts, shownWeek()), lightDeadlineIds()).length : 0;
@@ -659,7 +664,7 @@ function eventState(event) {
   if (!event.start_at) return ['待书：时间待定', 'undefined'];
   if (!event.end_at) return ['待书：结束未填', 'undefined'];
   if (calendarResult?.conflicts.some(conflict => conflict.items.some(item => item.id === event.id))) return ['叠墨：与他事相撞', 'conflict'];
-  return [event.kind === 'appointment' ? '已落笔' : '已点上', 'ok'];
+  return [event.kind === 'appointment' ? '已落笔' : '已排上', 'ok'];
 }
 /** One plain line under the title: when, where, how long. The full fields sit in the folded editor. */
 function itemMeta(item) {
@@ -720,10 +725,10 @@ function eventMarkup(event) {
   const appointment = event.kind === 'appointment';
   const tier = itemTier(event, 'event');
   return `<article class="item-card is-${appointment ? 'appointment' : 'temporary'}${event.status === 'active' ? '' : ' is-inactive'}" data-item-id="${escapeHTML(event.id)}" data-kind="event" data-tier="${tier}" id="item-${escapeHTML(event.id)}">
-    <div class="item-top"><i class="item-glyph" aria-hidden="true"></i><span class="item-kind">${appointment ? '约定' : '点墨'}</span><div class="item-heading"><input class="item-title" data-field="title" value="${escapeHTML(event.title)}" aria-label="${appointment ? '约定' : '点墨'}名称" maxlength="200"><div class="item-meta-row"><span class="pool-tier-badge is-${tier}">${TIER_LABEL[tier]}</span><p class="item-meta" data-item-meta>${escapeHTML(itemMeta(event))}</p></div></div>${stateBadge(eventState(event))}</div>
+    <div class="item-top"><i class="item-glyph" aria-hidden="true"></i><span class="item-kind">${appointment ? '约定' : '突发'}</span><div class="item-heading"><input class="item-title" data-field="title" value="${escapeHTML(event.title)}" aria-label="${appointment ? '约定' : '突发'}名称" maxlength="200"><div class="item-meta-row"><span class="pool-tier-badge is-${tier}">${TIER_LABEL[tier]}</span><p class="item-meta" data-item-meta>${escapeHTML(itemMeta(event))}</p></div></div>${stateBadge(eventState(event))}</div>
     <details class="item-edit"${editorOpen(event) ? ' open' : ''}><summary>修改时间、地点与类别</summary>
     <div class="field-grid">
-      <label class="field-wide">这件事是<select data-field="kind"><option value="temporary"${appointment ? '' : ' selected'}>点墨：外部安排的一次性事项（讲座、考试等）</option><option value="appointment"${appointment ? ' selected' : ''}>约定：自己约好的事，属于落笔（如和朋友出去）</option></select></label>
+      <label class="field-wide">这件事是<select data-field="kind"><option value="temporary"${appointment ? '' : ' selected'}>突发：外部安排的一次性事项（讲座、考试等）</option><option value="appointment"${appointment ? ' selected' : ''}>约定：自己约好的事，属于落笔（如和朋友出去）</option></select></label>
       <label>开始<input type="datetime-local" data-field="start_at" value="${toLocalInput(event.start_at)}"></label>
       <label>结束<input type="datetime-local" data-field="end_at" value="${toLocalInput(event.end_at)}"></label>
       <label class="field-wide">地点 <span class="optional">可选</span><input data-field="location" value="${escapeHTML(event.location ?? '')}" maxlength="500"></label>
@@ -733,11 +738,32 @@ function eventMarkup(event) {
     <p class="field-error" data-item-error role="status"></p>
   </article>`;
 }
+// 点墨（.116）：不定时的待办（手札烟水里没填预计用时的个人事项）与目标（青云之志）。只读列表，编辑回到各自的画卷页。
+function renderDianmo() {
+  if (!$('todoList')) return;
+  const todos = snapshot.tasks.filter(task => task.status === 'active' && isPersonal(task) && task.estimate_minutes === null);
+  const goals = (xieyiState.goals || []).filter(goal => !goal.done);
+  const HORIZON = { week: '周志', month: '月志', term: '学期志' };
+  $('todoCount').textContent = String(todos.length);
+  $('goalCount').textContent = String(goals.length);
+  $('todoList').innerHTML = todos.length
+    ? todos.slice(0, 30).map(task => `<li><span>${escapeHTML(task.title || '未命名的事')}</span><em>${escapeHTML(SLOT_NAMES[xieyiState.slots?.[task.id]] || '未定时段')}</em></li>`).join('')
+    : '<li class="empty-note">没有待办。想到要做、还没定几点的事，记在手札烟水里。</li>';
+  $('goalList').innerHTML = goals.length
+    ? goals.slice(0, 30).map(goal => `<li><span>${escapeHTML(goal.title)}</span><em>${HORIZON[goal.horizon] || '目标'}</em></li>`).join('')
+    : '<li class="empty-note">还没有目标。去青云之志立一朵云。</li>';
+}
+document.addEventListener('click', event => {
+  const link = event.target.closest('[data-goto-scroll]');
+  if (link && ['gongbi', 'xieyi', 'xingyun'].includes(link.dataset.gotoScroll)) commitXieyi(setScrollMode(xieyiState, link.dataset.gotoScroll));
+});
+
 function renderItems() {
   const points = snapshot.events.filter(event => event.kind !== 'appointment');
   const appointments = snapshot.events.filter(event => event.kind === 'appointment');
-  $('eventList').innerHTML = points.length ? points.map(eventMarkup).join('') : '<p class="empty-note">还没有点墨。导入通知或手动添加。</p>';
+  $('eventList').innerHTML = points.length ? points.map(eventMarkup).join('') : '<p class="empty-note">还没有突发事项。导入通知或手动添加。</p>';
   $('appointmentList').innerHTML = appointments.length ? appointments.map(eventMarkup).join('') : '<p class="empty-note">还没有约定。和别人约好的事可以加在这里。</p>';
+  renderDianmo();
   const personal = snapshot.tasks.filter(isPersonal);
   const deadlines = snapshot.tasks.filter(task => !isPersonal(task));
   $('personalList').innerHTML = personal.length ? personal.map(taskMarkup).join('') : '<p class="empty-note">还没有个人任务。点“添加个人任务”，或在手札卷里随笔记下。</p>';
@@ -821,13 +847,13 @@ function importResult(imported) {
   const personal = tasks.filter(isPersonal).length;
   const deadlines = tasks.length - personal;
   const parts = [];
-  if (points) parts.push(`${points} 处点墨`);
+  if (points) parts.push(`${points} 件突发`);
   if (appointments) parts.push(`${appointments} 件约定`);
   if (personal) parts.push(`${personal} 件个人任务`);
   if (deadlines) parts.push(`${deadlines} 件截止之事`);
   const missing = [noDeadline && `${noDeadline} 件的截止`, noDay && `${noDay} 件个人任务的日期`, openEvents && `${openEvents} 件事的结束时间`].filter(Boolean);
   const eventRow = event => {
-    const kind = event.kind === 'appointment' ? ['appointment', '约定'] : ['temporary', '点墨'];
+    const kind = event.kind === 'appointment' ? ['appointment', '约定'] : ['temporary', '突发'];
     const span = event.start_at ? `${readable(event.start_at)}${event.end_at ? ` – ${readable(event.end_at).split(' ')[1]}` : ' 开始'}` : '时间待书';
     const meta = [event.start_at && event.end_at ? `占用 ${durationText(event.start_at, event.end_at)}` : '结束时间待书', event.location].filter(Boolean).map(escapeHTML).join(' · ');
     return `<li class="turn-item is-${kind[0]}"><i class="turn-glyph" aria-hidden="true"></i><span class="turn-kind">${kind[1]}</span><strong>${escapeHTML(event.title)}</strong><span class="turn-when"><b>${span}</b><small>${meta}</small></span></li>`;
@@ -1160,7 +1186,7 @@ for (const chip of document.querySelectorAll('[data-suggest]')) {
   chip.addEventListener('click', () => { $('noticeText').value = chip.dataset.suggest; $('noticeText').dispatchEvent(new Event('input')); $('noticeText').focus(); });
 }
 
-// ---- 大约几点结束？ Many notices give only a start. Right after import each such 点墨 gets a
+// ---- 大约几点结束？ Many notices give only a start. Right after import each such 突发 gets a
 // suggested end (rules by kind of event, or DeepSeek reading the notice on request); the user
 // adjusts it and saves, or leaves it 待书.
 const beijingDay = iso => new Date(Date.parse(iso) + 8 * 3600000).toISOString().slice(0, 10);
@@ -1170,7 +1196,7 @@ function endAskMarkup(imported) {
   const open = imported.events.filter(event => event.start_at && !event.end_at);
   if (!open.length) return '';
   const rows = open.map(event => `<li class="end-row" data-end-for="${escapeHTML(event.id)}" data-start="${escapeHTML(event.start_at)}"><div><strong>${escapeHTML(event.title)}</strong><span>${beijingDay(event.start_at).slice(5).replace('-', '月')}日 ${beijingClock(event.start_at)} 开始</span></div><label>大约<input type="time" data-end-input aria-label="${escapeHTML(event.title)}大约几点结束">结束</label><button type="button" data-end-save>就这样</button><em class="end-reason" data-end-reason>正在估计…</em></li>`).join('');
-  return `<section class="end-ask" aria-labelledby="endAskHeading"><h3 id="endAskHeading">这些点墨只写了开始，大约几点结束？</h3><p>先按活动类型估了一个时间，改一改再保存；不填也行，它会先作为待书。</p><ul>${rows}</ul><div class="inline-actions"><button type="button" class="primary-button" data-end-save-all>全部按此保存</button><button type="button" data-end-model hidden>结合原文问问模型</button></div></section>`;
+  return `<section class="end-ask" aria-labelledby="endAskHeading"><h3 id="endAskHeading">这些突发事项只写了开始，大约几点结束？</h3><p>先按活动类型估了一个时间，改一改再保存；不填也行，它会先作为待书。</p><ul>${rows}</ul><div class="inline-actions"><button type="button" class="primary-button" data-end-save-all>全部按此保存</button><button type="button" data-end-model hidden>结合原文问问模型</button></div></section>`;
 }
 async function estimateEnds(mode, sourceText) {
   const rows = [...$('importSummary').querySelectorAll('.end-row:not(.is-saved)')];
@@ -1216,7 +1242,7 @@ $('importSummary').addEventListener('click', event => {
   if (event.target.closest('[data-end-save-all]')) {
     const rows = [...$('importSummary').querySelectorAll('.end-row:not(.is-saved)')];
     const saved = rows.filter(saveEnd).length;
-    if (saved) tell(`已补上 ${saved} 处点墨的结束时间。`);
+    if (saved) tell(`已补上 ${saved} 件突发的结束时间。`);
     return;
   }
   if (event.target.closest('[data-end-model]')) estimateEnds('model');
@@ -1454,7 +1480,7 @@ function onItemChange(event) {
       : next.events.find(e => e.id === card.dataset.itemId);
     const afterTier = updated ? itemTier(updated, card.dataset.kind) : beforeTier;
     const tierChanged = beforeTier !== afterTier;
-    // Changing 点墨/约定 or upgrading between 定日/定期限/定时 moves or updates the badge immediately.
+    // Changing 突发/约定 or upgrading between 定日/定期限/定时 moves or updates the badge immediately.
     commit(next, { render: (input.dataset.field === 'kind' || input.dataset.field === 'personal_day' || tierChanged) ? 'all' : 'none' });
     if (card.dataset.kind === 'task' && ['title', 'estimate_minutes'].includes(input.dataset.field) && !tierChanged) refreshLearned(card);
     if (input.dataset.field === 'title') clearStarterResult(card.querySelector('[data-task-starter]'));
@@ -1648,7 +1674,7 @@ $('addTask').addEventListener('click', () => {
   title.focus(); title.select();
 });
 $('addEvent').addEventListener('click', () => {
-  commit(addEvent(snapshot, { title: '新的点墨' }));
+  commit(addEvent(snapshot, { title: '新的突发事项' }));
   const title = $('eventList').lastElementChild.querySelector('[data-field="title"]');
   title.focus(); title.select();
 });
@@ -2725,7 +2751,7 @@ function diffValue(field, value) {
 }
 function diffMarkup(diff) {
   const ops = diff.operations.filter(op => op.action === 'update' || op.action === 'cancel').map(op => {
-    const kind = op.kind === 'event' ? '点墨' : '截止';
+    const kind = op.kind === 'event' ? '突发' : '截止';
     const rows = op.action === 'cancel' ? '<li><span>状态</span><s>照常</s><i aria-hidden="true">→</i><b>取消</b></li>'
       : Object.entries(op.changes).map(([field, change]) => `<li><span>${DIFF_FIELD[field] || field}</span><s>${escapeHTML(diffValue(field, change.from))}</s><i aria-hidden="true">→</i><b>${escapeHTML(diffValue(field, change.to))}</b></li>`).join('');
     return `<li class="diff-op is-${op.action}"><p><em>${kind}</em><strong>${escapeHTML(op.target_title || op.incoming?.title || '')}</strong>${op.action === 'cancel' ? '<span class="diff-tag">取消</span>' : '<span class="diff-tag">改动</span>'}</p><ul>${rows}</ul></li>`;
@@ -3287,7 +3313,7 @@ $('requestPersist')?.addEventListener('click', async () => {
 });
 
 // ---- 提醒 ---------------------------------------------------------------
-// While the page is open, a reminder pops up `lead` minutes before each 截止 and each 点墨 / 约定
+// While the page is open, a reminder pops up `lead` minutes before each 截止 and each 突发 / 约定
 // start (a system notification when allowed, the page's toast always). A web page cannot wake up
 // once closed, so 加到手机日历 writes the same reminders as calendar alarms the phone keeps.
 const REMIND_KEY = 'sixu.remind';
@@ -3300,7 +3326,7 @@ const fired = new Set(readJSON(FIRED_KEY, []));
 let swRegistration = null;
 const remindBar = document.createElement('div');
 remindBar.className = 'cal-remind';
-const bell = createBellToggle({ offLabel: '提醒我', onLabel: '已开启提醒', label: '截止和点墨开始前提醒我', defaultPressed: remind.on, onChange: toggleRemind });
+const bell = createBellToggle({ offLabel: '提醒我', onLabel: '已开启提醒', label: '截止和突发事项开始前提醒我', defaultPressed: remind.on, onChange: toggleRemind });
 const leadPick = document.createElement('select');
 leadPick.setAttribute('aria-label', '提前多久提醒');
 leadPick.innerHTML = LEADS.map(minutes => `<option value="${minutes}">提前${minutes === 60 ? '1小时' : `${minutes}分钟`}</option>`).join('');
@@ -3309,10 +3335,10 @@ leadPick.addEventListener('change', () => { remind.lead = Number(leadPick.value)
 const icsScope = document.createElement('select');
 icsScope.id = 'icsScope';
 icsScope.setAttribute('aria-label', '导出日历范围');
-icsScope.innerHTML = '<option value="full">完整日程（课表+落笔+点墨与截止）</option><option value="alerts">仅点墨与截止提醒</option>';
+icsScope.innerHTML = '<option value="full">完整日程（课表+落笔+突发与截止）</option><option value="alerts">仅突发与截止提醒</option>';
 const icsButton = Object.assign(document.createElement('button'), { type: 'button', className: 'text-button', id: 'exportIcsBtn', textContent: '加到手机日历' });
 icsButton.addEventListener('click', downloadCalendar);
-const remindNote = Object.assign(document.createElement('p'), { className: 'cal-remind-note', textContent: '页面开着时到点弹出提醒；关掉页面也要提醒，选“完整日程”或“仅点墨与截止”后点“加到手机日历”，即可把课表重复规律与排期一起导入手机日历。' });
+const remindNote = Object.assign(document.createElement('p'), { className: 'cal-remind-note', textContent: '页面开着时到点弹出提醒；关掉页面也要提醒，选“完整日程”或“仅突发与截止”后点“加到手机日历”，即可把课表重复规律与排期一起导入手机日历。' });
 remindBar.append(bell.element, leadPick, icsScope, icsButton, remindNote);
 
 async function toggleRemind(on) {
@@ -3323,7 +3349,7 @@ async function toggleRemind(on) {
     try { await window.Notification.requestPermission(); } catch { /* falls back to the toast */ }
   }
   const allowed = 'Notification' in window && window.Notification.permission === 'granted';
-  tell(allowed ? `已开启：截止和点墨开始前${remind.lead === 60 ? '1小时' : `${remind.lead}分钟`}提醒。` : '浏览器没有允许通知，页面开着时会用提示条提醒；也可以“加到手机日历”。', allowed ? '' : 'warning');
+  tell(allowed ? `已开启：截止和突发事项开始前${remind.lead === 60 ? '1小时' : `${remind.lead}分钟`}提醒。` : '浏览器没有允许通知，页面开着时会用提示条提醒；也可以“加到手机日历”。', allowed ? '' : 'warning');
   remindTick();
 }
 function showReminder(reminder) {
@@ -3354,9 +3380,9 @@ function downloadCalendar() {
     includeRoutines: full,
     includeWork: full,
   });
-  if (!count) return tell(full ? '当前没有可导出的课表、排期、截止或点墨，暂时不用加。' : '接下来60天里没有截止或点墨，暂时不用加。', 'warning');
+  if (!count) return tell(full ? '当前没有可导出的课表、排期、截止或突发，暂时不用加。' : '接下来60天里没有截止或突发，暂时不用加。', 'warning');
   const url = window.URL.createObjectURL(new window.Blob([text], { type: 'text/calendar;charset=utf-8' }));
-  const link = Object.assign(document.createElement('a'), { href: url, download: full ? '司序-完整日程.ics' : '司序-截止与点墨.ics' });
+  const link = Object.assign(document.createElement('a'), { href: url, download: full ? '司序-完整日程.ics' : '司序-截止与落笔.ics' });
   document.body.append(link);
   link.click();
   link.remove();
@@ -3364,7 +3390,7 @@ function downloadCalendar() {
   const parts = [];
   if (breakdown?.routines) parts.push(`${breakdown.routines} 门底色课表`);
   if (breakdown?.work) parts.push(`${breakdown.work} 块落笔排期`);
-  if (breakdown?.events) parts.push(`${breakdown.events} 处点墨/约定`);
+  if (breakdown?.events) parts.push(`${breakdown.events} 件突发/约定`);
   if (breakdown?.deadlines) parts.push(`${breakdown.deadlines} 项截止`);
   tell(`已生成 ${count} 项日历事件（${parts.join('、')}，各带提前${remind.lead === 60 ? '1小时' : `${remind.lead}分钟`}提醒）。打开该 .ics 文件选“全部添加”即可写入手机系统日历。`);
 }
@@ -3655,6 +3681,10 @@ $('focusView')?.addEventListener('submit', event => {
   handleXieyiLogSubmit(logForm);
 });
 document.addEventListener('sixu:route', event => { if (event.detail === 'focus') renderFocusPage(); });
+// 「作画」回到三步里上次停的那一步。
+document.addEventListener('sixu:route', event => {
+  if (['import', 'time', 'calendar'].includes(event.detail) && $('zuohuaTab')) $('zuohuaTab').setAttribute('href', `#/${event.detail}`);
+});
 if (document.documentElement.dataset.current === 'focus') renderFocusPage();
 
 $('calendarView').addEventListener('submit', async event => {
@@ -3785,6 +3815,7 @@ function renderSicePage() {
     profileOpen,
     calibration: readCalibration(storage),
     memory: estimateMemory,
+    feedback: computeLocalFeedback({ snapshot, xieyiState, calibration: readCalibration(storage), profile: userProfile, now: Date.now() }),
     reachHtml: reachCardMarkup({ auth: authSession, reach: siceState.reach, apiBase, busy: siceState.reachBusy, testResult: siceState.reachTest }),
   });
 }

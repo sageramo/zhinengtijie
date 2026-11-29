@@ -319,7 +319,7 @@ function subtractSpans(baseSpans, busySpans) {
 }
 
 /**
- * 从四层工笔结果投影单个四时格的真实余留白与已有底色/点墨提示。
+ * 从四层工笔结果投影单个四时格的真实余留白与已有底色/突发提示。
  */
 export function slotSummary(result, dayStartMs, slot) {
   const s = dayStartMs + slot.startHour * HOUR;
@@ -743,7 +743,7 @@ export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snaps
         <div class="xy-slot-head">
           <span class="xy-slot-name"><strong>${slot.name}</strong><small>${slot.gloss}</small></span>
         </div>
-        ${fixedTags ? `<div class="xy-refs" aria-label="已有底色与点墨">${fixedTags}${moreFixed}</div>` : ''}
+        ${fixedTags ? `<div class="xy-refs" aria-label="已有底色与突发">${fixedTags}${moreFixed}</div>` : ''}
         ${itemRows ? `<ul class="xy-notes">${itemRows}</ul>` : ''}
         <form class="xy-add-form" data-xy-add-form>
           <input type="hidden" name="date" value="${ymd}">
@@ -805,7 +805,7 @@ export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snaps
 
 // ==== 观澜 · 专注与学休（.99）=======================================================================
 // 一页独立的「专注曲线」（.108 起为七日涟漪）：一片平水，每天一处涟漪，砚耕越久圈越阔、圈越多；
-// 闲暇是涟漪下晕开的赭色暖光；上周同日以虚线圈对照。右侧「四周墨痕」每天一点墨，看近二十八天哪些天动了笔。
+// 闲暇是涟漪下晕开的赭色暖光；上周同日以虚线圈对照。右侧「四周墨痕」每天一突发，看近二十八天哪些天动了笔。
 // 时序是山、手札是竹与烟水、青云之志是云，观澜是水，四页各有其象。
 
 const GL_W = 1200;
@@ -907,7 +907,7 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
     <rect width="${GL_W}" height="${GL_H}" filter="url(#glPaper)" pointer-events="none"/>
   </svg>`;
 
-  // 四周墨痕：近二十八天每天一点墨，墨越大越浓砚耕越久；看的是「哪些天动了笔」，与上面的七日涟漪不重复。
+  // 四周墨痕：近二十八天每天一突发，墨越大越浓砚耕越久；看的是「哪些天动了笔」，与上面的七日涟漪不重复。
   const RW = 520;
   const RH = 262;
   const RX0 = 104;

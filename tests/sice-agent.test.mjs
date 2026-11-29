@@ -138,7 +138,8 @@ test('accountMenuMarkup renders the header popover; sicePageMarkup is 省 (校�
   assert.doesNotMatch(page, /具身智能竞赛通知/, 'opportunities live in 研墨 · 待收');
   assert.match(page, /筛到 1 条机会/);
   assert.match(page, /看过的 1 条/);
-  assert.match(page, /还没攒够校准数据/);
+  assert.match(page, /回头看一眼，下周排得更准/);
+  assert.match(page, /记下两次「预估 → 实际」/, 'the empty ruler says how to start');
   assert.match(page, /早上推导/);
   assert.match(page, /data-sice-profile-form/);
   assert.match(page, /学院公告/);
@@ -179,6 +180,7 @@ test('省 · 校准 turns estimate-vs-actual pairs into a per-kind factor and a 
   assert.equal(sum.kinds.find(k => k.kind === '作业').factor, null, 'one pair is not enough for a factor');
   const html = sicePageMarkup({ calibration, memory: { 写作: [90, 40] } });
   assert.match(html, /你做事平均<b>比预想多花 33%<\/b>/);
-  assert.match(html, /class="is-under">\s*<span class="sc-cal-kind">写作/);
-  assert.match(html, /下次同类事建议约 1 小时/);
+  assert.match(html, /class="sc-ruler-row is-under">\s*<text[^>]*class="sc-ruler-kind">写作/);
+  assert.match(html, /<b>写作<\/b>下次建议约 1 小时/);
+  assert.match(html, /\+42%/);
 });

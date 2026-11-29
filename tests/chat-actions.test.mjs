@@ -97,7 +97,7 @@ test('proposalCardMarkup renders confirmable cards for add_items, update_item, f
   assert.match(addHtml, /待确认记入清单（4 项）/);
   assert.match(addHtml, /截止 · 大创PPT/);
   assert.match(addHtml, /个人任务 · 复习高数/);
-  assert.match(addHtml, /点墨 · 主题大课/);
+  assert.match(addHtml, /突发 · 主题大课/);
   assert.match(addHtml, /约定 · 吃火锅/);
   assert.match(addHtml, /data-proposal-adopt="prop-1"/);
   assert.match(addHtml, /本周留白 −5 小时/);

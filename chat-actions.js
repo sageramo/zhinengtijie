@@ -305,7 +305,7 @@ function impactLine(impact) {
   return `<p class="pc-left">确定性校验预览：${parts.join(' · ')}</p>`;
 }
 const PROPOSAL_KINDS = [
-  ['temporary', '点墨', '外部安排，到点必须到场'],
+  ['temporary', '突发', '外部安排，到点必须到场'],
   ['appointment', '约定', '自己或和朋友定的固定时段'],
   ['deadline', '截止', '有明确交付节点的任务'],
   ['personal', '个人任务', '给自己立的弹性待办'],
@@ -331,7 +331,7 @@ export function proposalCardMarkup(proposal, id = '') {
         .join('');
       return `<li class="pc-row is-placed is-switchable" data-prop-item="${index}"><div class="pc-row-main"><b data-prop-title>${badge} · ${esc(item.title)}</b><span>${esc(when)}${extra ? `（${esc(extra)}）` : ''}</span></div><div class="pc-kind-pills" role="group" aria-label="切换归类">${pills}</div></li>`;
     }).join('');
-    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><p class="pc-hint">归类不准可直接点每项下方标签切换（点墨＝到点必到，约定＝自己定，截止＝要交付，个人任务＝弹性待办）。</p>${impactLine(proposal.impact)}<div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">确认记入清单</button><a href="#/calendar" data-agenda-calendar>看画卷</a></div></section>`;
+    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><p class="pc-hint">归类不准可直接点每项下方标签切换（突发＝到点必到，约定＝自己定，截止＝要交付，个人任务＝弹性待办）。</p>${impactLine(proposal.impact)}<div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">确认记入清单</button><a href="#/calendar" data-agenda-calendar>看画卷</a></div></section>`;
   }
   if (proposal.kind === 'update_item') {
     const verb = proposal.action === 'cancel' ? '取消' : proposal.action === 'complete' ? '标记完成' : '改动';

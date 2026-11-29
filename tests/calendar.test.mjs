@@ -35,7 +35,7 @@ test('markup draws each layer, links blocks to their entries and lists conflicts
   assert.match(html, /class="cal-now"/);
   assert.match(html, /class="cal-block cal-appointment[^"]*" data-cal-item="a1" data-cal-layer="event"/);
   assert.match(html, /叠墨 · 对策 <span>1<\/span>/);
-  assert.match(html, /点墨压在底色上<\/strong><span>11月9日 周一<\/span>/);
+  assert.match(html, /突发压在底色上<\/strong><span>11月9日 周一<\/span>/);
   // The card names both items and how long they overlap; the week hatches the same minutes.
   assert.match(html, /class="cx-headline"><b class="cx-who cx-who-temporary">讲座<\/b><span class="cx-and">与<\/span><b class="cx-who cx-who-routine">高等数学<\/b><span class="cx-verb">重叠 <strong>40分钟<\/strong><em>09:00–09:40<\/em>/);
   assert.match(html, /class="cal-overlap"[^>]*><span>叠 40分钟<\/span>/);
@@ -136,7 +136,7 @@ test('weekly scoping excludes conflicts from other weeks and solo view hides the
   const nextWeekHtml = calendarMarkup({ result, start: nextWeek, now: nextWeek, analyzed: true });
   assert.match(nextWeekHtml, /叠墨 · 对策 <span>0<\/span>/);
   assert.match(nextWeekHtml, /这一卷是干净的/);
-  assert.doesNotMatch(nextWeekHtml, /点墨压在底色上/);
+  assert.doesNotMatch(nextWeekHtml, /突发压在底色上/);
   // Solo mode (default on page open) hides .scroll-side and exposes the 解析画卷 toggle button.
   const soloHtml = calendarMarkup({ result, start: monday, now: monday, analyzed: false });
   assert.match(soloHtml, /class="scroll[^"]*is-solo"/);

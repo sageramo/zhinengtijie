@@ -52,11 +52,11 @@ test('the .ics file carries every target with an alarm before it, folded and esc
   assert.equal(count, 3);
   assert.ok(text.startsWith('BEGIN:VCALENDAR\r\n') && text.endsWith('END:VCALENDAR\r\n'));
   assert.equal(text.match(/BEGIN:VEVENT/g).length, 3);
-  assert.match(text, /DTSTART:20261111T010000Z\r\nDTEND:20261111T023000Z\r\nSUMMARY:点墨｜学术讲座/);
+  assert.match(text, /DTSTART:20261111T010000Z\r\nDTEND:20261111T023000Z\r\nSUMMARY:突发｜学术讲座/);
   assert.match(text, /SUMMARY:截止｜课程报告[\s\S]*?TRIGGER;RELATED=END:-PT60M/);
   assert.match(text, /SUMMARY:约定｜和朋友去公园\r\nDESCRIPTION:结束时间未定，先按1小时占位。/);
   const odd = icsCalendar({ tasks: [], events: [{ id: 'x', kind: 'temporary', title: 'A,B;C\n第二行', start_at: '2026-11-11T09:00:00+08:00', end_at: null, status: 'active' }] }, { now: T('2026-11-10T08:00:00+08:00'), lead: 30 });
-  assert.match(odd.text, /SUMMARY:点墨｜A\\,B\\;C\\n第二行/);
+  assert.match(odd.text, /SUMMARY:突发｜A\\,B\\;C\\n第二行/);
   assert.match(text, /TRIGGER:-PT60M/);
   for (const line of text.split('\r\n')) assert.ok(new TextEncoder().encode(line).length <= 75, line);
 });

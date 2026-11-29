@@ -1,7 +1,7 @@
 /**
  * 本周山水: the week drawn as an ink landscape, from the same calendar items as the 画卷.
- * Each day is a peak whose height is how many hours are already taken (底色, 落笔, 点墨, 约定);
- * 留白 rises as cloud between the peaks; 点墨 are ink dots on the ridge at their hour, 截止 are gold
+ * Each day is a peak whose height is how many hours are already taken (底色, 落笔, 突发, 约定);
+ * 留白 rises as cloud between the peaks; 突发 are ink dots on the ridge at their hour, 截止 are gold
  * stars, 叠墨 bleeds 胭脂 into the ridge on its day, and a moon hangs over today. Pure markup:
  * deterministic for the same week, no randomness, so a re-render paints the same mountains.
  */

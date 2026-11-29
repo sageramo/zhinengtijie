@@ -17,11 +17,11 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ 
 const local = value => new Date(value + OFFSET);
 const clock = value => { const d = local(value); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
 const monthDay = value => { const d = local(value); return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`; };
-// On screen the layers use the 书画 names: 底色 routine, 留白 free, 落笔 work and appointments, 点墨 temporary.
-export const LAYER_LABEL = { routine: '底色', temporary: '点墨', work: '落笔', appointment: '落笔·约定', free: '留白', deadline: '截止', start: '开始' };
+// On screen the layers use the 书画 names: 底色 routine, 留白 free, 落笔 work and appointments, 突发 temporary.
+export const LAYER_LABEL = { routine: '底色', temporary: '突发', work: '落笔', appointment: '落笔·约定', free: '留白', deadline: '截止', start: '开始' };
 const TASK_STATE = { time_invalid: '任务时间待核对', scheduled: '已落笔', estimate_undefined: '只标截止', deadline_undefined: '截止未填', free_time_undefined: '留白未设定',
   short: '留白不够', overdue: '已过截止', beyond_horizon: '超出31天', not_attempted: '暂未安排', completed: '已完成', cancelled: '已取消' };
-const CONFLICT_LABEL = { routine_overlap: '底色相叠', temporary_routine_overlap: '点墨压在底色上', temporary_overlap: '两处点墨相叠',
+const CONFLICT_LABEL = { routine_overlap: '底色相叠', temporary_routine_overlap: '突发压在底色上', temporary_overlap: '两件突发相叠',
   appointment_routine_overlap: '约定压在底色上', appointment_overlap: '约定与他事相叠', work_shortage: '留白不够落笔', overdue: '已过截止' };
 
 /** Monday 00:00 Beijing time of the week holding `value` (epoch ms). */
@@ -217,7 +217,7 @@ function plansMarkup(plans, weekConflicts) {
     const m = plan.metrics || {};
     const blocks = (plan.work_blocks || []).slice(0, 3).map(block => `<li>${escape(block.title)} <b>${clock(Date.parse(block.start))}–${clock(Date.parse(block.end))}</b></li>`).join('');
     return `<li class="plan-card"><p class="plan-name">${escape(plan.name)}</p><p class="plan-sum">${escape(plan.summary)}</p>
-      <ul class="plan-metrics"><li><b>${m.remaining_conflicts ?? '–'}</b><span>叠墨</span></li><li><b>${m.skipped_routine_occurrences ?? 0}</b><span>请假</span></li><li><b>${m.kept_temporary_events ?? 0}</b><span>保留点墨</span></li><li><b>${Math.round((m.net_free_minutes || 0) / 60)} 小时</b><span>本周可用</span></li></ul>
+      <ul class="plan-metrics"><li><b>${m.remaining_conflicts ?? '–'}</b><span>叠墨</span></li><li><b>${m.skipped_routine_occurrences ?? 0}</b><span>请假</span></li><li><b>${m.kept_temporary_events ?? 0}</b><span>保留突发</span></li><li><b>${Math.round((m.net_free_minutes || 0) / 60)} 小时</b><span>本周可用</span></li></ul>
       ${blocks ? `<ul class="plan-blocks">${blocks}</ul>` : ''}
       <button type="button" class="plan-apply" data-plan="${index}">采用：${escape(plan.actions.map(action => action.label).join('；'))}</button></li>`;
   }).join('');
@@ -235,7 +235,7 @@ function sideLists(result, weekConflicts, weekUndefined, undo, note, weighs, cha
   if (!conflicts && !undoBar) return `<section class="cal-side-block cx is-clear" aria-labelledby="calConflictHeading"><p class="cx-clear-line"><b id="calConflictHeading">叠墨 · 对策 <span>0</span></b>这一周没有相叠，这一卷是干净的。</p></section>
     ${plansMarkup(plans, weekConflicts)}
     <section class="cal-side-block" aria-labelledby="calUndefinedHeading"><h3 id="calUndefinedHeading">待书 <span>${weekUndefined.length}</span></h3>${undefinedRows ? `<ul>${undefinedRows}</ul>` : '<p>这一周信息都已写清楚。</p>'}</section>`;
-  return `<section class="cal-side-block cx" aria-labelledby="calConflictHeading"><h3 id="calConflictHeading">叠墨 · 对策 <span>${weekConflicts.length}</span></h3>${undoBar}${conflicts ? `<p class="cal-side-note">按规则为这一周每处相叠拟好对策，点一下即采用，画卷随之重算。</p><ol class="cx-list">${conflicts}</ol>` : '<p class="cx-clear">这一周底色、落笔与点墨之间没有相叠，这一卷是干净的。</p>'}</section>
+  return `<section class="cal-side-block cx" aria-labelledby="calConflictHeading"><h3 id="calConflictHeading">叠墨 · 对策 <span>${weekConflicts.length}</span></h3>${undoBar}${conflicts ? `<p class="cal-side-note">按规则为这一周每处相叠拟好对策，点一下即采用，画卷随之重算。</p><ol class="cx-list">${conflicts}</ol>` : '<p class="cx-clear">这一周底色、落笔与突发之间没有相叠，这一卷是干净的。</p>'}</section>
     ${plansMarkup(plans, weekConflicts)}
     <section class="cal-side-block" aria-labelledby="calUndefinedHeading"><h3 id="calUndefinedHeading">待书 <span>${weekUndefined.length}</span></h3>${undefinedRows ? `<ul>${undefinedRows}</ul>` : '<p>这一周信息都已写清楚。</p>'}</section>`;
 }
@@ -266,7 +266,7 @@ export function digestChanges(before, after) {
   if (before.conflicts !== after.conflicts) lines.push({ kind: 'conflict', label: '叠墨', before: `${before.conflicts} 处`, after: `${after.conflicts} 处` });
   for (const [id, item] of Object.entries(before.fixed)) {
     const now = after.fixed[id];
-    if (!now) lines.push({ kind: 'removed', label: `点墨「${item.title}」`, before: `${clock(item.start)}–${clock(item.end)}`, after: '已划掉' });
+    if (!now) lines.push({ kind: 'removed', label: `突发「${item.title}」`, before: `${clock(item.start)}–${clock(item.end)}`, after: '已划掉' });
     else if (now.start !== item.start || now.end !== item.end) lines.push({ kind: 'moved', label: `「${item.title}」`, before: `${monthDay(item.start)} ${clock(item.start)}`, after: `${monthDay(now.start)} ${clock(now.start)}` });
   }
   for (const id of new Set([...Object.keys(before.work), ...Object.keys(after.work)])) {
@@ -441,7 +441,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   const side = result ? sideLists(result, weekConflicts, weekUndefined, undo, note, weighs, changes, plans) : '<section class="cal-side-block"><p>计算完成后，这里列出这一周的叠墨对策、剩余留白和待书。</p></section>';
   const freeMinutes = inWeek.filter(item => item.type === 'free').reduce((sum, item) => sum + (item.end - item.start) / MINUTE, 0);
   const layerButton = (key, name, meaning, value) => `<li><button type="button" class="cal-layer lg-${key}" data-cal-focus="${key}" aria-pressed="${focus === key}"><i aria-hidden="true"></i><strong>${name}</strong><span>${meaning}</span><b>${value}</b></button></li>`;
-  const layerStrip = result ? `<div class="cal-layers"><ul aria-label="四层时间，点一层只看这一层">${layerButton('routine', '底色', '每周照例的课与例会', count('routine'))}${layerButton('free', '留白', '自己支配的时间', `${Math.round(freeMinutes / 60)} 小时`)}${layerButton('work', '落笔', '约定与截止之事', count('work') + count('appointment'))}${layerButton('temporary', '点墨', '临时、突发事项', count('temporary'))}${layerButton('conflict', '叠墨', '两件事相撞', weekConflicts.filter(conflict => conflict.start).length)}</ul><p>${focus ? '再点一次，恢复全部图层' : '点一层，只看这一层'}</p></div>` : '';
+  const layerStrip = result ? `<div class="cal-layers"><ul aria-label="四层时间，点一层只看这一层">${layerButton('routine', '底色', '每周照例的课与例会', count('routine'))}${layerButton('free', '留白', '自己支配的时间', `${Math.round(freeMinutes / 60)} 小时`)}${layerButton('work', '落笔', '约定与截止之事', count('work') + count('appointment'))}${layerButton('temporary', '突发', '临时、突发事项', count('temporary'))}${layerButton('conflict', '叠墨', '两件事相撞', weekConflicts.filter(conflict => conflict.start).length)}</ul><p>${focus ? '再点一次，恢复全部图层' : '点一层，只看这一层'}</p></div>` : '';
   // 本周山水: 工笔 reflects scheduled calendar hours, while 写意 has its own non-conflicting 写意山水 painting.
   const isXieyi = scrollMode === 'xieyi';
   const isYun = scrollMode === 'xingyun';
@@ -469,7 +469,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
     ? '<ul class="cover-legend is-xingyun" aria-label="行云图例"><li class="lg-far">高云 · 学期志</li><li class="lg-mid">中云 · 月志</li><li class="lg-near">低云 · 周志</li><li class="lg-seal">霞云点朱 · 已成</li></ul>'
     : isXieyi
     ? '<ul class="cover-legend is-xieyi" aria-label="手札烟水图例"><li class="lg-bamboo">墨竹 · 本日手札</li><li class="lg-blossom">点朱 · 已印「成」</li><li class="lg-skiff">扁舟 · 今日所在</li><li class="lg-mist">烟波 · 无事留白</li></ul>'
-    : `<ul class="cover-legend" aria-label="山水图例"><li class="lg-peak">近处深色的峰 · 这天排了多少</li><li class="lg-cloud">云 · 留白</li><li class="lg-dot">墨点 · 点墨</li><li class="lg-star">金星 · 截止</li><li class="lg-bleed">朱晕 · 叠墨</li><li class="lg-moon">朱日 · 今天</li><li class="lg-far">淡远山 · 远景，不计时</li>${energy.length ? '<li class="lg-glow">暖光 · 专注时段</li><li class="lg-haze">灰雾 · 精力偏低</li>' : ''}</ul>`;
+    : `<ul class="cover-legend" aria-label="山水图例"><li class="lg-peak">近处深色的峰 · 这天排了多少</li><li class="lg-cloud">云 · 留白</li><li class="lg-dot">墨点 · 突发</li><li class="lg-star">金星 · 截止</li><li class="lg-bleed">朱晕 · 叠墨</li><li class="lg-moon">朱日 · 今天</li><li class="lg-far">淡远山 · 远景，不计时</li>${energy.length ? '<li class="lg-glow">暖光 · 专注时段</li><li class="lg-haze">灰雾 · 精力偏低</li>' : ''}</ul>`;
   const PAGES = [
     { mode: 'gongbi', short: '时序卷 · 精确排期', full: '时序卷（精确排期）' },
     { mode: 'xieyi', short: '手札卷 · 四时轻记', full: '手札卷（四时轻记）' },
