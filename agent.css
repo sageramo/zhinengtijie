@@ -4734,3 +4734,44 @@ html[data-current="import"] [data-page="import"] {
 .account-layer .sc-auth-switch button[aria-pressed="true"] { background: var(--qing); color: #f6f1e6; box-shadow: none; }
 .account-layer .primary-button { border-radius: 4px; background: var(--qing); border-color: var(--qing); color: #f6f1e6; letter-spacing: .14em; }
 .account-layer .hdr-pop-status { background: rgba(44, 106, 104, .08); color: var(--qing-2); }
+
+/* ==== UI .115 · 闭环：研墨的「待收」（收）；司策改为「省」，以校准为主 ============================================= */
+.sc-cal { display: grid; gap: 14px; }
+.sc-cal-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(29, 70, 96, .1); }
+.sc-cal-top h3 { margin: 0 !important; font-size: 1.45rem !important; }
+.sc-cal-head { display: block; margin: 0; font-size: 1.35rem; line-height: 1.5; color: var(--mo); }
+.sc-cal-head b { color: var(--zhu); font-weight: 700; }
+.sc-cal-head span { display: block; margin-top: 4px; font-size: .88rem; color: #6b7781; }
+.sc-cal-head.is-empty { font-size: 1.1rem; }
+.sc-cal-kinds { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.sc-cal-kinds li { display: grid; grid-template-columns: 4em minmax(120px, 1fr) 4.5em minmax(0, 1.4fr); align-items: center; gap: 12px; }
+.sc-cal-kind { font-family: var(--font-kai); font-size: 1rem; letter-spacing: .2em; color: var(--mo); }
+.sc-cal-bar { position: relative; height: 8px; border-radius: 4px; background: rgba(29, 70, 96, .08); }
+.sc-cal-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--qing-2); }
+.sc-cal-bar em { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: rgba(29, 70, 96, .45); }
+.sc-cal-kinds li.is-under .sc-cal-bar i { background: var(--zhu); }
+.sc-cal-kinds li.is-over .sc-cal-bar i { background: var(--zhe); }
+.sc-cal-factor { font-size: 1.05rem; font-weight: 700; color: var(--qing); font-variant-numeric: tabular-nums; }
+.sc-cal-kinds li.is-under .sc-cal-factor { color: var(--zhu); }
+.sc-cal-next { display: grid; font-size: .9rem; color: #4d5a64; }
+.sc-cal-next small { font-size: .78rem; color: #8a949c; }
+.sc-cal-why { margin: 0; padding-top: 10px; border-top: 1px dashed rgba(29, 70, 96, .14); }
+.sc-cal-recent > summary { cursor: pointer; color: var(--qing); font-size: .9rem; list-style: none; }
+.sc-cal-recent > summary::before { content: "＋ "; color: var(--zhu); }
+.sc-cal-recent[open] > summary::before { content: "－ "; }
+.sc-cal-recent ul { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.sc-cal-recent li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 2px; border-bottom: 1px solid rgba(29, 70, 96, .08); font-size: .9rem; }
+.sc-cal-recent em { font-style: normal; color: #6b7781; white-space: nowrap; }
+.sc-cal .sc-report-box { padding: 14px 16px; border-radius: 12px; background: rgba(255, 255, 255, .5); box-shadow: 0 0 0 1px rgba(29, 70, 96, .08); }
+.sc-caught { margin: 0; padding: 10px 14px; border-radius: 8px; background: rgba(29, 70, 96, .05); font-size: .92rem; color: #4d5a64; }
+.sc-caught a { color: var(--qing); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) { .sc-cal-kinds li { grid-template-columns: 3.4em 1fr 4em; } .sc-cal-next { grid-column: 1 / -1; } }
+
+.rail-catch { border-radius: 10px; background: rgba(168, 55, 44, .05); box-shadow: inset 0 0 0 1px rgba(168, 55, 44, .16); padding: 10px 12px; }
+.rail-catch h3 { color: var(--zhu) !important; }
+.catch-item { display: grid; gap: 4px; padding: 8px 0; border-bottom: 1px dashed rgba(168, 55, 44, .18); list-style: none; }
+.catch-item:last-child { border-bottom: 0; }
+.catch-item b { font-family: var(--font-serif); font-size: .92rem; line-height: 1.5; color: var(--mo); }
+.catch-item span { font-size: .78rem; color: #6b7781; }
+.catch-ops { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+.catch-ops .primary-button { padding: 4px 12px; font-size: .82rem; border-radius: 4px; }

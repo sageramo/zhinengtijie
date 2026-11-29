@@ -10,6 +10,7 @@ import {
   accountMenuMarkup,
   sicePageMarkup,
   liangliMarkup,
+  calibrationSummary,
 } from '../sice-agent.js';
 
 const OFFSET = 8 * 3600000;
@@ -112,7 +113,7 @@ test('localSimulateScenarios and localWeeklyReport summarize opportunity costs c
   assert.match(rep.markdown, /# 司序周报/);
 });
 
-test('accountMenuMarkup renders the header popover; sicePageMarkup is 信箱 · 记得 · 巡检 and liangliMarkup carries the goal check (.112)', () => {
+test('accountMenuMarkup renders the header popover; sicePageMarkup is 省 (校准 · 提醒 · 消息 · 记得 · 巡检) and liangliMarkup carries the goal check (.115)', () => {
   const guestClosed = accountMenuMarkup({ auth: null, open: false });
   assert.match(guestClosed, /登录 \/ 同步/);
   assert.doesNotMatch(guestClosed, /id="accountPopover"/);
@@ -132,10 +133,12 @@ test('accountMenuMarkup renders the header popover; sicePageMarkup is 信箱 · 
     ],
     subscriptions: [{ id: 's1', name: '学院公告', url: 'https://example.edu.cn/rss', keywords: ['科研'] }],
   });
-  assert.match(page, /司策 · 替你盯着/);
-  assert.match(page, /新到 1 封/);
-  assert.match(page, /具身智能竞赛通知/);
-  assert.match(page, /看过的 1 封/);
+  assert.match(page, /司策 · 省/);
+  assert.match(page, /暂无新到/, 'the opportunity is not a 司策 message');
+  assert.doesNotMatch(page, /具身智能竞赛通知/, 'opportunities live in 研墨 · 待收');
+  assert.match(page, /筛到 1 条机会/);
+  assert.match(page, /看过的 1 条/);
+  assert.match(page, /还没攒够校准数据/);
   assert.match(page, /早上推导/);
   assert.match(page, /data-sice-profile-form/);
   assert.match(page, /学院公告/);
@@ -159,4 +162,23 @@ test('量力 does not fake certainty offline: no calendar → 待核 with — fo
   const html = liangliMarkup({ simulation: sim });
   assert.match(html, /class="sc-pressure is-idle">待核</);
   assert.match(html, /<em>余下留白<\/em><strong>—<\/strong>/);
+});
+
+test('省 · 校准 turns estimate-vs-actual pairs into a per-kind factor and a next estimate (.115)', () => {
+  const calibration = [
+    { kind: '写作', title: '实验报告', estimated_minutes: 60, actual_minutes: 90 },
+    { kind: '写作', title: '读书心得', estimated_minutes: 30, actual_minutes: 40 },
+    { kind: '作业', title: '电路习题', estimated_minutes: 60, actual_minutes: 45 },
+  ];
+  const sum = calibrationSummary(calibration, { 写作: [90, 40], 作业: [45] });
+  assert.equal(sum.pairs, 3);
+  assert.equal(sum.overall, 1.33);
+  const writing = sum.kinds.find(k => k.kind === '写作');
+  assert.equal(writing.factor, 1.42);
+  assert.equal(writing.suggest, 60);
+  assert.equal(sum.kinds.find(k => k.kind === '作业').factor, null, 'one pair is not enough for a factor');
+  const html = sicePageMarkup({ calibration, memory: { 写作: [90, 40] } });
+  assert.match(html, /你做事平均<b>比预想多花 33%<\/b>/);
+  assert.match(html, /class="is-under">\s*<span class="sc-cal-kind">写作/);
+  assert.match(html, /下次同类事建议约 1 小时/);
 });

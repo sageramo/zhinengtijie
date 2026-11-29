@@ -630,9 +630,12 @@ function renderBadges() {
   }
   const weekClashCount = calendarResult ? visibleConflicts(conflictsInWeek(calendarResult.conflicts, shownWeek()), lightDeadlineIds()).length : 0;
   $('conflictCount').textContent = weekClashCount ? String(weekClashCount) : '';
-  const unreadInbox = siceState.inbox.filter(item => item.status === 'unread').length;
+  const unreadInbox = siceState.inbox.filter(item => item.status === 'unread' && item.kind !== 'opportunity').length;
   const inboxBadge = $('agentInboxCount');
   if (inboxBadge) inboxBadge.textContent = unreadInbox ? String(unreadInbox) : '';
+  const caught = siceState.inbox.filter(item => item.status === 'unread' && item.kind === 'opportunity').length;
+  if ($('catchCount')) $('catchCount').textContent = caught ? String(caught) : '';
+  renderCatch();
 }
 function evidenceMarkup(item) {
   const quotes = item.evidence.filter(entry => entry.origin === 'source_text' && entry.quote).map(entry => `<blockquote>${escapeHTML(entry.quote)}</blockquote>`);
@@ -1073,6 +1076,45 @@ function pushUserTurn(text) {
   $('importSummary').before(turn);
 }
 // ---- 研墨的左栏：导入过的通知与说过的状态（清单里的东西，不是另一套会话） ----------------
+// ---- 收 · 待收（.115）：后台在订阅的学院通知里筛中的机会，收进砚池后走和手贴通知同一条解析管线 ----------
+function catchText(item) {
+  const url = item.payload?.url || item.payload?.suggested_task?.location || '';
+  return [item.title, item.summary?.replace(/^命中关键词：[^。]*。/, ''), url].filter(Boolean).join('\n');
+}
+function renderCatch() {
+  const list = $('railCatch');
+  if (!list) return;
+  const caught = siceState.inbox.filter(item => item.kind === 'opportunity' && item.status === 'unread').slice(0, 12);
+  $('railCatchBlock').hidden = !caught.length;
+  list.innerHTML = caught.map(item => `<li class="catch-item"><b>${escapeHTML(item.title)}</b><span>${escapeHTML(item.payload?.source_name || '订阅的通知源')}${item.payload?.matched?.length ? ` · 命中 ${escapeHTML(item.payload.matched.join('、'))}` : ''}</span><div class="catch-ops"><button type="button" class="primary-button" data-catch-take="${escapeHTML(item.id)}">收进砚池</button><button type="button" class="text-button" data-catch-drop="${escapeHTML(item.id)}">不要</button></div></li>`).join('');
+}
+function resolveCaught(id, action) {
+  const item = siceState.inbox.find(i => i.id === id);
+  if (!item) return null;
+  if (authSession?.token) request(`/api/v3/agent/inbox/${encodeURIComponent(id)}/resolve`, { action }, apiBase, 12000).catch(() => {});
+  item.status = action === 'accept' ? 'accepted' : 'dismissed';
+  writeLocalSice();
+  renderBadges();
+  renderSicePage();
+  return item;
+}
+$('railCatch')?.addEventListener('click', event => {
+  const take = event.target.closest('[data-catch-take]');
+  if (take) {
+    const item = resolveCaught(take.dataset.catchTake, 'accept');
+    if (!item) return;
+    const box = $('noticeText');
+    box.value = catchText(item);
+    box.dispatchEvent(new (box.ownerDocument.defaultView?.Event || Event)('input', { bubbles: true }));
+    setRail(false);
+    box.focus({ preventScroll: true });
+    tell('已收进砚池。确认原文后点「导入」，司序会像手贴的通知一样解析时间、排进画卷。');
+    return;
+  }
+  const drop = event.target.closest('[data-catch-drop]');
+  if (drop) { resolveCaught(drop.dataset.catchDrop, 'dismiss'); tell('已放下这条。'); }
+});
+
 function renderInkRail() {
   if (!$('railSources')) return;
   const sources = snapshot.sources.filter(source => source.kind !== 'timetable').slice().reverse().slice(0, 40);
@@ -3741,6 +3783,8 @@ function renderSicePage() {
     report: siceState.report,
     loading: siceState.loading,
     profileOpen,
+    calibration: readCalibration(storage),
+    memory: estimateMemory,
     reachHtml: reachCardMarkup({ auth: authSession, reach: siceState.reach, apiBase, busy: siceState.reachBusy, testResult: siceState.reachTest }),
   });
 }

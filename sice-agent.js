@@ -433,9 +433,74 @@ function inboxItemMarkup(item) {
   </article>`;
 }
 
+// ---- 省（.115）：回头看实际花了多少时间，校准下次的预估 -------------------------------------------------------
+const CAL_KINDS = ['展示', '填报', '写作', '复习', '作品', '阅读', '作业'];
+const median = values => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+const ratioOf = e => Math.max(0.3, Math.min(4, e.actual_minutes / e.estimated_minutes));
+const validPair = e => e && Number.isFinite(e.estimated_minutes) && Number.isFinite(e.actual_minutes) && e.estimated_minutes >= 5 && e.actual_minutes >= 5;
+
+/** 把「预估 vs 实际」记录汇总成每类事的偏差系数；与 estimate-memory.js 的 calibrationFor 同一口径（中位数，夹在 0.3–4）。 */
+export function calibrationSummary(calibration = [], memory = {}) {
+  const pairs = (Array.isArray(calibration) ? calibration : []).filter(validPair);
+  const overall = pairs.length >= 2 ? Math.round(median(pairs.slice(-12).map(ratioOf)) * 100) / 100 : null;
+  const kinds = CAL_KINDS.map(kind => {
+    const own = pairs.filter(e => e.kind === kind);
+    const actuals = Array.isArray(memory?.[kind]) ? memory[kind].filter(Number.isFinite) : [];
+    const factor = own.length >= 2 ? Math.round(median(own.slice(-12).map(ratioOf)) * 100) / 100 : null;
+    const suggest = actuals.length ? Math.max(15, Math.round(median(actuals) / 15) * 15) : null;
+    return { kind, samples: own.length, factor, actuals: actuals.length, suggest };
+  }).filter(k => k.samples || k.actuals);
+  return { pairs: pairs.length, overall, kinds, recent: pairs.slice(-5).reverse() };
+}
+
+const pctText = factor => {
+  const pct = Math.round((factor - 1) * 100);
+  if (Math.abs(pct) < 8) return '和预想差不多';
+  return pct > 0 ? `比预想多花 ${pct}%` : `比预想少花 ${-pct}%`;
+};
+
+export function calibrationCardMarkup({ calibration = [], memory = {}, report = null, loading = '' } = {}) {
+  const sum = calibrationSummary(calibration, memory);
+  const headline = sum.overall
+    ? `<p class="sc-cal-head">你做事平均<b>${pctText(sum.overall)}</b><span>按最近 ${Math.min(12, sum.pairs)} 次「预估 → 实际」算，×${sum.overall.toFixed(2)}</span></p>`
+    : `<p class="sc-cal-head is-empty">还没攒够校准数据<span>给一件事填上预计时长，做完后在观澜里记下实际砚耕并关联它；两次以后，这里就会告诉你一贯低估还是高估。</span></p>`;
+  const rows = sum.kinds.length
+    ? `<ul class="sc-cal-kinds">${sum.kinds.map(k => {
+        const width = k.factor ? Math.min(100, Math.round((k.factor / 2) * 100)) : 0;
+        return `<li class="${k.factor && k.factor >= 1.15 ? 'is-under' : (k.factor && k.factor <= 0.87 ? 'is-over' : '')}">
+          <span class="sc-cal-kind">${escapeHTML(k.kind)}</span>
+          <span class="sc-cal-bar" aria-hidden="true"><i style="width:${width}%"></i><em></em></span>
+          <span class="sc-cal-factor">${k.factor ? `×${k.factor.toFixed(2)}` : '—'}</span>
+          <span class="sc-cal-next">${k.suggest ? `下次同类事建议约 ${minutesLabel(k.suggest)}` : '再记两次就有建议'}<small>${k.samples ? `${k.samples} 次对照` : ''}${k.samples && k.actuals ? ' · ' : ''}${k.actuals ? `${k.actuals} 次实测` : ''}</small></span>
+        </li>`;
+      }).join('')}</ul>`
+    : '';
+  const recent = sum.recent.length
+    ? `<details class="sc-cal-recent"><summary>最近几次对照</summary><ul>${sum.recent.map(e => `<li><span>${escapeHTML(e.title || e.kind || '一件事')}</span><em>预估 ${minutesLabel(e.estimated_minutes)} → 实际 ${minutesLabel(e.actual_minutes)}</em></li>`).join('')}</ul></details>`
+    : '';
+  const reportBox = report
+    ? `<div class="sc-report-box"><div class="sc-report-head"><strong>${escapeHTML(report.title)}</strong><button type="button" data-sice-copy-report>复制 Markdown</button></div><pre class="sc-report-pre">${escapeHTML(report.markdown)}</pre></div>`
+    : '';
+  return `<section class="sc-card sc-cal" aria-label="省 · 校准">
+    <header class="sc-cal-top">
+      <div><p class="sc-sec-name">校 准</p><h3>预想的时间，和真花的时间</h3></div>
+      <div class="sc-toolbar-btns"><button type="button" data-sice-weekly-report ${loading === 'report' ? 'disabled' : ''}>${loading === 'report' ? '正在写…' : '写本周复盘'}</button></div>
+    </header>
+    ${headline}
+    ${rows}
+    <p class="sc-muted sc-cal-why">这些数字不是摆设：新建同类事项时，司序按你以往的实际耗时建议预估；研墨里核算本周排不排得下时，也会按你的偏差系数复核一遍。</p>
+    ${recent}
+    ${reportBox}
+  </section>`;
+}
+
 /**
- * 「司策」（.112 起）只做一件事：替你盯着。主体是信箱——学院通知里筛出的机会、快到期的事、每周日的复盘；
- * 旁边是它记得的关于你的事，和它替你去看的通知源。拆志向与算取舍已挪到「青云之志」的「量力」里。
+ * 「司策」（.115 起是闭环里的「省」）：校准（预想 vs 实际）为主，提醒、消息（截止 / 今日安排 / 周报）、
+ * 记得的事与通知巡检在下。校园机会属于「收」，在研墨的「待收」；拆志向与算取舍在青云之志的「量力」。
  */
 export function sicePageMarkup({
   auth = null,
@@ -446,22 +511,23 @@ export function sicePageMarkup({
   loading = '',
   profileOpen = false,
   reachHtml = '',
+  calibration = [],
+  memory = {},
 } = {}) {
-  const unread = inbox.filter(i => i.status === 'unread');
-  const read = inbox.filter(i => i.status !== 'unread').slice(0, 8);
+  // 校园机会属于「收」，在研墨的「待收」里；这里只留截止、提醒、今日安排与周报。
+  const messages = inbox.filter(i => i.kind !== 'opportunity');
+  const caught = inbox.filter(i => i.kind === 'opportunity' && i.status === 'unread').length;
+  const unread = messages.filter(i => i.status === 'unread');
+  const read = messages.filter(i => i.status !== 'unread').slice(0, 8);
 
   const watching = auth
-    ? `后台每小时替你看一遍 ${subscriptions.length} 个通知源，每周日 20:00 写好复盘周报，都投进这里。`
-    : '现在只在本机扫描快到期的事。登录后，后台会每小时替你看订阅的学院通知，每周日写好复盘周报，关掉网页也照样进行。';
+    ? `后台每小时替你看一遍 ${subscriptions.length} 个通知源（筛中的放进研墨的「待收」），每周日 20:00 写好复盘。`
+    : '现在只在本机扫描快到期的事。登录后，后台会每小时替你看订阅的学院通知、每周日写好复盘，关掉网页也照样进行。';
 
   const inboxBody = unread.length || read.length
     ? `${unread.length ? `<div class="sc-inbox-list">${unread.map(inboxItemMarkup).join('')}</div>` : '<p class="sc-inbox-clear">新到的都看过了。</p>'}
-       ${read.length ? `<details class="sc-inbox-read"><summary>看过的 ${read.length} 封</summary><div class="sc-inbox-list">${read.map(inboxItemMarkup).join('')}</div></details>` : ''}`
-    : '<p class="xy-empty-hint">信箱还是空的。点「现在巡检」看看最近 48 小时内有没有快到期的事，或者先写一份本周复盘。</p>';
-
-  const reportBox = report
-    ? `<div class="sc-card sc-report-box"><div class="sc-report-head"><strong>${escapeHTML(report.title)}</strong><button type="button" data-sice-copy-report>复制 Markdown</button></div><pre class="sc-report-pre">${escapeHTML(report.markdown)}</pre></div>`
-    : '';
+       ${read.length ? `<details class="sc-inbox-read"><summary>看过的 ${read.length} 条</summary><div class="sc-inbox-list">${read.map(inboxItemMarkup).join('')}</div></details>` : ''}`
+    : '<p class="xy-empty-hint">还没有消息。点「现在巡检」看看最近 48 小时内有没有快到期的事。</p>';
 
   const facts = (profile.memory_facts || []).map(f =>
     `<li class="sc-fact-item"><span>${escapeHTML(f.text)}</span><button type="button" class="xy-del" data-sice-fact-del="${escapeHTML(f.id)}" aria-label="删除记忆">×</button></li>`
@@ -472,24 +538,25 @@ export function sicePageMarkup({
     ? `<ul class="sc-sub-list">${subscriptions.map(s => `<li><div><strong>${escapeHTML(s.name)}</strong><span>${escapeHTML(s.url)}</span><em>${escapeHTML((s.keywords || []).join('、') || '按青云之志自动匹配')} · ${escapeHTML(s.last_status || '待巡检')}</em></div><button type="button" class="xy-del" data-sice-sub-del="${escapeHTML(s.id)}" aria-label="删除订阅">×</button></li>`).join('')}</ul>`
     : '<p class="xy-empty-hint">还没有通知源。可以添加院系公告的 RSS、Atom 或公开通知页链接。</p>';
 
-  return `<section class="sice" aria-label="司策 · 替你盯着">
+  return `<section class="sice" aria-label="司策 · 省">
     <header class="sc-head">
-      <div><p class="sc-eyebrow">司策 · 替你盯着</p><h2>你去忙，通知、截止和复盘我替你看着</h2><p class="sc-sub">${escapeHTML(watching)}</p></div>
+      <div><p class="sc-eyebrow">司策 · 省</p><h2>回头看一眼，下周排得更准</h2><p class="sc-sub">${escapeHTML(watching)}</p></div>
     </header>
 
-    <section class="sc-card sc-inbox" aria-label="信箱">
-      <header class="sc-inbox-top">
-        <div><p class="sc-sec-name">信 箱</p><h3>${unread.length ? `新到 ${unread.length} 封` : '暂无新到'}</h3></div>
-        <div class="sc-toolbar-btns">
-          <button type="button" data-sice-run-now ${loading === 'run-now' ? 'disabled' : ''}>${loading === 'run-now' ? '巡检中…' : '现在巡检'}</button>
-          <button type="button" data-sice-weekly-report ${loading === 'report' ? 'disabled' : ''}>${loading === 'report' ? '正在写…' : '写本周复盘'}</button>
-        </div>
-      </header>
-      ${reportBox}
-      ${inboxBody}
-    </section>
+    ${calibrationCardMarkup({ calibration, memory, report, loading })}
 
     ${reachHtml}
+
+    <section class="sc-card sc-inbox" aria-label="消息">
+      <header class="sc-inbox-top">
+        <div><p class="sc-sec-name">消 息</p><h3>${unread.length ? `新到 ${unread.length} 条` : '暂无新到'}</h3></div>
+        <div class="sc-toolbar-btns">
+          <button type="button" data-sice-run-now ${loading === 'run-now' ? 'disabled' : ''}>${loading === 'run-now' ? '巡检中…' : '现在巡检'}</button>
+        </div>
+      </header>
+      ${caught ? `<p class="sc-caught">后台在学院通知里筛到 ${caught} 条机会，放在<a href="#/import">研墨的「待收」</a>里，收进来就能解析、排进画卷。</p>` : ''}
+      ${inboxBody}
+    </section>
 
     <div class="sc-two-col">
       <section class="sc-card sc-memory" aria-label="它记得的事">

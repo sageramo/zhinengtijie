@@ -147,7 +147,7 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
 test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 → 司策 (笔墨 entry bottom-left in 研墨), 时序｜手札 sits in header, 计算说明 and the header 伴读 button are gone', async t => {
   const app = await boot(t);
   assert.deepEqual(app.all('.page-tabs a').map(tab => [tab.dataset.tab, tab.querySelector('.tab-name').textContent, tab.querySelector('.tab-sub').textContent]),
-    [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休'], ['agent', '司策', '替你盯着']]);
+    [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休'], ['agent', '司策', '复盘与提醒']]);
   assert.equal(app.find('[data-nav-scroll="gongbi"]').textContent, '时序山水');
   assert.equal(app.find('[data-nav-scroll="xieyi"]').textContent, '手札烟水');
   assert.equal(app.find('[data-nav-scroll="xingyun"]').textContent, '青云之志');
@@ -1408,7 +1408,7 @@ test('观澜 is its own page: 案头伴读 opens from it, needs >=60s to log, a 
   assert.match(app.find('.cal-folio-ledger').textContent, /本周 砚耕 35分/);
 });
 
-test('司策 only watches (信箱 · 记得 · 巡检) while 量力 — goal check, rival commitment and adoption — lives on 青云之志 (.112)', async t => {
+test('司策 is 省 (校准 · 消息 · 记得 · 巡检) while 量力 — goal check, rival commitment and adoption — lives on 青云之志 (.112)', async t => {
   const app = await boot(t);
   // Top header keeps login pill, while export/clear sit under #settingsPanel
   assert.ok(app.find('#headerAccount #hdrAccountBtn'));
@@ -1425,8 +1425,8 @@ test('司策 only watches (信箱 · 记得 · 巡检) while 量力 — goal che
 
   app.click('[data-tab="agent"]');
   await settle(60);
-  assert.match(app.find('#siceView .sc-eyebrow').textContent, /司策 · 替你盯着/);
-  assert.ok(app.find('#siceView .sc-inbox'), '信箱 is the main body');
+  assert.match(app.find('#siceView .sc-eyebrow').textContent, /司策 · 省/);
+  assert.ok(app.find('#siceView .sc-cal'), '校准 leads the page');
   assert.equal(app.find('#siceView [data-sice-goal-form]'), null, '拆志向 no longer on 司策');
   assert.equal(app.find('#siceView .sc-brief'), null, 'no duplicate stats strip');
 
@@ -1608,4 +1608,26 @@ test('提醒 on 司策: the calendar subscription and phone push work with the p
   digest.dispatchEvent(new app.window.Event('change', { bubbles: true }));
   await settle(80);
   assert.equal(cloud.digest, false);
+});
+
+test('收 · 待收: an opportunity the backend caught shows in 研墨, and 收进砚池 hands its text to the same import pipeline (.115)', async t => {
+  const inbox = [{ id: 'inb-1', kind: 'opportunity', title: '2026 具身智能挑战赛报名通知', summary: '命中关键词：具身智能。报名截止12月15日18:00，在线提交。', status: 'unread', created_at: '2026-11-30', payload: { url: 'https://ai.example.edu.cn/n/1', source_name: '人工智能学院通知', matched: ['具身智能'] } },
+    { id: 'inb-2', kind: 'deadline_alert', title: '48小时内截止：实验报告', summary: '截止时间 12月01日 23:59', status: 'unread', created_at: '2026-11-30', payload: {} }];
+  const app = await boot(t, { initial: { 'sixu.sice.local.v1': JSON.stringify({ serverRevision: 0, inbox, subscriptions: [], report: null }) } });
+  assert.equal(app.find('#catchCount').textContent, '1', '研墨 carries the caught-opportunity count');
+  assert.equal(app.find('#agentInboxCount').textContent, '1', '司策 keeps only the deadline alert');
+  assert.equal(app.find('#railCatchBlock').hidden, false);
+  assert.match(app.find('#railCatch').textContent, /具身智能挑战赛/);
+  app.click('#railCatch [data-catch-take="inb-1"]');
+  await settle(40);
+  const text = app.find('#noticeText').value;
+  assert.match(text, /2026 具身智能挑战赛报名通知/);
+  assert.match(text, /报名截止12月15日18:00/);
+  assert.match(text, /https:\/\/ai\.example\.edu\.cn\/n\/1/);
+  assert.doesNotMatch(text, /命中关键词/, 'the matching note is not part of the notice');
+  assert.equal(app.find('#railCatchBlock').hidden, true, 'taken, so no longer waiting');
+  assert.equal(app.find('#catchCount').textContent, '');
+  app.click('[data-tab="agent"]');
+  await settle(60);
+  assert.doesNotMatch(app.find('#siceView').textContent, /具身智能挑战赛/);
 });
