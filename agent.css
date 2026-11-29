@@ -4342,3 +4342,6 @@ html[data-current="import"] [data-page="import"] {
 @keyframes gl-foam-in { from { opacity: 0; } to { opacity: 1; } }
 
 .scroll.is-xingyun .cal-board .ss-backdrop { display: none; } /* 行云卷：卷面已有整幅云，不再在三栏背后透一层 */
+/* 画卷三页按钮写全名：时序山水、手札烟水、青云之志；窄屏只留前两字 */
+.tab-scroll-switch button { white-space: nowrap; }
+@media (max-width: 1100px) { .tab-scroll-tail { display: none; } }

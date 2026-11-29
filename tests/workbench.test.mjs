@@ -148,8 +148,9 @@ test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 (笔墨 entry bottom-left
   const app = await boot(t);
   assert.deepEqual(app.all('.page-tabs a').map(tab => [tab.dataset.tab, tab.querySelector('.tab-name').textContent, tab.querySelector('.tab-sub').textContent]),
     [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休']]);
-  assert.equal(app.find('[data-nav-scroll="gongbi"]').textContent, '时序');
-  assert.equal(app.find('[data-nav-scroll="xieyi"]').textContent, '手札');
+  assert.equal(app.find('[data-nav-scroll="gongbi"]').textContent, '时序山水');
+  assert.equal(app.find('[data-nav-scroll="xieyi"]').textContent, '手札烟水');
+  assert.equal(app.find('[data-nav-scroll="xingyun"]').textContent, '青云之志');
   assert.equal(app.find('#openCompanion'), null, '案头伴读 lives on 观澜, not in the header');
   assert.equal(app.find('.ink-suggest'), null, '试一试 suggestion list removed from 研墨');
   assert.equal(app.find('a[href="./algorithm.html"]'), null, '计算说明 removed from navigation');
@@ -1235,7 +1236,7 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   assert.equal(app.window.SixuCalendarFlip.step(1), true);
   await settle(80);
   assert.ok(app.find('.scroll.is-rolled.is-xingyun svg.xingyun'), '行云卷 has its own rolled cover');
-  assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^行云/);
+  assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^青云之志/);
   assert.match(app.find('.cal-folio-index').textContent, /第 3 \/ 3 页/);
   assert.equal(app.window.SixuCalendarFlip.arrows().next, null, 'no page after 行云卷');
   app.click('[data-scroll-open]');
