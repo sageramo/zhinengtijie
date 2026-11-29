@@ -332,7 +332,8 @@ export function localSimulateScenarios({ scenarios = [], result = null, start, n
       const rem = Math.max(0, baseFree - mins);
       const shortfall = free ? Math.max(0, mins - baseFree) : 0;
       const feasible = free ? shortfall === 0 : true;
-      const pressure = !feasible || rem < 180 ? '超载' : (rem < Math.max(360, baseFree / 2) ? '紧凑' : '轻松');
+      // 没有作息数据时无从判断松紧，只标「待核」，不冒充「超载」。
+      const pressure = !free ? '待核' : (!feasible || rem < 180 ? '超载' : (rem < Math.max(360, baseFree / 2) ? '紧凑' : '轻松'));
       return {
         id: sc.id || `sc-${idx + 1}`,
         title: String(sc.title || `方案 ${idx + 1}`),
@@ -344,6 +345,7 @@ export function localSimulateScenarios({ scenarios = [], result = null, start, n
         shortfall_minutes: shortfall,
         new_conflicts_count: 0,
         feasible,
+        offline: !free,
         pressure_level: pressure,
         tradeoff_summary: free
           ? (shortfall > 0 ? `排不下：还差 ${minutesLabel(shortfall)}，余下留白降至 ${minutesLabel(rem)}。` : `可容纳：投入 ${minutesLabel(mins)} 后仍余 ${minutesLabel(rem)}，状态${pressure}。`)
@@ -502,12 +504,14 @@ export function sicePageMarkup({
       </section>`
     : '';
 
+  // 没有砚耕记录时，「志向对齐」不报 100%，免得空白账本看起来像满分。
+  const alignText = fb.study_28d_minutes ? `${fb.goal_alignment_pct}%` : '—';
   const briefStrip = `<section class="sc-brief sc-card" aria-label="近期状态简报">
     <div class="sc-brief-top">
       <div class="sc-brief-metrics">
-        <span><em>近7日砚耕</em><strong>${minutesLabel(fb.study_7d_minutes)}</strong></span>
-        <span><em>四周活跃</em><strong>${fb.active_days_28d} 天</strong></span>
-        <span><em>志向对齐</em><strong class="is-accent">${fb.goal_alignment_pct}%</strong></span>
+        <span><em>近七日砚耕</em><strong>${minutesLabel(fb.study_7d_minutes)}</strong></span>
+        <span><em>四周动笔</em><strong>${fb.active_days_28d} 天</strong></span>
+        <span><em>志向对齐</em><strong class="is-accent">${alignText}</strong></span>
         <span><em>耗时偏差</em><strong>×${fb.optimism_factor}</strong></span>
       </div>
       <div class="sc-toolbar-btns">
@@ -516,22 +520,25 @@ export function sicePageMarkup({
         <button type="button" data-sice-weekly-report ${loading === 'report' ? 'disabled' : ''}>${loading === 'report' ? '生成中…' : '复盘周报'}</button>
       </div>
     </div>
-    ${topRec ? `<p class="sc-brief-note is-${escapeHTML(topRec.level || 'info')}"><strong>${escapeHTML(topRec.title)}</strong> · ${escapeHTML(topRec.detail)}</p>` : ''}
+    ${topRec ? `<p class="sc-brief-note is-${escapeHTML(topRec.level || 'info')}"><i class="sc-seal" aria-hidden="true">批</i><strong>${escapeHTML(topRec.title)}</strong> · ${escapeHTML(topRec.detail)}</p>` : ''}
   </section>`;
 
   let toolHtml = '';
   if (activeTool === 'simulate') {
     const simHtml = simulation
-      ? `<div class="sc-sim-cards">${(simulation.results || []).map(r => `<article class="sc-card sc-sim-card ${r.feasible ? 'is-ok' : 'is-warn'}">
-          <header><strong>${escapeHTML(r.title)}</strong><span class="sc-pressure is-${r.feasible ? 'ok' : 'warn'}">${escapeHTML(r.pressure_level)}</span></header>
+      ? `<div class="sc-sim-cards">${(simulation.results || []).map(r => {
+          const tone = r.offline ? 'idle' : (r.pressure_level === '超载' || !r.feasible ? 'warn' : (r.pressure_level === '紧凑' ? 'tight' : 'ok'));
+          return `<article class="sc-card sc-sim-card ${r.feasible ? 'is-ok' : 'is-warn'}">
+          <header><strong>${escapeHTML(r.title)}</strong><span class="sc-pressure is-${tone}">${escapeHTML(r.pressure_level)}</span></header>
           <p class="sc-sim-sum">${escapeHTML(r.tradeoff_summary)}</p>
           <div class="sc-kpis is-compact">
             <div><em>投入</em><strong>${minutesLabel(r.weekly_minutes)}</strong></div>
-            <div><em>余留白</em><strong>${minutesLabel(r.remaining_free_minutes)}</strong></div>
-            <div><em>最长连续</em><strong>${minutesLabel(r.longest_free_minutes)}</strong></div>
+            <div><em>余留白</em><strong>${r.offline ? '—' : minutesLabel(r.remaining_free_minutes)}</strong></div>
+            <div><em>最长连续</em><strong>${r.offline ? '—' : minutesLabel(r.longest_free_minutes)}</strong></div>
           </div>
           <div class="sc-form-foot"><button type="button" data-sice-adopt-sim="${escapeHTML(r.title)}">定为青云之志</button></div>
-        </article>`).join('')}</div>`
+        </article>`;
+        }).join('')}</div>`
       : '<p class="xy-empty-hint">把犹豫不决的两个承诺并排摆在这里（如「再接竞赛 6h/周」vs「专注科研 4h/周」），司策按你当前的课表与本周真实留白推演时间机会成本。</p>';
 
     toolHtml = `<section class="sc-section">
@@ -576,15 +583,15 @@ export function sicePageMarkup({
 
   return `<section class="sice" aria-label="司策个人管理代理">
     <header class="sc-head">
-      <div><p class="sc-eyebrow">司策 · 参谋与推演</p><h2>拿不准的事先在这里算清，再落入画卷</h2></div>
+      <div><p class="sc-eyebrow">司策 · 参谋与推演</p><h2>拿不准的事先在这里算清，再落入画卷</h2><p class="sc-sub">对照你真实的作息与留白试算，可行了再落笔；所有推演都不会改动画卷。</p></div>
       <button type="button" class="sc-settings-btn" data-sice-settings-toggle aria-expanded="${settingsOpen}">画像与订阅设置</button>
     </header>
     ${settingsDrawer}
     ${briefStrip}
     ${inboxDrawer}
     <div class="sc-stage-switch" role="tablist" aria-label="核心推演工具">
-      <button type="button" class="sc-tab" data-sice-tool="goals" role="tab" aria-selected="${activeTool !== 'simulate'}" aria-pressed="${activeTool !== 'simulate'}">拆志向</button>
-      <button type="button" class="sc-tab" data-sice-tool="simulate" role="tab" aria-selected="${activeTool === 'simulate'}" aria-pressed="${activeTool === 'simulate'}">算取舍</button>
+      <button type="button" class="sc-tab" data-sice-tool="goals" role="tab" aria-selected="${activeTool !== 'simulate'}" aria-pressed="${activeTool !== 'simulate'}"><b>拆志向</b><small>一个长志，拆成四步</small></button>
+      <button type="button" class="sc-tab" data-sice-tool="simulate" role="tab" aria-selected="${activeTool === 'simulate'}" aria-pressed="${activeTool === 'simulate'}"><b>算取舍</b><small>几个承诺，并排试算</small></button>
     </div>
     <div class="sc-body">${toolHtml}</div>
   </section>`;

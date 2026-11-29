@@ -147,3 +147,15 @@ test('accountMenuMarkup and 3-layer sicePageMarkup render header account popover
   assert.match(drawersHtml, /学院公告/);
   assert.match(drawersHtml, /定为青云之志/);
 });
+
+test('司策 does not fake certainty offline: no calendar → 待核 with — for free time, and no 100% alignment on an empty ledger (.111)', () => {
+  const sim = localSimulateScenarios({ scenarios: [{ title: 'A', weekly_hours: 6 }, { title: 'B', weekly_hours: 4 }], result: null, start: MON_MS, now: MON_MS });
+  assert.equal(sim.results[0].offline, true);
+  assert.equal(sim.results[0].pressure_level, '待核');
+  const html = sicePageMarkup({ activeTool: 'simulate', simulation: sim });
+  assert.match(html, /class="sc-pressure is-idle">待核</);
+  assert.match(html, /<em>余留白<\/em><strong>—<\/strong>/);
+  const blank = sicePageMarkup({});
+  assert.match(blank, /<em>志向对齐<\/em><strong class="is-accent">—<\/strong>/);
+  assert.match(blank, /class="sc-seal" aria-hidden="true">批</);
+});

@@ -1,4 +1,4 @@
-Sixu Serif (fonts/SixuSerif-sixu.woff2) is a renamed subset of Source Han Serif SC.
+Sixu Serif (fonts/SixuSerif-core.woff2 and the on-demand slices fonts/SixuSerif-c01…c12.woff2) is a renamed subset of Source Han Serif SC.
 
 Copyright 2017-2022 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
 
