@@ -343,7 +343,7 @@ export function weeklyBrief(items, start, now) {
  * inside each day column on the week's time axis, bandLegend explains them,
  * banner is the 重排卡 above the week, sideTop opens 本周解析 (full width), sideToday heads its right column, alertLabel badges the 解析画卷 button.
  */
-export function calendarMarkup({ result, start, now, loading = false, error = '', undo = '', note = '', changes = [], plans = null, weighs = {}, focus = '', rolled = false, unrolling = false, fresh = false, analyzed = true, curveOpen = false, futureRef = '', listView = false, scrollMode = 'gongbi', xieyiBoard = '', xieyiPainting = '', xieyiCoverMeta = '', xingyunBoard = '', xingyunPainting = '', xingyunCoverMeta = '', weekLedgerBrief = '', focusCurve = '', hiddenDeadlineIds = null, band = null, ribbon = null, energy = [], bandLegend = '', banner = '', sideTop = '', sideToday = '', alertLabel = '' }) {
+export function calendarMarkup({ result, start, now, loading = false, error = '', undo = '', note = '', changes = [], plans = null, weighs = {}, focus = '', rolled = false, unrolling = false, fresh = false, analyzed = true, curveOpen = false, futureRef = '', listView = false, scrollMode = 'gongbi', xieyiBoard = '', xieyiPainting = '', xieyiCoverMeta = '', xingyunBoard = '', xingyunPainting = '', xingyunCoverMeta = '', woyouBoard = '', woyouPainting = '', woyouCoverMeta = '', weekLedgerBrief = '', focusCurve = '', hiddenDeadlineIds = null, band = null, ribbon = null, energy = [], bandLegend = '', banner = '', sideTop = '', sideToday = '', alertLabel = '' }) {
   const weekConflicts = visibleConflicts(conflictsInWeek(result?.conflicts || [], start), hiddenDeadlineIds);
   const weekUndefined = undefinedInWeek(result, start);
   const items = calendarItems(result, start);
@@ -445,9 +445,10 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   // 本周山水: 工笔 reflects scheduled calendar hours, while 写意 has its own non-conflicting 写意山水 painting.
   const isXieyi = scrollMode === 'xieyi';
   const isYun = scrollMode === 'xingyun';
-  const isPaper = isXieyi || isYun; // 手札卷 and 行云卷 need no computed week to open
+  const isWy = scrollMode === 'woyou';
+  const isPaper = isXieyi || isYun || isWy; // 手札卷、行云卷与卧游卷 need no computed week to open
   const painting = result ? shanshuiMarkup({ items: inWeek, start, now, conflicts: weekConflicts, energy, id: rolled ? 'ss-cover' : 'ss-board' }) : '';
-  const activePainting = isYun ? (xingyunPainting || painting) : isXieyi ? (xieyiPainting || painting) : painting;
+  const activePainting = isWy ? (woyouPainting || '') : isYun ? (xingyunPainting || painting) : isXieyi ? (xieyiPainting || painting) : painting;
   const analyzeBadge = !analyzed && (weekConflicts.length || alertLabel) ? `<em class="cal-analyze-badge">${[weekConflicts.length ? `${weekConflicts.length} 处叠墨` : '', alertLabel].filter(Boolean).join(' · ')}</em>` : '';
   const analyzeBtn = `<button type="button" class="cal-analyze-btn${analyzed ? ' is-open' : ''}${weekConflicts.length ? ' has-alert' : ''}" data-cal-analyze aria-expanded="${analyzed}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7M17 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${analyzed ? '回到画卷' : '解析画卷'}</span>${analyzeBadge}</button>`;
   // 本周还可用: the one number the week is for, up in the bar on every view of 画卷: what is left of
@@ -463,9 +464,11 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   const refBtn = futureRef ? `<button type="button" class="cal-ref-btn" data-use-now>自 ${escape(futureRef)} 起排 · 改用现在</button>` : '';
   const viewBtn = result && !rolled && !isPaper ? `<button type="button" class="cal-view-btn" data-cal-view aria-pressed="${listView}">${listView ? '周网格' : '列表'}</button>` : '';
   const rollUpBtn = !rolled && !analyzed && (result || isPaper) ? '<button type="button" class="text-button cal-roll-up" data-scroll-roll>卷起画卷</button>' : '';
-  const coverEyebrow = isYun ? (xingyunCoverMeta ? `青云之志 · ${escape(xingyunCoverMeta)}` : '青云之志') : isXieyi ? (xieyiCoverMeta ? `手札烟水 · ${escape(xieyiCoverMeta)}` : '手札烟水') : '时序山水';
-  const coverTitle = isYun ? '行云舒卷，一志一云' : isXieyi ? '竹影随心，烟波留白' : '峰高是忙，云白是留白';
-  const coverLegend = isYun
+  const coverEyebrow = isWy ? (woyouCoverMeta ? `心向往之 · ${escape(woyouCoverMeta)}` : '心向往之') : isYun ? (xingyunCoverMeta ? `青云之志 · ${escape(xingyunCoverMeta)}` : '青云之志') : isXieyi ? (xieyiCoverMeta ? `手札烟水 · ${escape(xieyiCoverMeta)}` : '手札烟水') : '时序山水';
+  const coverTitle = isWy ? '卧以游之，心向往之' : isYun ? '行云舒卷，一志一云' : isXieyi ? '竹影随心，烟波留白' : '峰高是忙，云白是留白';
+  const coverLegend = isWy
+    ? '<ul class="cover-legend is-woyou" aria-label="卧游图例"><li>作业 · 课程 · 比赛 · 项目 · 去处 · 灵感，随手记下</li><li>加截止 → 时序山水</li><li>开始做 → 手札烟水</li><li>定目标 → 青云之志</li></ul>'
+    : isYun
     ? '<ul class="cover-legend is-xingyun" aria-label="行云图例"><li class="lg-far">高云 · 学期志</li><li class="lg-mid">中云 · 月志</li><li class="lg-near">低云 · 周志</li><li class="lg-seal">霞云点朱 · 已成</li></ul>'
     : isXieyi
     ? '<ul class="cover-legend is-xieyi" aria-label="手札烟水图例"><li class="lg-bamboo">墨竹 · 本日手札</li><li class="lg-blossom">点朱 · 已印「成」</li><li class="lg-skiff">扁舟 · 今日所在</li><li class="lg-mist">烟波 · 无事留白</li></ul>'
@@ -474,6 +477,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
     { mode: 'gongbi', short: '时序卷 · 精确排期', full: '时序卷（精确排期）' },
     { mode: 'xieyi', short: '手札卷 · 四时轻记', full: '手札卷（四时轻记）' },
     { mode: 'xingyun', short: '行云卷 · 周月学期', full: '行云卷（周 · 月 · 学期志）' },
+    { mode: 'woyou', short: '卧游卷 · 心向往之', full: '卧游卷（心向往之）' },
   ];
   const pageIndex = Math.max(0, PAGES.findIndex(page => page.mode === scrollMode));
   const folioPageText = `第 ${pageIndex + 1} / ${PAGES.length} 页 · ${PAGES[pageIndex].full}`;
@@ -490,7 +494,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
       <div class="cover-painting">${activePainting || (error ? `<p class="cover-wait is-error" role="status">${escape(error)}</p>` : '<p class="cover-wait">正在铺开这一周…</p>')}</div>
       ${coverLegend}
       <div class="cover-actions">
-        <button type="button" class="primary-button cover-open" data-scroll-open${!isPaper && !result ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5v14M20 5v14M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>${isYun ? '展开行云卷' : isXieyi ? '展开手札卷' : '展开时序卷'}</button>
+        <button type="button" class="primary-button cover-open" data-scroll-open${!isPaper && !result ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5v14M20 5v14M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>${isWy ? '展开卧游卷' : isYun ? '展开行云卷' : isXieyi ? '展开手札卷' : '展开时序卷'}</button>
         <button type="button" class="cover-analyze" data-cal-analyze aria-expanded="${analyzed}">${analyzed ? '收起本周解析' : `解析画卷${weekConflicts.length ? `（${weekConflicts.length} 处叠墨）` : ''}`}</button>
       </div>
       ${folio}
@@ -511,7 +515,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
         ${analyzeBtn}
       </div>
     </header>`;
-  return `<div class="scroll${rolled ? ' is-rolled' : ''}${rolled && fresh ? ' is-fresh' : ''}${unrolling ? ' is-unrolling' : ''}${analyzed ? ' is-analyzed' : ' is-solo'}${listView ? ' is-list' : ''}${scrollMode === 'xieyi' ? ' is-xieyi' : ''}${isYun ? ' is-xingyun' : ''}">
+  return `<div class="scroll${rolled ? ' is-rolled' : ''}${rolled && fresh ? ' is-fresh' : ''}${unrolling ? ' is-unrolling' : ''}${analyzed ? ' is-analyzed' : ' is-solo'}${listView ? ' is-list' : ''}${scrollMode === 'xieyi' ? ' is-xieyi' : ''}${isYun ? ' is-xingyun' : ''}${isWy ? ' is-woyou' : ''}">
     ${docked ? '' : bar}
     <div class="scroll-body">
       <aside class="scroll-side" aria-label="本周解析"${analyzed ? '' : ' hidden'}>
@@ -527,7 +531,9 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
           ${brief.length ? `<ul class="cal-brief" aria-label="本周提要">${brief.map(line => `<li>${line}</li>`).join('')}</ul>` : ''}
         </div>
       </aside>
-      ${rolled ? cover.replace('<section class="scroll-cover" aria-labelledby="coverHeading">', head => head + bar) : (isYun && xingyunBoard
+      ${rolled ? cover.replace('<section class="scroll-cover" aria-labelledby="coverHeading">', head => head + bar) : (isWy && woyouBoard
+        ? `    <div class="scroll-mount"><div class="cal-board">${docked ? bar : ''}${banner}${woyouBoard}${folio}</div></div>`
+        : isYun && xingyunBoard
         ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${xingyunBoard}${folio}</div></div>`
         : scrollMode === 'xieyi' && xieyiBoard
         ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${xieyiBoard}${folio}</div></div>`

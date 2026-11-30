@@ -2,6 +2,7 @@
  * 写意 · 四时手卷（周/月/学期志 + 晨/午/晡/暮轻记）与学休账卷（砚耕 / 闲暇）。
  * 纯状态变换 + 宣纸水墨 HTML 片段渲染，不绑定 DOM，可独立单测。
  */
+import { normalizeWishes } from './woyou.js';
 import { isRoughPersonalBounds } from './time-state.js';
 
 const DAY = 86400000;
@@ -102,13 +103,13 @@ export function itemTier(item, kind = 'task') {
 }
 
 export function createXieyiState() {
-  return { version: 2, mode: 'gongbi', goalTab: 'week', goals: [], slots: {}, notes: [], logs: [] };
+  return { version: 2, mode: 'gongbi', goalTab: 'week', goals: [], slots: {}, notes: [], logs: [], wishes: [] };
 }
 
 export function normalizeXieyiState(raw) {
   const base = createXieyiState();
   if (!raw || typeof raw !== 'object') return base;
-  if (['gongbi', 'xieyi', 'xingyun'].includes(raw.mode)) base.mode = raw.mode;
+  if (['gongbi', 'xieyi', 'xingyun', 'woyou'].includes(raw.mode)) base.mode = raw.mode;
   if (raw.mode === 'yuanshan' || raw.mode === 'beichen') base.mode = 'xingyun'; // the page's names in .102 / .103
   if (HORIZON_KEYS.has(raw.goalTab)) base.goalTab = raw.goalTab;
   if (raw.slots && typeof raw.slots === 'object' && !Array.isArray(raw.slots)) {
@@ -144,6 +145,7 @@ export function normalizeXieyiState(raw) {
         promotedTaskId: n.promotedTaskId ? String(n.promotedTaskId) : null,
       }));
   }
+  base.wishes = normalizeWishes(raw.wishes); // 卧游 · 心向往之（.122）
   if (Array.isArray(raw.logs)) {
     base.logs = raw.logs
       .filter(l => l && (l.kind === 'study' || l.kind === 'leisure') && Number.isFinite(Number(l.minutes)) && Number(l.minutes) >= 1 && DATE_RE.test(l.date || ''))
@@ -236,7 +238,7 @@ export function periodKeyFor(horizon, weekStartMs) {
 
 export function setScrollMode(state, mode) {
   const page = mode === 'yuanshan' || mode === 'beichen' ? 'xingyun' : mode;
-  return ['gongbi', 'xieyi', 'xingyun'].includes(page) ? { ...state, mode: page } : state;
+  return ['gongbi', 'xieyi', 'xingyun', 'woyou'].includes(page) ? { ...state, mode: page } : state;
 }
 
 export function setGoalTab(state, goalTab) {

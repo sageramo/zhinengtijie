@@ -147,7 +147,7 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
 test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 → 题跋 (笔墨 entry bottom-left in 研墨), 时序｜手札 sits in header, 计算说明 and the header 伴读 button are gone', async t => {
   const app = await boot(t);
   assert.deepEqual(app.all('.page-tabs a').map(tab => [tab.dataset.tab, tab.querySelector('.tab-name').textContent, tab.querySelector('.tab-sub').textContent]),
-    [[undefined, '作画', '三步成画'], ['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休'], ['agent', '题跋', '复盘与提醒']]);
+    [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休'], ['agent', '题跋', '复盘与提醒']]);
   assert.equal(app.find('[data-nav-scroll="gongbi"]').textContent, '时序山水');
   assert.equal(app.find('[data-nav-scroll="xieyi"]').textContent, '手札烟水');
   assert.equal(app.find('[data-nav-scroll="xingyun"]').textContent, '青云之志');
@@ -1239,8 +1239,8 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   await settle(80);
   assert.ok(app.find('.scroll.is-rolled.is-xingyun svg.xingyun'), '行云卷 has its own rolled cover');
   assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^青云之志/);
-  assert.match(app.find('.cal-folio-index').textContent, /第 3 \/ 3 页/);
-  assert.equal(app.window.SixuCalendarFlip.arrows().next, null, 'no page after 行云卷');
+  assert.match(app.find('.cal-folio-index').textContent, /第 3 \/ 4 页/);
+  assert.deepEqual(app.window.SixuCalendarFlip.arrows().next, { label: '卧游卷 · 心向往之', flip: 'woyou', route: 'calendar' }, '卧游卷 is page 4');
   app.click('[data-scroll-open]');
   await settle(60);
   assert.equal(app.all('.ys-col').length, 3, '周志、月志、学期志');
@@ -1699,4 +1699,68 @@ test('研墨 default mode: a goal sentence lands in 青云之志 and a 记一下
   assert.equal(todo.estimate_minutes, null);
   assert.match(app.find('#todoList').textContent, /买牙膏/, 'listed under 点墨 · 待办');
   assert.equal(app.find(`#personalList #item-${todo.id}`), null, 'not a 落笔 card');
+});
+
+test('卧游 · 心向往之 is 画卷 page 4: jot a line, then 加截止 → 时序山水, 开始做 → 手札烟水, 定目标 → 青云之志 (.122)', async t => {
+  const app = await boot(t);
+  app.click('[data-nav-scroll="woyou"]');
+  await settle(80);
+  assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^心向往之/);
+  assert.match(app.find('.cal-folio-index').textContent, /第 4 \/ 4 页/);
+  app.find('#calendarView [data-scroll-open]').click();
+  await settle(80);
+  const jot = async (title, detail = '') => {
+    const form = app.find('#calendarView [data-wy-add]');
+    form.querySelector('input[name="title"]').value = title;
+    if (detail) form.querySelector('textarea[name="detail"]').value = detail;
+    form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+    await settle(60);
+  };
+  await jot('电路实验报告还没交');
+  await jot('想打数学建模比赛');
+  await jot('想学 CS231n');
+  await jot('高数第三章易错点', '泰勒展开记得写余项');
+  const wishes = () => JSON.parse(app.data.get('sixu.xieyi.v1')).wishes;
+  assert.deepEqual(wishes().map(w => w.kind), ['homework', 'contest', 'course', 'note'], 'sorted by itself');
+  const id = title => wishes().find(w => w.title === title).id;
+
+  app.click(`[data-wy-open="${id('电路实验报告还没交')}:deadline"]`);
+  await settle(40);
+  const dl = app.find('[data-wy-form="deadline"]');
+  dl.querySelector('input[name="deadline"]').value = '2026-12-04T18:00';
+  dl.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(80);
+  const task = app.stored().tasks.find(item => item.title === '电路实验报告还没交');
+  assert.equal(task.deadline_at, '2026-12-04T18:00:00+08:00', '落笔 · 截止之事');
+
+  app.click(`[data-wy-open="${id('想学 CS231n')}:start"]`);
+  await settle(40);
+  app.find('[data-wy-form="start"]').dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(80);
+  const todo = app.stored().tasks.find(item => item.title === '想学 CS231n');
+  assert.equal(todo.estimate_minutes, null, '点墨 · 待办 in 手札烟水');
+
+  app.click(`[data-wy-open="${id('想打数学建模比赛')}:goal"]`);
+  await settle(40);
+  app.find('[data-wy-form="goal"]').dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(80);
+  const x = JSON.parse(app.data.get('sixu.xieyi.v1'));
+  assert.ok(x.goals.some(g => g.title === '想打数学建模比赛' && g.horizon === 'term'), '点墨 · 目标 in 青云之志');
+  assert.deepEqual(x.wishes.map(w => w.status), ['scheduled', 'goaled', 'started', 'open']);
+
+  // the 笔记 is pushed to hand when a related thing is arranged in 研墨
+  app.window.location.hash = '#/import';
+  await settle(60);
+  app.find('#noticeText').value = '记一下复习高数第三章';
+  app.submit('#noticeForm');
+  await settle(120);
+  assert.match(app.find('#inkThread').textContent, /卧游里有相关的[\s\S]*高数第三章易错点/);
+});
+
+test('nav: the 毛笔 holds 研墨 and 铺纸; 1–4 are the four 画卷 pages (.122)', async t => {
+  const app = await boot(t);
+  const zuohua = app.find('.page-tabs #zuohuaTab');
+  assert.equal(zuohua.tagName, 'BUTTON');
+  assert.ok(app.find('#zuohuaGroup a[data-tab="import"]') && app.find('#zuohuaGroup a[data-tab="time"]'));
+  assert.deepEqual(app.all('[data-nav-scroll]').map(b => [b.dataset.navScroll, b.dataset.no]), [['gongbi', '1'], ['xieyi', '2'], ['xingyun', '3'], ['woyou', '4']]);
 });

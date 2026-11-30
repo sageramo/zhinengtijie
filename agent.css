@@ -4925,3 +4925,110 @@ html.has-side-nav .workspace { padding-top: 18px; }
 .side-nav:not(.is-open) .side-nav-foot .hdr-account-btn { justify-content: center; padding: 8px 0; }
 .side-nav:not(.is-open) .side-nav-foot .hdr-account-btn span { display: none; }
 @media (prefers-reduced-motion: reduce) { .side-nav, html.has-side-nav [data-app] { transition: none; } }
+
+/* ==== UI .122 · 导航：毛笔「作画」收着研墨与铺纸，1–4 是四幅画卷（时序山水 · 手札烟水 · 青云之志 · 卧游）=========== */
+/* 顶栏（窄屏）：作画是按钮，研墨铺纸照常排开，画卷的四页仍在「画卷」旁边 */
+.page-tabs .tab-zuohua { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-radius: 999px; background: none; font: inherit; color: #6b4a2e; cursor: pointer; white-space: nowrap; }
+.page-tabs .zuohua-group { display: contents; }
+.site-header .page-tabs .zuohua-group .tab-no { display: none; }
+.site-header .tab-scroll-switch button[data-nav-scroll="woyou"] .tab-scroll-tail { display: none; }
+/* 侧栏：作画同导航项一个样子 */
+.side-nav .page-tabs .tab-zuohua { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 8px; border-radius: 8px; color: #3d4650; text-align: left; }
+.side-nav .page-tabs .tab-zuohua:hover { background: rgba(29, 42, 53, .06); }
+.side-nav .page-tabs .tab-zuohua .tab-sub { margin-left: auto; }
+.side-nav:not(.is-open) .page-tabs .tab-zuohua { justify-content: center; padding: 0; }
+html:is([data-current="import"], [data-current="time"], [data-current="items"]) .side-nav .page-tabs .tab-zuohua .tab-glyph { background: var(--zhe, #b8743f); color: #f6f1e6; }
+.side-nav .zuohua-group { display: none; }
+.side-nav .page-tabs.is-zuohua-open .zuohua-group { display: grid; gap: 1px; }
+.side-nav .page-tabs .zuohua-group .tab-no { font-family: var(--font-kai); font-size: .8rem; }
+/* 侧栏：「画卷」一项让位给四页，四页常在，序号 1–4 画在小圆里 */
+.side-nav .page-tabs a[data-tab="calendar"] { display: none; }
+.side-nav .tab-scroll-switch, .side-nav:not(.is-open) .tab-scroll-switch { display: grid; gap: 1px; margin: 4px 0 0; padding: 4px 0 0; border-top: 1px solid rgba(29, 42, 53, .08); }
+.side-nav .tab-scroll-switch button { position: relative; display: flex; align-items: center; gap: 10px; justify-self: stretch; min-height: 38px; padding: 0 8px; border-radius: 8px; color: #3d4650; font-size: .95rem; font-weight: 600; letter-spacing: .08em; }
+.side-nav .tab-scroll-switch button::before { content: attr(data-no); flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(29, 42, 53, .07); color: #6f6659; font-family: var(--font-serif); font-size: .78rem; font-weight: 400; letter-spacing: 0; }
+.side-nav .tab-scroll-switch .tab-scroll-tail { display: inline; color: inherit; }
+html[data-current="calendar"] .side-nav .tab-scroll-switch button[aria-pressed="true"] { background: rgba(29, 42, 53, .09); color: var(--mo, #1e2a35); }
+html[data-current="calendar"] .side-nav .tab-scroll-switch button[aria-pressed="true"]::before { background: var(--qing, #1d4660); color: #f6f1e6; }
+html:not([data-current="calendar"]) .side-nav .tab-scroll-switch button[aria-pressed="true"] { color: #3d4650; background: none; }
+.side-nav:not(.is-open) .tab-scroll-switch button { justify-content: center; padding: 0; font-size: 0; }
+.side-nav:not(.is-open) .tab-scroll-switch button::before { font-size: .78rem; }
+.side-nav:not(.is-open) .tab-scroll-switch .tab-scroll-tail { display: none; }
+
+/* ==== UI .122 · 卧游 · 心向往之（画卷第四卷）================================================================ */
+.wy-board { display: grid; gap: 18px; padding: 8px 4px 12px; font-family: var(--font-serif); color: var(--mo, #1e2a35); }
+.wy-head h2 { margin: 6px 0 0; font-family: var(--font-serif); font-size: clamp(1.4rem, 2.2vw, 1.9rem); font-weight: 700; letter-spacing: .04em; }
+.wy-eyebrow { margin: 0; font-family: var(--font-kai); font-size: .9rem; letter-spacing: .4em; color: var(--zhu, #a8372c); }
+.wy-sub { margin: 8px 0 0; max-width: 46em; font-size: .94rem; line-height: 1.8; color: #4d5a64; }
+.wy-add { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px 12px; align-items: end; padding: 16px 18px; border-radius: 14px; background: rgba(255, 255, 255, .55); box-shadow: 0 0 0 1px rgba(29, 70, 96, .08); }
+.wy-add input, .wy-add select, .wy-add textarea { box-sizing: border-box; width: 100%; padding: 9px 2px; border: 0; border-bottom: 1px solid rgba(29, 70, 96, .28); background: transparent; font-family: var(--font-serif); font-size: 1rem; color: var(--mo, #1e2a35); }
+.wy-add textarea { margin-top: 8px; padding: 8px; border: 1px solid rgba(29, 70, 96, .2); border-radius: 8px; resize: vertical; font-size: .94rem; }
+.wy-add input:focus, .wy-add select:focus, .wy-add textarea:focus { outline: none; border-color: var(--qing, #1d4660); }
+.wy-add select { width: auto; }
+.wy-add .primary-button { border-radius: 4px; background: var(--qing, #1d4660); border-color: var(--qing, #1d4660); color: #f6f1e6; letter-spacing: .14em; padding: 9px 20px; font-family: var(--font-serif); }
+.wy-add-more { grid-column: 1 / -1; }
+.wy-add-more > summary { cursor: pointer; color: var(--qing, #1d4660); font-size: .88rem; list-style: none; }
+.wy-add-more > summary::before { content: "＋ "; color: var(--zhu, #a8372c); }
+.wy-add-more[open] > summary::before { content: "－ "; }
+.wy-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.wy-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid rgba(29, 70, 96, .18); border-radius: 999px; background: rgba(255, 255, 255, .5); color: #4d5a64; font-family: var(--font-serif); font-size: .88rem; letter-spacing: .06em; cursor: pointer; }
+.wy-chip b { font-weight: 400; color: #8a949c; font-variant-numeric: tabular-nums; }
+.wy-chip[aria-pressed="true"] { background: var(--qing, #1d4660); border-color: var(--qing, #1d4660); color: #f6f1e6; }
+.wy-chip[aria-pressed="true"] b { color: rgba(246, 241, 230, .75); }
+.wy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.wy-card { --wy: var(--qing, #1d4660); display: grid; gap: 10px; align-content: start; padding: 14px 16px; border-radius: 14px; background: rgba(255, 255, 255, .62); box-shadow: 0 0 0 1px rgba(29, 70, 96, .08), 0 12px 30px -24px rgba(29, 70, 96, .5); }
+.wy-card.is-homework { --wy: #a8372c; } .wy-card.is-course { --wy: #2c6a68; } .wy-card.is-contest { --wy: #b8743f; }
+.wy-card.is-project { --wy: #1d4660; } .wy-card.is-place { --wy: #5f9a83; } .wy-card.is-note { --wy: #6b5b8a; } .wy-card.is-other { --wy: #7a858d; }
+.wy-card header { display: flex; align-items: center; gap: 10px; }
+.wy-card header strong { flex: 1; font-size: 1.02rem; line-height: 1.5; }
+.wy-seal { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 4px; background: var(--wy); color: #f6f1e6; font-family: var(--font-kai); font-style: normal; font-size: .9rem; transform: rotate(-3deg); }
+.wy-kind { font-family: var(--font-kai); font-size: .8rem; letter-spacing: .1em; color: var(--wy); }
+.wy-detail > summary { cursor: pointer; font-size: .82rem; color: #6b7781; }
+.wy-detail p { margin: 6px 0 0; padding: 8px 10px; border-left: 2px solid var(--wy); background: rgba(29, 70, 96, .03); font-size: .9rem; line-height: 1.7; color: #4d5a64; }
+.wy-links { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.wy-links span { padding: 2px 8px; border-radius: 3px; background: rgba(29, 70, 96, .06); font-size: .78rem; color: #4d5a64; }
+.wy-links span.is-own { background: rgba(44, 106, 104, .12); color: var(--qing-2, #2c6a68); }
+.wy-links span.is-goal { color: var(--zhu, #a8372c); }
+.wy-ops { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wy-ops button:not(.xy-del):not(.text-button) { display: inline-grid; justify-items: center; gap: 0; padding: 5px 10px; border: 1px solid rgba(29, 70, 96, .2); border-radius: 6px; background: rgba(255, 255, 255, .6); color: var(--qing, #1d4660); font-family: var(--font-serif); font-size: .86rem; letter-spacing: .06em; line-height: 1.25; cursor: pointer; }
+.wy-ops button small { font-family: var(--font-kai); font-size: .7rem; color: #8a949c; }
+.wy-ops button:not(.xy-del):not(.text-button):hover { background: #fff; border-color: var(--qing, #1d4660); }
+.wy-ops .xy-del { margin-left: auto; }
+.wy-status { font-style: normal; font-size: .84rem; color: var(--qing-2, #2c6a68); }
+.wy-card.is-done { opacity: .65; }
+.wy-card.is-done header strong { text-decoration: line-through; text-decoration-color: rgba(168, 55, 44, .5); }
+.wy-act-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding-top: 10px; border-top: 1px dashed rgba(29, 70, 96, .16); }
+.wy-act-form label { display: grid; gap: 3px; font-size: .78rem; color: #6b7781; }
+.wy-act-form input, .wy-act-form select { padding: 6px 2px; border: 0; border-bottom: 1px solid rgba(29, 70, 96, .28); background: transparent; font-family: var(--font-serif); font-size: .92rem; color: var(--mo, #1e2a35); }
+.wy-act-form .primary-button { border-radius: 4px; background: var(--qing, #1d4660); border-color: var(--qing, #1d4660); color: #f6f1e6; padding: 7px 14px; font-family: var(--font-serif); letter-spacing: .08em; }
+.wy-done > summary { cursor: pointer; color: #6b7781; font-size: .9rem; margin-bottom: 10px; }
+/* 封面：先借进入页长卷下段的石径与草亭 */
+.wy-scene { position: relative; overflow: hidden; aspect-ratio: 16 / 7; border-radius: 12px; background: #efe9dd; }
+.wy-scene-art { position: absolute; inset: 0; background: url("./assets/landing-below.webp") 50% 92% / cover no-repeat; opacity: .9; }
+.wy-scene-marks { position: absolute; right: 18px; top: 18px; display: grid; gap: 6px; margin: 0; padding: 12px 14px; list-style: none; border-radius: 10px; background: rgba(246, 241, 230, .82); font-family: var(--font-serif); font-size: .9rem; color: var(--mo, #1e2a35); }
+.wy-scene-marks i { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 3px; background: var(--zhu, #a8372c); color: #f6f1e6; font-family: var(--font-kai); font-style: normal; font-size: .76rem; }
+.wy-scene-empty { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); margin: 0; font-family: var(--font-kai); font-size: 1.2rem; letter-spacing: .3em; color: #6b5b4a; white-space: nowrap; }
+.cover-legend.is-woyou li::before { background: var(--zhu, #a8372c); }
+/* 推到手边：研墨回复与笔墨卡片里的「卧游里有相关的」 */
+.wy-handy { margin: 4px 0 10px; padding: 12px 14px; border-radius: 10px; background: rgba(107, 91, 138, .06); box-shadow: inset 0 0 0 1px rgba(107, 91, 138, .18); }
+.wy-handy h4 { margin: 0 0 8px; font-family: var(--font-serif); font-size: .95rem; color: #4b3f66; }
+.wy-handy h4 small { margin-left: 8px; font-family: var(--font-kai); font-weight: 400; font-size: .78rem; color: #8a7fa0; }
+.wy-handy ul { display: grid; gap: 6px; margin: 0 0 6px; padding: 0; list-style: none; }
+.wy-handy li { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-size: .9rem; }
+.wy-handy li i { grid-row: span 2; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 3px; background: #6b5b8a; color: #f6f1e6; font-family: var(--font-kai); font-style: normal; font-size: .74rem; }
+.wy-handy li p { margin: 0; font-size: .84rem; line-height: 1.6; color: #5b5470; }
+.wy-handy a { font-size: .84rem; color: #4b3f66; }
+@media (max-width: 760px) { .wy-add { grid-template-columns: 1fr; } .wy-add select { width: 100%; } }
+
+/* ==== UI .122 · 侧栏四卷写法一致：四字全名（时序山水 · 手札烟水 · 青云之志 · 心向往之）＋ 右侧楷体副题，与作画、观澜、题跋同式 === */
+.tab-scroll-label { white-space: nowrap; }
+.tab-scroll-long { display: none; }
+.side-nav .tab-scroll-switch .tab-scroll-short { display: none; }
+.side-nav .tab-scroll-switch .tab-scroll-long { display: inline; }
+.side-nav .tab-scroll-switch button::after { content: attr(data-sub); margin-left: auto; font-family: var(--font-kai); font-size: .74rem; font-weight: 400; letter-spacing: .04em; color: #998e7e; }
+.side-nav:not(.is-open) .tab-scroll-switch button::after, .side-nav:not(.is-open) .tab-scroll-switch .tab-scroll-label { display: none; }
+.site-header .tab-scroll-switch button[data-nav-scroll="woyou"] .tab-scroll-tail { display: inline; }
+/* 卧游封面换上自己的画：临水草堂、卧榻上半卷山水、远山与小舟（assets/woyou-bg.webp，纸色已调成绢色）*/
+.wy-scene { aspect-ratio: 16 / 8; background: #f2ede2; }
+.wy-scene-art { background: url("./assets/woyou-bg.webp") 0% 50% / cover no-repeat; opacity: 1; }
+.wy-scene-marks { right: 7%; top: 50%; transform: translateY(-50%); padding: 16px 20px; gap: 8px; background: rgba(246, 241, 230, .7); box-shadow: 0 0 0 1px rgba(29, 70, 96, .08); }
+.wy-scene-empty { left: auto; right: 9%; top: 46%; transform: none; font-size: 1.15rem; color: #5b5045; }

@@ -19,6 +19,7 @@ import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorag
 import { addGoal, addNote, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, xingyunBoardMarkup, xingyunCoverMeta, xingyunSceneMarkup } from './xieyi-scroll.js';
 import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
 import { isBlankWorkspace, mergeWorkspaces } from './cloud-merge.js';
+import { addWish, relatedTurnMarkup, removeWish, updateWish, woyouBoardMarkup, woyouCoverMeta, woyouSceneMarkup } from './woyou.js';
 import { AUTH_STORAGE_KEY, PROFILE_STORAGE_KEY, SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, computeLocalFeedback, liangliMarkup, reachCardMarkup, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
 
 /*
@@ -91,8 +92,8 @@ const hasSeenCoverToday = () => {
 // 画卷's resting state is its rolled cover: every entry shows the week as a 山水 first (.99).
 const initialCoverRolled = () => true;
 // 画卷's three pages in book order: 时序卷, 手札卷, 行云卷.
-const SCROLL_PAGES = ['gongbi', 'xieyi', 'xingyun'];
-let rolledByMode = { gongbi: initialCoverRolled(), xieyi: initialCoverRolled(), xingyun: initialCoverRolled() };
+const SCROLL_PAGES = ['gongbi', 'xieyi', 'xingyun', 'woyou'];
+let rolledByMode = { gongbi: initialCoverRolled(), xieyi: initialCoverRolled(), xingyun: initialCoverRolled(), woyou: initialCoverRolled() };
 const isScrollRolled = () => rolledByMode[xieyiState.mode];
 let openLogDate = '';
 let openDurTaskId = '';
@@ -103,7 +104,7 @@ let focusSettings = pruneStates(readFocus(storage), Date.now()); // 专注时段
 let replanState = null; // the 重排卡: { loading, draft } | { error } | { preview, draft, body, range, revision, chosen } | { applied, label, starter }
 let replanClock = null; // the 5-minute start: { left, timer }
 let flipFrom = null; // work-block rectangles before a replan, so the blocks glide to their new places
-let coverPaintedByMode = { gongbi: false, xieyi: false, xingyun: false }; // the 山水 brushes in once per cover, not on every recalculation
+let coverPaintedByMode = { gongbi: false, xieyi: false, xingyun: false, woyou: false }; // the 山水 brushes in once per cover, not on every recalculation
 let unrollTimer = null;
 let parseSequence = 0;
 let lastTaskId = null;
@@ -529,6 +530,9 @@ function renderCalendar() {
     xingyunBoard: isYun ? xingyunBoardMarkup({ state: xieyiState, start: startMs, now: nowMs, snapshot, planHtml: liangliMarkup({ goals: xieyiState.goals || [], decomposition: siceState.decomposition, simulation: siceState.simulation, loading: siceState.loading }) }) : '',
     xingyunPainting: isYun ? xingyunSceneMarkup({ state: xieyiState, start: startMs, now: nowMs, id: rolled ? 'ys-cover' : 'ys-board' }) : '',
     xingyunCoverMeta: isYun ? xingyunCoverMeta(xieyiState, startMs) : '',
+    woyouBoard: xieyiState.mode === 'woyou' ? woyouBoardMarkup({ state: xieyiState, snapshot, now: nowMs, filter: woyouUi.filter, open: woyouUi.open }) : '',
+    woyouPainting: xieyiState.mode === 'woyou' ? woyouSceneMarkup({ state: xieyiState }) : '',
+    woyouCoverMeta: xieyiState.mode === 'woyou' ? woyouCoverMeta(xieyiState) : '',
     weekLedgerBrief: weeklyLedgerBrief(xieyiState, startMs),
     hiddenDeadlineIds,
     band: showBand ? (dayStart, first, last) => bandMarkup(focusSettings, snapshot, dayStart, first, last, pending) : null,
@@ -550,7 +554,7 @@ function renderCalendar() {
     scrollFlipDir = '';
   }
   window.SixuRouter?.refreshArrows?.();
-  if (rolled && (calendarResult || isXieyi || isYun)) coverPaintedByMode[xieyiState.mode] = true;
+  if (rolled && (calendarResult || isXieyi || isYun || xieyiState.mode === 'woyou')) coverPaintedByMode[xieyiState.mode] = true;
   $('calendarView').querySelector('.cal-remind-slot')?.append(remindBar);
   fitCalendar();
   if (flipFrom && calendarResult && !calendarLoading) glideBlocks();
@@ -648,7 +652,8 @@ function evidenceMarkup(item) {
   const notes = item.notes.length ? `<ul>${item.notes.map(note => `<li>${escapeHTML(note)}</li>`).join('')}</ul>` : '';
   const extra = [item.location ? `地点：${escapeHTML(item.location)}` : '', item.materials?.length ? `材料：${escapeHTML(item.materials.join('、'))}` : ''].filter(Boolean).map(text => `<p class="evidence-label">${text}</p>`).join('');
   if (!quotes.length && !edits && !notes && !extra) return '';
-  return `<details class="item-more evidence"><summary>原文依据与提醒</summary>${extra}${quotes.join('')}${edits}${notes}</details>`;
+  const handy = relatedTurnMarkup([item.title], xieyiState.wishes); // 卧游里相关的笔记，推到这件事手边
+  return `<details class="item-more evidence"${handy ? ' data-has-handy' : ''}><summary>原文依据与提醒${handy ? ' · 卧游有相关笔记' : ''}</summary>${handy}${extra}${quotes.join('')}${edits}${notes}</details>`;
 }
 function taskState(task) {
   if (task.status !== 'active') return TASK_STATE[task.status];
@@ -755,7 +760,10 @@ function renderDianmo() {
 }
 document.addEventListener('click', event => {
   const link = event.target.closest('[data-goto-scroll]');
-  if (link && ['gongbi', 'xieyi', 'xingyun'].includes(link.dataset.gotoScroll)) commitXieyi(setScrollMode(xieyiState, link.dataset.gotoScroll));
+  if (link && SCROLL_PAGES.includes(link.dataset.gotoScroll)) {
+    commitXieyi(setScrollMode(xieyiState, link.dataset.gotoScroll));
+    rolledByMode[link.dataset.gotoScroll] = false;
+  }
 });
 
 function renderItems() {
@@ -868,7 +876,8 @@ function importResult(imported) {
     return `<li class="turn-item is-${kind[0]}"><i class="turn-glyph" aria-hidden="true"></i><span class="turn-kind">${kind[1]}</span><strong>${escapeHTML(task.title)}</strong><span class="turn-when"><b>${when}</b><small>${task.deadline_at ? '截止前找留白去做' : '先记下，日期可在笔墨补'}</small></span>${estimate}</li>`;
   };
   const group = (key, title, hint, rows) => rows ? `<section class="turn-group is-${key}"><h4>${title}<small>${hint}</small></h4><ul class="turn-items">${rows}</ul></section>` : '';
-  return `<div class="turn-result" data-turn-result>${group('fixed', '要到场', '占用一段固定时间', events.map(eventRow).join(''))}${group('due', '要完成', '有截止，需要留出做事的时间', tasks.map(taskRow).join(''))}<p class="turn-tally"><strong>已加入 ${parts.join('、') || '0 项'}。</strong>${missing.length ? `${missing.join('、')}还是待书，可以随时补；没补之前它们不会挡住其他事项。` : '时间信息都已写清楚。'}${pending ? ' 预计用时可以不填，只标截止；填了用时，画卷会在截止前为它找留白。' : ''}</p></div>`;
+  const handy = relatedTurnMarkup([...events, ...tasks].map(item => item.title), xieyiState.wishes);
+  return `<div class="turn-result" data-turn-result>${handy}${group('fixed', '要到场', '占用一段固定时间', events.map(eventRow).join(''))}${group('due', '要完成', '有截止，需要留出做事的时间', tasks.map(taskRow).join(''))}<p class="turn-tally"><strong>已加入 ${parts.join('、') || '0 项'}。</strong>${missing.length ? `${missing.join('、')}还是待书，可以随时补；没补之前它们不会挡住其他事项。` : '时间信息都已写清楚。'}${pending ? ' 预计用时可以不填，只标截止；填了用时，画卷会在截止前为它找留白。' : ''}</p></div>`;
 }
 function importSummary(imported) {
   lastImport = imported;
@@ -1951,7 +1960,7 @@ function flipScrollMode(nextMode, dir = '') {
   return true;
 }
 
-const PAGE_LABEL = { gongbi: '时序卷 · 精确排期', xieyi: '手札卷 · 四时轻记', xingyun: '行云卷 · 周月学期' };
+const PAGE_LABEL = { gongbi: '时序卷 · 精确排期', xieyi: '手札卷 · 四时轻记', xingyun: '行云卷 · 周月学期', woyou: '卧游卷 · 心向往之' };
 window.SixuCalendarFlip = {
   arrows() {
     const at = Math.max(0, SCROLL_PAGES.indexOf(xieyiState.mode));
@@ -2416,7 +2425,7 @@ async function runChatAction(text, action) {
     try {
       commitXieyi(addGoal(xieyiState, { horizon: action.horizon, periodKey: periodKeyFor(action.horizon, Date.now()), title: action.title }));
     } catch (error) { return reply(replyMarkup({ text: error.message })); }
-    const html = `<div class="turn-result" data-turn-result><section class="turn-group is-goal"><h4>已立一朵云<small>点墨 · 目标，在青云之志</small></h4><ul class="turn-items"><li class="turn-item is-goal"><i class="turn-glyph" aria-hidden="true"></i><span class="turn-kind">${HORIZON[action.horizon]}</span><strong>${escapeHTML(action.title)}</strong><span class="turn-when"><small>不占时序山水的时段；要落到某天，在青云之志里点「量力」核一核再拆</small></span></li></ul></section></div><p class="inline-links"><a href="#/calendar" data-open-scroll="xingyun">去青云之志看</a></p>`;
+    const html = `<div class="turn-result" data-turn-result><section class="turn-group is-goal"><h4>已立一朵云<small>点墨 · 目标，在青云之志</small></h4><ul class="turn-items"><li class="turn-item is-goal"><i class="turn-glyph" aria-hidden="true"></i><span class="turn-kind">${HORIZON[action.horizon]}</span><strong>${escapeHTML(action.title)}</strong><span class="turn-when"><small>不占时序山水的时段；要落到某天，在青云之志里点「量力」核一核再拆</small></span></li></ul></section></div><p class="inline-links"><a href="#/calendar" data-open-scroll="xingyun">去青云之志看</a></p>${relatedTurnMarkup([action.title], xieyiState.wishes)}`;
     return reply(html, ['这周还剩多少时间？']);
   }
   // 点墨 · 待办 → 手札烟水的「待定」（不定日、不定时）
@@ -2425,7 +2434,7 @@ async function runChatAction(text, action) {
     for (const title of action.items) next = addPersonalTask(next, { title, day: null, estimate_minutes: null });
     commit(next);
     const rows = action.items.map(title => `<li class="turn-item is-todo"><i class="turn-glyph" aria-hidden="true"></i><span class="turn-kind">待办</span><strong>${escapeHTML(title)}</strong><span class="turn-when"><small>还没定哪天 · 在手札烟水的「待定」里，点「落今日」就放进今天</small></span></li>`).join('');
-    const html = `<div class="turn-result" data-turn-result><section class="turn-group is-todo"><h4>已记进手札烟水<small>点墨 · 待办，不占时序山水</small></h4><ul class="turn-items">${rows}</ul></section></div><p class="inline-links"><a href="#/calendar" data-open-scroll="xieyi">去手札烟水看</a></p>`;
+    const html = `<div class="turn-result" data-turn-result><section class="turn-group is-todo"><h4>已记进手札烟水<small>点墨 · 待办，不占时序山水</small></h4><ul class="turn-items">${rows}</ul></section></div><p class="inline-links"><a href="#/calendar" data-open-scroll="xieyi">去手札烟水看</a></p>${relatedTurnMarkup(action.items, xieyiState.wishes)}`;
     return reply(html, []);
   }
   if (action.kind === 'rough-schedule' && Array.isArray(action.items) && action.items.length) {
@@ -2448,7 +2457,7 @@ async function runChatAction(text, action) {
     lastTaskId = createdRows.length === 1 ? createdRows[0].id : null;
     const hasTimed = createdRows.some(r => r.minutes !== null);
     const rowsHtml = createdRows.map(r => `<li class="turn-item is-work"><i class="turn-glyph" aria-hidden="true"></i><span class="turn-kind">手札</span><strong>${escapeHTML(r.title)}</strong><span class="turn-when"><b>${escapeHTML(r.date.slice(5).replace('-', '月'))}日 · ${escapeHTML(SLOT_NAMES[r.slot] || r.slot)}</b><small>${r.minutes !== null ? `预计 ${minutesLabel(r.minutes)} · 已同步排入时序卷` : '轻记 · 留在手札卷，可选填用时'}</small></span></li>`).join('');
-    const html = `<div class="turn-result" data-turn-result><section class="turn-group is-due"><h4>已收入手札卷<small>${hasTimed ? '有预计用时的已同步排入时序卷' : '纯轻记不占用时序卷精密时段'}</small></h4><ul class="turn-items">${rowsHtml}</ul></section><p class="turn-tally"><strong>共记入 ${createdRows.length} 项。</strong>在手札卷点右侧小钟即可按 15分/30分/45分/1小时或自定义时长随时同步进时序卷。</p></div><p class="inline-links"><a href="#/calendar" data-open-scroll="xieyi">去手札卷查看</a>${hasTimed ? '<a href="#/calendar" data-open-scroll="gongbi">看时序卷</a>' : ''}<a href="#/items">去笔墨修改</a></p>`;
+    const html = `<div class="turn-result" data-turn-result><section class="turn-group is-due"><h4>已收入手札卷<small>${hasTimed ? '有预计用时的已同步排入时序卷' : '纯轻记不占用时序卷精密时段'}</small></h4><ul class="turn-items">${rowsHtml}</ul></section><p class="turn-tally"><strong>共记入 ${createdRows.length} 项。</strong>在手札卷点右侧小钟即可按 15分/30分/45分/1小时或自定义时长随时同步进时序卷。</p></div><p class="inline-links"><a href="#/calendar" data-open-scroll="xieyi">去手札卷查看</a>${hasTimed ? '<a href="#/calendar" data-open-scroll="gongbi">看时序卷</a>' : ''}<a href="#/items">去笔墨修改</a></p>${relatedTurnMarkup(createdRows.map(r => r.title), xieyiState.wishes)}`;
     return reply(html, ['这周还剩多少时间？']);
   }
   const { task, byName } = findTask(snapshot, action.phrase, lastTaskId);
@@ -2718,14 +2727,14 @@ $('inkThread').addEventListener('click', event => {
   const openScroll = event.target.closest('[data-open-scroll]');
   if (openScroll) {
     event.preventDefault();
-    const mode = openScroll.dataset.openScroll === 'xieyi' ? 'xieyi' : 'gongbi';
+    const mode = SCROLL_PAGES.includes(openScroll.dataset.openScroll) ? openScroll.dataset.openScroll : 'gongbi';
     if (agendaWeek !== null && agendaWeek !== shownWeek()) {
       calendarWeek = agendaWeek;
       calendarResult = null;
       scheduleCalendar();
     }
     if (xieyiState.mode !== mode) {
-      scrollFlipDir = mode === 'xieyi' ? 'is-flip-next' : 'is-flip-prev';
+      scrollFlipDir = SCROLL_PAGES.indexOf(mode) > SCROLL_PAGES.indexOf(xieyiState.mode) ? 'is-flip-next' : 'is-flip-prev';
       commitXieyi(setScrollMode(xieyiState, mode));
     }
     // 「去手札卷查看」要看的是卷里的事，不是封面：这一跳直接展开卷面。
@@ -2979,6 +2988,76 @@ document.addEventListener('click', event => {
     input.dispatchEvent(new Event('input'));
   }
 });
+// ---- 卧游 · 心向往之（画卷第四卷）：随手记、三个去向、了却与删除 ----------------------------------------------
+const woyouUi = { filter: 'all', open: '' };
+function settleWish(id, patch, message) {
+  commitXieyi(updateWish(xieyiState, id, patch));
+  woyouUi.open = '';
+  renderCalendar();
+  if (message) tell(message);
+}
+$('calendarView').addEventListener('submit', event => {
+  const add = event.target.closest('[data-wy-add]');
+  if (add) {
+    event.preventDefault();
+    const data = new (add.ownerDocument.defaultView?.FormData || FormData)(add);
+    try {
+      commitXieyi(addWish(xieyiState, { title: data.get('title'), kind: String(data.get('kind') || ''), detail: String(data.get('detail') || '') }));
+      woyouUi.filter = 'all';
+      renderCalendar();
+      $('wyTitle')?.focus();
+    } catch (error) { tell(error.message, 'warning'); }
+    return;
+  }
+  const form = event.target.closest('[data-wy-form]');
+  if (!form) return;
+  event.preventDefault();
+  const wish = (xieyiState.wishes || []).find(w => w.id === form.dataset.wyId);
+  if (!wish) return;
+  const data = new (form.ownerDocument.defaultView?.FormData || FormData)(form);
+  const kind = form.dataset.wyForm;
+  try {
+    if (kind === 'deadline') {
+      const local = String(data.get('deadline') || '');
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) throw new Error('截止时间要写到几点。');
+      const estimate = Number(data.get('estimate')) || null;
+      let next = addTask(snapshot, { title: wish.title, deadline_at: `${local}:00+08:00`, estimate_minutes: estimate, notes: ['来自卧游 · 心向往之'] });
+      if (!next.daily_window) next = setDailyWindow(next, DEFAULT_WINDOW);
+      const created = next.tasks[next.tasks.length - 1];
+      commit(next);
+      settleWish(wish.id, { status: 'scheduled', linkId: created?.id || null }, `「${wish.title}」已落进时序山水，截止 ${local.replace('T', ' ')}。`);
+    } else if (kind === 'start') {
+      const which = String(data.get('day') || '');
+      const slot = String(data.get('slot') || 'bu');
+      const day = which === 'today' ? localDate(Date.now()) : which === 'tomorrow' ? localDate(Date.now() + DAY) : null;
+      const next = addPersonalTask(snapshot, { title: wish.title, day, slot: day ? slot : null, estimate_minutes: null });
+      const created = next.tasks[next.tasks.length - 1];
+      if (created && day) xieyiState = normalizeXieyiState(setTaskSlot(xieyiState, created.id, slot));
+      commit(next);
+      settleWish(wish.id, { status: 'started', linkId: created?.id || null }, day ? `「${wish.title}」已记进手札烟水（${which === 'today' ? '今天' : '明天'} · ${SLOT_NAMES[slot] || slot}）。` : `「${wish.title}」已记进手札烟水的「待定」。`);
+    } else if (kind === 'goal') {
+      const horizon = ['week', 'month', 'term'].includes(String(data.get('horizon'))) ? String(data.get('horizon')) : 'month';
+      const next = addGoal(xieyiState, { horizon, periodKey: periodKeyFor(horizon, Date.now()), title: wish.title });
+      const created = next.goals[next.goals.length - 1];
+      xieyiState = normalizeXieyiState(next);
+      settleWish(wish.id, { status: 'goaled', linkId: created?.id || null }, `「${wish.title}」已立在青云之志。`);
+    }
+  } catch (error) { tell(error.message, 'warning'); }
+});
+$('calendarView').addEventListener('click', event => {
+  const filterBtn = event.target.closest('[data-wy-filter]');
+  if (filterBtn) { woyouUi.filter = filterBtn.dataset.wyFilter; woyouUi.open = ''; renderCalendar(); return; }
+  const openBtn = event.target.closest('[data-wy-open]');
+  if (openBtn) { woyouUi.open = woyouUi.open === openBtn.dataset.wyOpen ? '' : openBtn.dataset.wyOpen; renderCalendar(); return; }
+  if (event.target.closest('[data-wy-close]')) { woyouUi.open = ''; renderCalendar(); return; }
+  const doneBtn = event.target.closest('[data-wy-done]');
+  if (doneBtn) { settleWish(doneBtn.dataset.wyDone, { status: 'done' }, '已了却一桩心愿。'); return; }
+  const reopenBtn = event.target.closest('[data-wy-reopen]');
+  if (reopenBtn) { settleWish(reopenBtn.dataset.wyReopen, { status: 'open', linkId: null }, ''); return; }
+  const delBtn = event.target.closest('[data-wy-del]');
+  if (delBtn) { commitXieyi(removeWish(xieyiState, delBtn.dataset.wyDel)); renderCalendar(); }
+});
+
 function syncNavScrollSwitch() {
   const mode = SCROLL_PAGES.includes(xieyiState.mode) ? xieyiState.mode : 'gongbi';
   const wrap = document.querySelector('[data-tab-wrap="calendar"]');
@@ -3003,11 +3082,11 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('sixu:route', event => {
   if (event.detail !== 'calendar') {
-    rolledByMode = { gongbi: true, xieyi: true, xingyun: true };
-    coverPaintedByMode = { gongbi: false, xieyi: false, xingyun: false };
+    rolledByMode = { gongbi: true, xieyi: true, xingyun: true, woyou: true };
+    coverPaintedByMode = { gongbi: false, xieyi: false, xingyun: false, woyou: false };
     return;
   }
-  coverPaintedByMode = { gongbi: false, xieyi: false, xingyun: false }; // paint the 山水 when the page is actually entered, even if it was redrawn off screen
+  coverPaintedByMode = { gongbi: false, xieyi: false, xingyun: false, woyou: false }; // paint the 山水 when the page is actually entered, even if it was redrawn off screen
   window.SixuRouter?.refreshArrows?.();
   if (calendarResult || xieyiState.mode !== 'gongbi') renderCalendar();
   (window.requestAnimationFrame || window.setTimeout)(fitCalendar);
@@ -3777,9 +3856,18 @@ function setSideNavOpen(open, remember = false) {
 placeNav();
 sideNavQuery?.addEventListener?.('change', placeNav);
 
-// 「作画」回到三步里上次停的那一步。
+// 「作画」（毛笔）收着研墨与铺纸：侧栏里点它展开 / 收起这两项（在这两页时自动展开）；顶栏里点它直接去研墨。
+$('zuohuaTab')?.addEventListener('click', () => {
+  const nav = document.querySelector('.page-tabs');
+  if (!document.documentElement.classList.contains('has-side-nav')) { window.SixuRouter?.go('import'); return; }
+  const open = !nav.classList.contains('is-zuohua-open');
+  nav.classList.toggle('is-zuohua-open', open);
+  $('zuohuaTab').setAttribute('aria-expanded', String(open));
+  if (open && !document.documentElement.classList.contains('side-nav-open') && !['import', 'time', 'items'].includes(document.documentElement.dataset.current)) window.SixuRouter?.go('import');
+});
 document.addEventListener('sixu:route', event => {
-  if (['import', 'time', 'calendar'].includes(event.detail) && $('zuohuaTab')) $('zuohuaTab').setAttribute('href', `#/${event.detail}`);
+  const inside = ['import', 'time', 'items'].includes(event.detail);
+  if (inside) { document.querySelector('.page-tabs')?.classList.add('is-zuohua-open'); $('zuohuaTab')?.setAttribute('aria-expanded', 'true'); }
 });
 if (document.documentElement.dataset.current === 'focus') renderFocusPage();
 
