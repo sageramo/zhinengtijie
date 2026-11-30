@@ -193,14 +193,40 @@ export function woyouBoardMarkup({ state, snapshot = null, now = Date.now(), fil
   </section>`;
 }
 
-/** 封面上的画：临水草堂，卧榻上半卷山水，远山小舟（卧游：宗炳老来不能远行，挂画于室，卧以游之）。右侧留白写各类条数。 */
-export function woyouSceneMarkup({ state } = {}) {
-  const live = normalizeWishes(state?.wishes).filter(w => w.status !== 'done');
-  const by = key => live.filter(w => w.kind === key).length;
-  const marks = WISH_KINDS.filter(k => by(k.key)).map(k => `<li><i>${k.seal}</i>${k.name} ${by(k.key)}</li>`).join('');
-  return `<div class="wy-scene" role="img" aria-label="卧游：${live.length} 条心向往之">
+/** 封面上的画：临水草堂，卧榻上半卷山水，远山小舟（卧游：宗炳老来不能远行，挂画于室，卧以游之）。
+ * 右侧留白里一根丝绳，每条心愿挂成一纸竖写的题签：签头是类别小印，落了去处的盖一枚朱印（排 / 札 / 志 / 成）。
+ * 签的高低、长短与微斜由条目自身决定，所以每次打开都是同一幅，加一条就多挂一纸。 */
+const SETTLED_SEAL = { scheduled: '排', started: '札', goaled: '志', done: '成' };
+function hashOf(text) {
+  let h = 2166136261;
+  for (const ch of String(text)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return h;
+}
+export function woyouSceneMarkup({ state, max = 14 } = {}) {
+  const all = normalizeWishes(state?.wishes);
+  const live = all.filter(w => w.status !== 'done');
+  const settledDone = all.filter(w => w.status === 'done');
+  // 先挂没了却的（新的在前），了却的排在后面、淡一些；挂不下的写「另有 N 纸」
+  const hung = [...live.slice().reverse(), ...settledDone.slice().reverse()].slice(0, max);
+  const more = live.length + settledDone.length - hung.length;
+  const n = hung.length;
+  const slips = hung.map((w, i) => {
+    const kind = KIND_OF[w.kind] || KIND_OF.other;
+    const h = hashOf(w.id + w.title);
+    const left = n === 1 ? 64 : 40 + (i * 52) / Math.max(1, n - 1);  // 散布在画面右侧 40%–92%
+    const drop = 6 + (h % 9);                                         // 绳下垂的长度，%
+    const tilt = ((h >> 5) % 7) - 3;                                   // −3°–3°
+    const text = w.title.replace(/\s+/g, '').slice(0, 8);
+    const seal = SETTLED_SEAL[w.status];
+    return `<li class="wy-slip is-${w.kind}${w.status !== 'open' ? ` is-${w.status}` : ''}" style="left:${left.toFixed(1)}%;--drop:${drop}%;--tilt:${tilt}deg" title="${escapeHTML(`${kind.name} · ${w.title}${seal ? ` · ${STATUS_TEXT[w.status]}` : ''}`)}">
+      <i class="wy-slip-cord" aria-hidden="true"></i>
+      <span class="wy-slip-paper"><b class="wy-slip-kind">${kind.seal}</b><span class="wy-slip-text">${escapeHTML(text)}${w.title.replace(/\s+/g, '').length > 8 ? '…' : ''}</span>${seal ? `<em class="wy-slip-seal">${seal}</em>` : ''}</span>
+    </li>`;
+  }).join('');
+  const label = n ? `卧游：挂着 ${live.length} 条心向往之${settledDone.length ? `，已了却 ${settledDone.length} 条` : ''}` : '卧游：还没有心愿';
+  return `<div class="wy-scene" role="img" aria-label="${escapeHTML(label)}">
     <div class="wy-scene-art" aria-hidden="true"></div>
-    ${marks ? `<ul class="wy-scene-marks">${marks}</ul>` : '<p class="wy-scene-empty">一榻一卷，等你写下第一处向往</p>'}
+    ${n ? `<i class="wy-scene-line" aria-hidden="true"></i><ul class="wy-slips" aria-hidden="true">${slips}</ul>${more > 0 ? `<p class="wy-slips-more">另有 ${more} 纸</p>` : ''}` : '<p class="wy-scene-empty">一榻一卷，等你写下第一处向往</p>'}
   </div>`;
 }
 export const woyouCoverMeta = state => {

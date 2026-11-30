@@ -41,3 +41,21 @@ test('the board offers three ways out for every open line and folds the settled 
   assert.match(html, /is-own">清单 · 电路报告/);
   assert.match(html, /已了却 1 条/);
 });
+
+test('the 卧游 cover hangs one vertical slip per wish, seals the settled ones, and never more than it can hold (.123)', async () => {
+  const { woyouSceneMarkup } = await import('../woyou.js');
+  const wishes = [
+    { id: 'a', title: '电路实验报告还没交', kind: 'homework', status: 'open' },
+    { id: 'b', title: '想去杭州西湖看雪', kind: 'place', status: 'goaled' },
+    { id: 'c', title: '想学 CS231n', kind: 'course', status: 'done' },
+  ];
+  const html = woyouSceneMarkup({ state: { wishes } });
+  assert.equal((html.match(/<li class="wy-slip /g) || []).length, 3);
+  assert.match(html, /wy-slip-text">电路实验报告还没…</, "long titles keep to one column of eight");
+  assert.match(html, /is-goaled[\s\S]*?wy-slip-seal">志</);
+  assert.match(html, /aria-label="卧游：挂着 2 条心向往之，已了却 1 条"/);
+  assert.equal(woyouSceneMarkup({ state: { wishes } }), html, 'the same wishes always hang the same way');
+  const many = Array.from({ length: 20 }, (_, i) => ({ id: `w${i}`, title: `心愿${i}`, kind: 'other' }));
+  assert.match(woyouSceneMarkup({ state: { wishes: many } }), /另有 6 纸/);
+  assert.match(woyouSceneMarkup({ state: { wishes: [] } }), /等你写下第一处向往/);
+});

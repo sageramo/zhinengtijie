@@ -631,11 +631,12 @@ function renderBadges() {
   if (pillCountEl) pillCountEl.textContent = count ? ` · ${count}待书` : '';
   const summaryNote = $('itemsSummaryNote');
   if (summaryNote) {
-    const activeTasks = snapshot.tasks.filter(t => t.status === 'active').length;
-    const activeEvents = snapshot.events.filter(e => e.status === 'active').length;
-    summaryNote.textContent = (activeTasks + activeEvents) > 0
-      ? `落笔 ${activeTasks + activeEvents} 件 · 点墨 ${snapshot.tasks.filter(t => t.status === 'active' && isPersonal(t) && t.estimate_minutes === null).length + (xieyiState.goals || []).filter(g => !g.done).length} 处`
-      : '查看与管理导入事项';
+    // 与笔墨两卷同一口径：落笔 = 定了时间的（约定、突发、截止之事、填了用时的个人任务）；点墨 = 没填用时的个人待办 + 未成的目标。
+    const live = snapshot.tasks.filter(t => t.status === 'active');
+    const todos = live.filter(t => isPersonal(t) && t.estimate_minutes === null).length;
+    const luobi = live.length - todos + snapshot.events.filter(e => e.status === 'active').length;
+    const dianmo = todos + (xieyiState.goals || []).filter(g => !g.done).length;
+    summaryNote.textContent = luobi + dianmo > 0 ? `落笔 ${luobi} 件 · 点墨 ${dianmo} 件` : '查看与管理导入事项';
   }
   const weekClashCount = calendarResult ? visibleConflicts(conflictsInWeek(calendarResult.conflicts, shownWeek()), lightDeadlineIds()).length : 0;
   $('conflictCount').textContent = weekClashCount ? String(weekClashCount) : '';

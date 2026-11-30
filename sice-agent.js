@@ -537,6 +537,28 @@ function kindRuler(summary) {
   </svg>`;
 }
 
+/** 周报的 Markdown 只用到标题、条目与加粗，这里就地排成段落，不再整块等宽字。 */
+function markdownLite(md) {
+  const lines = String(md || '').split('\n');
+  const out = [];
+  let list = false;
+  const inline = text => escapeHTML(text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (/^-\s+/.test(line)) {
+      if (!list) { out.push('<ul>'); list = true; }
+      out.push(`<li>${inline(line.replace(/^-\s+/, ''))}</li>`);
+      continue;
+    }
+    if (list) { out.push('</ul>'); list = false; }
+    if (!line || /^#\s/.test(line)) continue; // 一级标题已在卡片标题里
+    if (/^##\s/.test(line)) out.push(`<h4>${inline(line.replace(/^##\s+/, ''))}</h4>`);
+    else out.push(`<p>${inline(line)}</p>`);
+  }
+  if (list) out.push('</ul>');
+  return out.join('');
+}
+
 export function sicePageMarkup({
   auth = null,
   profile = createProfile(),
@@ -571,8 +593,8 @@ export function sicePageMarkup({
     ? `<details class="sc-cal-recent"><summary>最近几次对照</summary><ul>${sum.recent.map(e => `<li><span>${escapeHTML(e.title || e.kind || '一件事')}</span><em>预估 ${minutesLabel(e.estimated_minutes)} → 实际 ${minutesLabel(e.actual_minutes)}</em></li>`).join('')}</ul></details>`
     : '';
   const reportBox = report
-    ? `<section class="sc-card sc-report-box" aria-label="本周复盘"><div class="sc-report-head"><strong>${escapeHTML(report.title)}</strong><button type="button" data-sice-copy-report>复制 Markdown</button></div><pre class="sc-report-pre">${escapeHTML(report.markdown)}</pre></section>`
-    : '';
+    ? `<section class="sc-card sc-report-box" aria-label="本周复盘"><div class="sc-report-head"><div><p class="sc-sec-name">复 盘</p><strong>${escapeHTML(report.title)}</strong></div><div class="sc-report-ops"><button type="button" data-sice-weekly-report ${loading === 'report' ? 'disabled' : ''}>${loading === 'report' ? '正在写…' : '重写'}</button><button type="button" data-sice-copy-report>复制</button></div></div><div class="sc-report-body">${markdownLite(report.markdown)}</div></section>`
+    : `<section class="sc-card sc-report-box is-empty" aria-label="本周复盘"><div class="sc-report-head"><div><p class="sc-sec-name">复 盘</p><strong>这周还没写复盘</strong></div></div><p class="sc-muted">按观澜里的砚耕、清单的完成情况和预估偏差写一份，指出下周该先保哪一块时间。登录后每周日 20:00 会自动写好。</p><div class="sc-report-ops"><button type="button" class="primary-button" data-sice-weekly-report ${loading === 'report' ? 'disabled' : ''}>${loading === 'report' ? '正在写…' : '写本周复盘'}</button></div></section>`;
 
   const timeline = unread.length || read.length
     ? `<ol class="sc-timeline">${unread.map(inboxItemMarkup).join('')}</ol>${read.length ? `<details class="sc-inbox-read"><summary>看过的 ${read.length} 条</summary><ol class="sc-timeline is-read">${read.map(inboxItemMarkup).join('')}</ol></details>` : ''}`
@@ -586,31 +608,36 @@ export function sicePageMarkup({
     ? `<ul class="sc-sub-list">${subscriptions.map(s => `<li><div><strong>${escapeHTML(s.name)}</strong><span>${escapeHTML(s.url)}</span><em>${escapeHTML((s.keywords || []).join('、') || '按青云之志自动匹配')} · ${escapeHTML(s.last_status || '待巡检')}</em></div><button type="button" class="xy-del" data-sice-sub-del="${escapeHTML(s.id)}" aria-label="删除订阅">×</button></li>`).join('')}</ul>`
     : '<p class="xy-empty-hint">还没有通知源。添加院系公告的 RSS、Atom 或公开通知页，筛中的会放进研墨的「待收」。</p>';
 
-  return `<section class="sice" aria-label="题跋 · 复盘与提醒">
-    <section class="sc-hero sc-cal" aria-label="省 · 校准">
-      <div class="sc-hero-text">
-        <p class="sc-eyebrow">题跋 · 复盘与提醒</p>
-        ${headline}
-        ${kpis}
+  // 校准：有数据时是一整节（一句话 + 一把尺）；没数据时只在侧栏留一张小卡说怎么开始，不占页首。
+  const calHas = Boolean(sum.overall);
+  const calSection = `<section class="sc-card sc-cal${calHas ? '' : ' is-empty'}" aria-label="校准 · 预想与实际">
+      <div class="sc-cal-text">
+        <p class="sc-sec-name">校 准</p>
+        ${calHas ? `<h3 class="sc-hero-title">你做事平均<b>${pctText(sum.overall)}</b></h3><p class="sc-hero-sub">按最近 ${Math.min(12, sum.pairs)} 次「预估 → 实际」量出来的；新建同类事时，司序会照这个节奏建议预估。</p>` : '<h3>预想的时间，和真花的时间</h3><p class="sc-muted">给一件事填上预计时长，做完在观澜里记下实际砚耕并关联它。攒够两次，这里就会告诉你一贯低估还是高估。</p>'}
         ${kindLines ? `<ul class="sc-hero-next">${kindLines}</ul>` : ''}
-        <div class="sc-hero-ops">
-          <button type="button" class="primary-button" data-sice-weekly-report ${loading === 'report' ? 'disabled' : ''}>${loading === 'report' ? '正在写…' : '写本周复盘'}</button>
-          <button type="button" data-sice-run-now ${loading === 'run-now' ? 'disabled' : ''}>${loading === 'run-now' ? '巡检中…' : '现在巡检'}</button>
-        </div>
         ${recent}
       </div>
       <figure class="sc-hero-figure"><figcaption>预想与实际 · 一把尺</figcaption>${kindRuler(sum)}</figure>
-    </section>
-
-    ${reportBox}
+    </section>`;
+  const title = unread.length ? `有 ${unread.length} 条要留意` : '回头看一眼，下周排得更准';
+  return `<section class="sice" aria-label="题跋 · 复盘与提醒">
+    <header class="sc-head sc-head-lite">
+      <div><p class="sc-eyebrow">题跋 · 复盘与提醒</p><h2>${title}</h2></div>
+      ${kpis}
+    </header>
 
     <div class="sc-body-cols">
-      <section class="sc-card sc-inbox" aria-label="消息">
-        <header class="sc-col-head"><p class="sc-sec-name">消 息</p><h3>${unread.length ? `新到 ${unread.length} 条` : '暂无新到'}</h3></header>
-        ${caught ? `<p class="sc-caught">后台在学院通知里筛到 ${caught} 条机会，放在<a href="#/import">研墨的「待收」</a>里，收进来就能解析、排进画卷。</p>` : ''}
-        ${timeline}
-      </section>
+      <div class="sc-main">
+        <section class="sc-card sc-inbox" aria-label="消息">
+          <header class="sc-col-head"><div><p class="sc-sec-name">消 息</p><h3>${unread.length ? `新到 ${unread.length} 条` : '暂无新到'}</h3></div><button type="button" class="sc-col-op" data-sice-run-now ${loading === 'run-now' ? 'disabled' : ''}>${loading === 'run-now' ? '巡检中…' : '现在巡检'}</button></header>
+          ${caught ? `<p class="sc-caught">后台在学院通知里筛到 ${caught} 条机会，放在<a href="#/import">研墨的「待收」</a>里，收进来就能解析、排进画卷。</p>` : ''}
+          ${timeline}
+        </section>
+        ${reportBox}
+        ${calHas ? calSection : ''}
+      </div>
       <aside class="sc-side">
+        ${calHas ? '' : calSection}
         ${reachHtml}
         <section class="sc-card sc-memory" aria-label="它记得的事">
           <p class="sc-sec-name">记 得</p>

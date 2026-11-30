@@ -5032,3 +5032,68 @@ html:not([data-current="calendar"]) .side-nav .tab-scroll-switch button[aria-pre
 .wy-scene-art { background: url("./assets/woyou-bg.webp") 0% 50% / cover no-repeat; opacity: 1; }
 .wy-scene-marks { right: 7%; top: 50%; transform: translateY(-50%); padding: 16px 20px; gap: 8px; background: rgba(246, 241, 230, .7); box-shadow: 0 0 0 1px rgba(29, 70, 96, .08); }
 .wy-scene-empty { left: auto; right: 9%; top: 46%; transform: none; font-size: 1.15rem; color: #5b5045; }
+
+/* ==== UI .123 · 时序山水：底色 / 留白 / 落笔 / 突发 / 叠墨 这排图层说明移到周网格下面，一进来先看到整周 ======= */
+.cal-layers.is-below { margin: 14px 0 4px; padding-top: 12px; border-top: 1px solid rgba(29, 42, 53, .08); }
+
+/* ==== UI .123 · 卧游封面：每条心愿挂成一纸竖写题签，挂在画面右侧留白的一根丝绳上 ================================= */
+.wy-scene-marks { display: none; }
+.wy-scene-line { position: absolute; left: 36%; right: 4%; top: 9%; height: 1px; background: linear-gradient(90deg, transparent, rgba(110, 86, 60, .55) 6%, rgba(110, 86, 60, .55) 94%, transparent); transform: rotate(-1.2deg); transform-origin: left center; }
+.wy-slips { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.wy-slip { --wy: #7a858d; position: absolute; top: 9%; display: flex; flex-direction: column; align-items: center; transform: translateX(-50%) rotate(var(--tilt, 0deg)); transform-origin: top center; animation: wy-sway 7s ease-in-out infinite alternate; animation-delay: calc(var(--tilt, 0deg) / 1deg * -0.9s); }
+.wy-slip.is-homework { --wy: #a8372c; } .wy-slip.is-course { --wy: #2c6a68; } .wy-slip.is-contest { --wy: #b8743f; }
+.wy-slip.is-project { --wy: #1d4660; } .wy-slip.is-place { --wy: #5f9a83; } .wy-slip.is-note { --wy: #6b5b8a; }
+.wy-slip-cord { display: block; width: 1px; height: calc(var(--drop, 8%) * 4); min-height: 14px; max-height: 70px; background: rgba(110, 86, 60, .5); }
+.wy-slip-paper { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px 10px; border-radius: 2px; background: linear-gradient(180deg, #fbf8f1, #f1ebdf); box-shadow: 0 0 0 1px rgba(110, 86, 60, .18), 0 10px 18px -12px rgba(60, 40, 20, .55); border-top: 3px solid var(--wy); }
+.wy-slip-kind { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 2px; background: var(--wy); color: #f6f1e6; font-family: var(--font-kai); font-weight: 400; font-size: .72rem; }
+.wy-slip-text { writing-mode: vertical-rl; font-family: var(--font-kai); font-size: clamp(.86rem, 1.15vw, 1.05rem); letter-spacing: .14em; color: #2f3a42; line-height: 1.2; max-height: 11em; }
+.wy-slip-seal { position: absolute; right: -9px; bottom: 14px; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 3px; background: rgba(168, 55, 44, .88); color: #f6f1e6; font-family: var(--font-kai); font-style: normal; font-size: .76rem; transform: rotate(-12deg); box-shadow: 0 1px 0 rgba(0, 0, 0, .1); }
+.wy-slip:not(.is-open) .wy-slip-paper { opacity: .78; }
+.wy-slip.is-done .wy-slip-paper { opacity: .5; filter: grayscale(.4); }
+.wy-slips-more { position: absolute; right: 5%; bottom: 7%; margin: 0; font-family: var(--font-kai); font-size: .9rem; letter-spacing: .2em; color: #6b5b4a; }
+@keyframes wy-sway { from { transform: translateX(-50%) rotate(calc(var(--tilt, 0deg) - 1.2deg)); } to { transform: translateX(-50%) rotate(calc(var(--tilt, 0deg) + 1.2deg)); } }
+@media (prefers-reduced-motion: reduce) { .wy-slip { animation: none; } }
+
+/* ==== UI .123 · 研墨的左栏贴紧侧栏：像 Claude 的第二栏那样，紧挨侧栏、通高、一道细线分界，不再是浮在中间的卡片 ===== */
+html.has-side-nav { --side-w: 56px; }
+html.has-side-nav.side-nav-open { --side-w: 236px; }
+@media (min-width: 1100px) {
+  html.has-side-nav[data-current="import"] [data-page="import"] { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: none; padding-left: 272px; }
+  html.has-side-nav[data-current="import"] .ink-rail {
+    position: fixed; left: var(--side-w); top: 0; bottom: 0; z-index: 30; width: 272px; min-height: 0; max-height: none; box-sizing: border-box;
+    margin: 0; padding: 14px 14px 16px; border: 0; border-right: 1px solid rgba(29, 42, 53, .08); border-radius: 0;
+    background: #f8f4ec; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; transition: left .22s ease;
+  }
+  html.has-side-nav[data-current="import"] .side-nav { border-right-color: rgba(29, 42, 53, .06); }
+  html.has-side-nav[data-current="import"] .page-import .ink-chat { max-width: 920px; margin: 0 auto; }
+}
+
+/* ==== UI .123 · 题跋改版：要紧的在上——页首一行标题与四个数，主栏先「消息」再「复盘」，校准有数据才占主栏，没数据时缩成侧栏小卡 ==== */
+.sc-head-lite { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 28px; padding: 4px 4px 16px; border-bottom: 1px solid rgba(29, 70, 96, .12); }
+.sc-head-lite h2 { margin: 0; font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw, 2.1rem); font-weight: 700; letter-spacing: .04em; color: var(--mo); }
+.sc-head-lite .sc-hero-kpis { margin: 0; padding: 0; border: 0; grid-template-columns: repeat(4, auto); }
+.sc-main { display: grid; gap: 18px; align-content: start; }
+.sc-col-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.sc-col-op { padding: 6px 14px; border-radius: 4px; border: 1px solid rgba(29, 70, 96, .24); background: rgba(255, 255, 255, .5); color: var(--qing); font-family: var(--font-serif); letter-spacing: .08em; cursor: pointer; }
+/* 复盘：排成段落 */
+.sice .sc-report-box { display: grid; gap: 12px; }
+.sc-report-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 0; }
+.sc-report-head strong { font-family: var(--font-serif); font-size: 1.2rem; }
+.sc-report-ops { display: flex; gap: 8px; }
+.sc-report-ops button:not(.primary-button) { padding: 6px 14px; border-radius: 4px; border: 1px solid rgba(29, 70, 96, .24); background: rgba(255, 255, 255, .5); color: var(--qing); font-family: var(--font-serif); cursor: pointer; }
+.sc-report-ops .primary-button { border-radius: 4px; background: var(--qing); border-color: var(--qing); color: #f6f1e6; letter-spacing: .14em; padding: 8px 18px; font-family: var(--font-serif); }
+.sc-report-body h4 { margin: 14px 0 6px; font-family: var(--font-kai); font-weight: 400; font-size: .92rem; letter-spacing: .24em; color: var(--zhu); }
+.sc-report-body h4:first-child { margin-top: 0; }
+.sc-report-body ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.sc-report-body li, .sc-report-body p { font-size: .96rem; line-height: 1.8; color: #3d4650; }
+.sc-report-body b { color: var(--zhu); }
+/* 校准：有数据时左文右尺；没数据时在侧栏缩成一张小卡 */
+.sice .sc-cal { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: center; }
+.sice .sc-cal .sc-cal-text { display: grid; gap: 10px; }
+.sice .sc-cal h3 { margin: 0; font-size: 1.15rem; }
+.sice .sc-cal .sc-hero-title { font-size: clamp(1.4rem, 2.2vw, 1.9rem); }
+.sice .sc-cal.is-empty { grid-template-columns: 1fr; gap: 10px; }
+.sice .sc-cal.is-empty .sc-hero-figure { padding: 6px 10px 2px; }
+.sice .sc-cal.is-empty .sc-hero-figure figcaption { display: none; }
+@media (max-width: 1000px) { .sice .sc-cal { grid-template-columns: 1fr; } .sc-head-lite .sc-hero-kpis { grid-template-columns: repeat(2, auto); } }
+.wy-slip-text { white-space: nowrap; max-height: none; }

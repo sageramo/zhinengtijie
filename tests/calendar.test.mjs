@@ -191,3 +191,10 @@ test('a light to-do past its slot is no 叠墨: overdue conflicts of hidden dead
   assert.deepEqual(visibleConflicts(conflicts, new Set(['light'])).map(c => c.items[0].id + ':' + c.type), ['real:overdue', 'light:fixed_overlap']);
   assert.equal(visibleConflicts(conflicts, new Set()).length, 3);
 });
+
+test('时序山水: the layer legend sits under the week grid, so the whole week is the first thing seen (.123)', () => {
+  const html = calendarMarkup({ result, start: monday, now: Date.parse('2026-11-09T10:00:00+08:00'), rolled: false, scrollMode: 'gongbi' });
+  const grid = html.indexOf('class="cal-week');
+  const legend = html.indexOf('class="cal-layers is-below"');
+  assert.ok(grid > 0 && legend > grid, 'legend after the grid');
+});

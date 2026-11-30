@@ -467,7 +467,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   const coverEyebrow = isWy ? (woyouCoverMeta ? `心向往之 · ${escape(woyouCoverMeta)}` : '心向往之') : isYun ? (xingyunCoverMeta ? `青云之志 · ${escape(xingyunCoverMeta)}` : '青云之志') : isXieyi ? (xieyiCoverMeta ? `手札烟水 · ${escape(xieyiCoverMeta)}` : '手札烟水') : '时序山水';
   const coverTitle = isWy ? '卧以游之，心向往之' : isYun ? '行云舒卷，一志一云' : isXieyi ? '竹影随心，烟波留白' : '峰高是忙，云白是留白';
   const coverLegend = isWy
-    ? '<ul class="cover-legend is-woyou" aria-label="卧游图例"><li>作业 · 课程 · 比赛 · 项目 · 去处 · 灵感，随手记下</li><li>加截止 → 时序山水</li><li>开始做 → 手札烟水</li><li>定目标 → 青云之志</li></ul>'
+    ? '<ul class="cover-legend is-woyou" aria-label="卧游图例"><li>一纸题签 · 一条心愿（签头小印是类别）</li><li>朱印「排」· 落进时序山水</li><li>朱印「札」· 记进手札烟水</li><li>朱印「志」· 立在青云之志</li><li>淡去的签 · 已了却</li></ul>'
     : isYun
     ? '<ul class="cover-legend is-xingyun" aria-label="行云图例"><li class="lg-far">高云 · 学期志</li><li class="lg-mid">中云 · 月志</li><li class="lg-near">低云 · 周志</li><li class="lg-seal">霞云点朱 · 已成</li></ul>'
     : isXieyi
@@ -537,11 +537,11 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
         ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${xingyunBoard}${folio}</div></div>`
         : scrollMode === 'xieyi' && xieyiBoard
         ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${xieyiBoard}${folio}</div></div>`
-        : `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${layerStrip}${bandLegend}
+        : `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}
         <div class="cal-week${crowded.size ? ' has-crowded' : ''}${band ? ' has-band' : ''}"${focus ? ` data-focus="${escape(focus)}"` : ''} style="--rows:${last - first}${crowded.size ? `;--cols:var(--time-col, 54px) ${days.map((_, index) => crowded.has(index) ? 'minmax(0, 1.5fr)' : 'minmax(0, 1fr)').join(' ')}` : ''}">
           <div class="cal-corner" aria-hidden="true"></div>${heads}
           <div class="cal-hours" aria-hidden="true">${hours}</div>${columns}
-        </div>${empty}
+        </div>${empty}${layerStrip ? layerStrip.replace('class="cal-layers"', 'class="cal-layers is-below"') : ''}${bandLegend}
         <ol class="cal-agenda">${agenda || '<li class="cal-agenda-day"><p>这一周还没有安排。</p></li>'}</ol>
         ${folio}
       </div></div>`)}
