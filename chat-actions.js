@@ -376,7 +376,7 @@ export function proposalCardMarkup(proposal, id = '') {
         .join('');
       return `<li class="pc-row is-placed is-switchable" data-prop-item="${index}"><div class="pc-row-main"><b data-prop-title>${badge} · ${esc(item.title)}</b><span>${esc(when)}${extra ? `（${esc(extra)}）` : ''}</span></div><div class="pc-kind-pills" role="group" aria-label="切换归类">${pills}</div></li>`;
     }).join('');
-    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><p class="pc-hint">归类不准可直接点每项下方标签切换（突发＝到点必到，约定＝自己定，截止＝要交付，个人任务＝弹性待办）。</p>${impactLine(proposal.impact)}<div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">确认记入清单</button><a href="#/calendar" data-agenda-calendar>看画卷</a></div></section>`;
+    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><p class="pc-hint">归类不准可直接点每项下方标签切换：突发、约定、截止、个人任务是落笔，排进时序山水；待办与目标是点墨，分别记进手札烟水与青云之志，不占日程时段。</p>${impactLine(proposal.impact)}<div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">确认记入清单</button><a href="#/calendar" data-agenda-calendar>看画卷</a></div></section>`;
   }
   if (proposal.kind === 'update_item') {
     const verb = proposal.action === 'cancel' ? '取消' : proposal.action === 'complete' ? '标记完成' : '改动';
