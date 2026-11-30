@@ -3717,6 +3717,66 @@ $('focusView')?.addEventListener('submit', event => {
   handleXieyiLogSubmit(logForm);
 });
 document.addEventListener('sixu:route', event => { if (event.detail === 'focus') renderFocusPage(); });
+// ---- 侧边导航（.121）：宽屏（≥1100px）像 Claude / Codex 那样，左侧一条贴边的窄栏取代整条顶栏——
+// 上面是字标与收放按钮，中间是导航，底部是账号；收起时只剩图标，展开后写全名与副题。窄屏仍是原来的顶栏。
+// 移动的是同一组节点，点击、角标与路由高亮都跟着走；顶栏有 overflow:hidden，所以侧栏挂在 [data-app] 下。
+const SIDE_NAV_KEY = 'sixu.sidenav.open';
+const sideNavQuery = window.matchMedia?.('(min-width: 1100px)');
+function placeNav() {
+  const nav = document.querySelector('.page-tabs');
+  const app = document.querySelector('[data-app]');
+  const header = document.querySelector('.site-header');
+  if (!nav || !app || !header) return;
+  let rail = $('sideNav');
+  if (!rail) {
+    rail = document.createElement('aside');
+    rail.id = 'sideNav';
+    rail.className = 'side-nav';
+    rail.innerHTML = '<div class="side-nav-top"><button type="button" class="side-nav-toggle" id="sideNavToggle" aria-expanded="false" aria-controls="sideNav" title="展开侧栏"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.5 4.5v15" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div><div class="side-nav-foot"></div>';
+    app.prepend(rail);
+    let open = false;
+    try { open = window.localStorage.getItem(SIDE_NAV_KEY) === '1'; } catch { /* private mode */ }
+    setSideNavOpen(open);
+    $('sideNavToggle').addEventListener('click', () => setSideNavOpen(!rail.classList.contains('is-open'), true));
+    // 收起时只剩图标：给每一项一个悬停提示
+    for (const link of nav.querySelectorAll('a')) {
+      const name = link.querySelector('.tab-name')?.textContent || '';
+      const sub = link.querySelector('.tab-sub')?.textContent || '';
+      if (name && !link.title) link.title = sub ? `${name} · ${sub}` : name;
+    }
+  }
+  const brand = document.querySelector('.brand-lockup');
+  const account = $('headerAccount');
+  const top = rail.querySelector('.side-nav-top');
+  const foot = rail.querySelector('.side-nav-foot');
+  const wide = Boolean(sideNavQuery?.matches);
+  if (wide) {
+    if (brand && brand.parentElement !== top) top.prepend(brand);
+    if (nav.parentElement !== rail) rail.insertBefore(nav, foot);
+    if (account && account.parentElement !== foot) foot.append(account);
+  } else {
+    if (brand && brand.parentElement !== header) header.prepend(brand);
+    if (nav.parentElement !== header) brand ? brand.after(nav) : header.prepend(nav);
+    const right = header.querySelector('.hdr-right');
+    if (account && right && account.parentElement !== right) right.prepend(account);
+  }
+  rail.hidden = !wide;
+  document.documentElement.classList.toggle('has-side-nav', wide);
+  placeAccountPopover();
+}
+function setSideNavOpen(open, remember = false) {
+  const rail = $('sideNav');
+  if (!rail) return;
+  rail.classList.toggle('is-open', open);
+  document.documentElement.classList.toggle('side-nav-open', open);
+  const toggle = $('sideNavToggle');
+  toggle?.setAttribute('aria-expanded', String(open));
+  if (toggle) toggle.title = open ? '收起侧栏' : '展开侧栏';
+  if (remember) { try { window.localStorage.setItem(SIDE_NAV_KEY, open ? '1' : '0'); } catch { /* private mode */ } }
+}
+placeNav();
+sideNavQuery?.addEventListener?.('change', placeNav);
+
 // 「作画」回到三步里上次停的那一步。
 document.addEventListener('sixu:route', event => {
   if (['import', 'time', 'calendar'].includes(event.detail) && $('zuohuaTab')) $('zuohuaTab').setAttribute('href', `#/${event.detail}`);
@@ -3813,6 +3873,15 @@ function placeAccountPopover() {
   const btn = $('hdrAccountBtn');
   if (!pop || !btn) return;
   const rect = btn.getBoundingClientRect();
+  if (btn.closest('#sideNav')) {
+    pop.style.top = 'auto';
+    pop.style.right = 'auto';
+    pop.style.left = `${Math.round(rect.right + 12)}px`;
+    pop.style.bottom = `${Math.max(12, Math.round(window.innerHeight - rect.bottom))}px`;
+    return;
+  }
+  pop.style.left = 'auto';
+  pop.style.bottom = 'auto';
   pop.style.top = `${Math.round(rect.bottom + 10)}px`;
   pop.style.right = `${Math.max(12, Math.round(document.documentElement.clientWidth - rect.right))}px`;
 }

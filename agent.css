@@ -4868,3 +4868,60 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 /* 题跋的纸片略透，让底下的书案与梅枝隐约透出来 */
 .sice .sc-hero { background: linear-gradient(135deg, rgba(246, 241, 230, .86), rgba(239, 234, 222, .8)); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
 .sice .sc-card { background: rgba(243, 236, 221, .82); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
+
+/* ==== UI .121 · 侧边栏（仿 Claude / Codex）：宽屏时取代顶栏——贴左边、通高、一道细线分界；收起 56px 只剩图标，展开 236px ==== */
+html.has-side-nav [data-app] { --hdr-h: 0px; padding-left: 56px; transition: padding-left .22s ease; }
+html.has-side-nav.side-nav-open [data-app] { padding-left: 236px; }
+html.has-side-nav [data-app] > .site-header { display: none; }
+html.has-side-nav .workspace { padding-top: 18px; }
+.side-nav { position: fixed; left: 0; top: 0; bottom: 0; z-index: 40; width: 56px; display: flex; flex-direction: column; box-sizing: border-box; padding: 10px 8px; overflow: hidden; background: #f4efe5; border-right: 1px solid rgba(29, 42, 53, .09); transition: width .22s ease; }
+.side-nav.is-open { width: 236px; padding: 10px 10px; }
+/* 顶：字标 + 收放按钮 */
+.side-nav-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 40px; margin-bottom: 10px; }
+.side-nav-top .brand-lockup { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--mo, #1e2a35); text-decoration: none; }
+.side-nav-top .brand-lockup .mk-mark { width: 22px; height: 22px; flex: none; }
+.side-nav-top .brand-lockup .mk-rule { height: 18px; }
+.side-nav-top .brand-lockup .mk-en { font-size: .84rem; letter-spacing: .18em; }
+.side-nav-top .brand-lockup .mk-cn { font-size: .6rem; letter-spacing: .2em; }
+.side-nav:not(.is-open) .side-nav-top { flex-direction: column; justify-content: flex-start; gap: 8px; }
+.side-nav:not(.is-open) .side-nav-top .brand-lockup > :not(.mk-mark) { display: none; }
+.side-nav-toggle { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: #6b7781; cursor: pointer; }
+.side-nav-toggle:hover { background: rgba(29, 42, 53, .07); color: var(--mo, #1e2a35); }
+/* 中：导航 */
+.side-nav .page-tabs { flex: 1; display: flex; flex-direction: column; align-items: stretch; gap: 1px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; overflow: hidden auto; scrollbar-width: none; }
+.side-nav .page-tabs::-webkit-scrollbar { display: none; }
+.side-nav .page-tabs a { position: relative; display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 8px; border-radius: 8px; color: #3d4650; white-space: nowrap; text-decoration: none; background: none; }
+.side-nav .page-tabs a:hover { background: rgba(29, 42, 53, .06); }
+.side-nav .page-tabs a[aria-current="page"] { background: rgba(29, 42, 53, .09); color: var(--mo, #1e2a35); }
+.side-nav .page-tabs a[aria-current="page"]::after { display: none; }
+.side-nav .page-tabs .tab-no { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; margin: 0; border-radius: 50%; background: rgba(29, 42, 53, .07); color: #6f6659; font-family: var(--font-serif); font-size: .76rem; }
+.side-nav .page-tabs .tab-no.tab-glyph { width: 24px; height: 24px; }
+.side-nav .page-tabs .tab-no.tab-glyph svg { width: 14px; height: 14px; }
+.side-nav .page-tabs .tab-name { font-family: var(--font-serif); font-size: .95rem; font-weight: 600; letter-spacing: .08em; color: inherit; }
+.side-nav .page-tabs .tab-sub { position: static; width: auto; height: auto; overflow: visible; clip: auto; margin-left: auto; font-family: var(--font-kai); font-size: .74rem; letter-spacing: .04em; color: #998e7e; }
+.side-nav .page-tabs .tab-count { margin-left: 4px; }
+.side-nav .tab-divider { display: block; width: auto; height: 1px; margin: 8px 4px; background: rgba(29, 42, 53, .1); }
+/* 作画领起三步：展开时缩进挂在细线上 */
+.side-nav.is-open .page-tabs a[data-tab="import"], .side-nav.is-open .page-tabs a[data-tab="time"], .side-nav.is-open .tab-calendar-wrap > a { margin-left: 14px; }
+.side-nav.is-open .page-tabs a[data-tab="import"]::before, .side-nav.is-open .page-tabs a[data-tab="time"]::before, .side-nav.is-open .tab-calendar-wrap > a::before { content: ""; position: absolute; left: -8px; top: 0; bottom: 0; width: 1px; background: rgba(184, 116, 63, .32); }
+.side-nav .tab-calendar-wrap { display: block; padding: 0; border: 0; border-radius: 0; background: none; }
+.side-nav .tab-calendar-wrap.is-current { background: none; }
+.side-nav .tab-scroll-switch { display: grid; gap: 1px; margin: 2px 0 4px 48px; padding: 0; border: 0; background: none; }
+.side-nav .tab-scroll-switch > i { display: none; }
+.side-nav .tab-scroll-switch button { justify-self: stretch; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: #6b7781; font-family: var(--font-serif); font-size: .86rem; letter-spacing: .08em; text-align: left; cursor: pointer; }
+.side-nav .tab-scroll-switch button:hover { background: rgba(29, 42, 53, .06); color: var(--mo, #1e2a35); }
+.side-nav .tab-scroll-switch button[aria-pressed="true"] { color: var(--zhu, #a8372c); }
+.side-nav .tab-scroll-switch .tab-scroll-tail { display: inline; }
+/* 收起：只剩图标，名字、副题、画卷三页都收起来（悬停有提示） */
+.side-nav:not(.is-open) .page-tabs a { justify-content: center; padding: 0; }
+.side-nav:not(.is-open) .page-tabs .tab-name, .side-nav:not(.is-open) .page-tabs .tab-sub, .side-nav:not(.is-open) .tab-scroll-switch { display: none; }
+.side-nav:not(.is-open) .page-tabs .tab-count { position: absolute; top: 2px; right: 2px; margin: 0; transform: scale(.85); }
+/* 底：账号 */
+.side-nav-foot { padding-top: 8px; border-top: 1px solid rgba(29, 42, 53, .08); }
+.side-nav-foot .hdr-acc-wrap { position: static; }
+.side-nav-foot .hdr-account-btn { width: 100%; justify-content: flex-start; gap: 8px; padding: 8px; border: 0; border-radius: 8px; background: none; box-shadow: none; font-family: var(--font-serif); font-size: .9rem; color: #3d4650; }
+.side-nav-foot .hdr-account-btn:hover { background: rgba(29, 42, 53, .06); }
+.side-nav-foot .hdr-account-btn.is-signed { background: none; border: 0; }
+.side-nav:not(.is-open) .side-nav-foot .hdr-account-btn { justify-content: center; padding: 8px 0; }
+.side-nav:not(.is-open) .side-nav-foot .hdr-account-btn span { display: none; }
+@media (prefers-reduced-motion: reduce) { .side-nav, html.has-side-nav [data-app] { transition: none; } }
