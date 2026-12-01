@@ -1877,4 +1877,25 @@ test('笔墨 keeps 草堂拾遗 out: 点墨 lists only dated 待办 and this per
   assert.doesNotMatch(app.find('#todoList').textContent, /牙膏/, 'an undated 待办 stays in 草堂拾遗');
   assert.doesNotMatch(app.find('#goalList').textContent, /旧的周志/, 'a past week is not this week');
   assert.match(app.find('#todoList').textContent, /没有定了哪天的待办/);
+  assert.equal(app.find('#itemsCount').textContent, '', 'undated 草堂拾遗 待办 does not light 笔墨 待书 badge');
+  assert.match(app.find('#rollSummary-event').textContent, /0 件待办 · 0 个目标/, '点墨 cover matches current-period counts');
+  assert.equal(app.find('#addEvent').textContent, '添加突发');
+});
+
+test('案头伴读 classifies 落笔 / 点墨 / 拾遗 in task select with zero duplicates (.138)', async t => {
+  let snap = createTimeSnapshot({ referenceTime: '2026-11-30T09:00:00+08:00' });
+  snap = addPersonalTask(snap, { title: '健身', day: '2026-12-01', slot: 'mu', estimate_minutes: null });
+  snap = addPersonalTask(snap, { title: '学习信号与系统', day: '2026-12-02', slot: 'chen', estimate_minutes: 90 });
+  snap = addPersonalTask(snap, { title: '去买胶卷', day: null, estimate_minutes: null });
+  const app = await boot(t, { initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(snap) } });
+  app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'focus' }));
+  await settle(80);
+  app.click('#focusView [data-open-companion]');
+  await settle(40);
+  const options = [...app.find('#companionStage #cmpTaskSelect').querySelectorAll('option')].map(o => o.textContent);
+  assert.ok(options.includes('落笔 · 学习信号与系统（90分）'));
+  assert.ok(options.includes('点墨 · 健身（12月1日）'));
+  assert.ok(options.includes('拾遗 · 去买胶卷'));
+  assert.equal(options.filter(o => o.includes('健身')).length, 1, 'no duplicate todayNotes entry');
+  assert.equal(options.some(o => o.startsWith('手卷 ·')), false, 'no legacy 手卷 label');
 });

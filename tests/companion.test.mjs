@@ -91,3 +91,18 @@ test('createSoundscape degrades safely without Web Audio and companionMarkup ren
   const alreadyDone = companionMarkup({ mode: 'leisure', elapsedSeconds: 0, finished: true });
   assert.match(alreadyDone, /data-cmp-finish disabled/);
 });
+
+test('companionMarkup separates 落笔, 点墨 (with M月D日), and 拾遗 without 手卷 or duplicate notes (.138)', () => {
+  const html = companionMarkup({
+    activeTasks: [{ id: 'w1', title: '实验报告', estimate_minutes: 60 }],
+    dianmoTasks: [{ id: 'd1', title: '健身', earliest_start_at: '2026-12-01T18:00:00+08:00' }],
+    memoTasks: [{ id: 'm1', title: '买牙膏' }],
+    todayNotes: [{ id: 'd1', title: '健身' }, { id: 'legacy1', title: '旧手札' }],
+  });
+  assert.match(html, />落笔 · 实验报告（60分）</);
+  assert.match(html, />点墨 · 健身（12月1日）</);
+  assert.match(html, />拾遗 · 买牙膏</);
+  assert.doesNotMatch(html, /手卷 ·/);
+  assert.equal((html.match(/健身/g) || []).length, 1, 'todayNotes duplicate of dianmoTasks is suppressed');
+  assert.match(html, />点墨 · 旧手札</);
+});

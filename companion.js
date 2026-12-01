@@ -14,6 +14,14 @@ export const COMPANION_PRESETS = {
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const localDateObj = ms => new Date(ms + OFFSET);
 const clockText = ms => localDateObj(ms).toISOString().slice(11, 16);
+const shortDayLabel = task => {
+  const iso = task?.earliest_start_at || task?.deadline_at;
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return '';
+  const ms = Date.parse(iso);
+  const ymd = Number.isFinite(ms) ? localDateObj(ms).toISOString().slice(0, 10) : iso.slice(0, 10);
+  const [, m, d] = ymd.split('-').map(Number);
+  return (m && d) ? `（${m}月${d}日）` : '';
+};
 const clampStep5 = (mins, lo = 10, hi = 90) => Math.max(lo, Math.min(hi, Math.floor(mins / 5) * 5));
 
 export function formatClock(totalSeconds) {
@@ -282,6 +290,8 @@ export function companionMarkup({
   customTitle = '',
   suggestion = null,
   activeTasks = [],
+  dianmoTasks = [],
+  memoTasks = [],
   todayNotes = [],
   todayStats = { study: 0, leisure: 0 },
   audioLevels = { rain: 0, wind: 0, hearth: 0 },
@@ -303,10 +313,13 @@ export function companionMarkup({
   const phaseLabel = mode === 'study' ? `专注 · 第 ${round} 炷` : '休歇 · 听雨';
   const startLabel = running ? '暂歇' : (elapsedSeconds > 0 && !finished ? '继续' : '开始');
 
+  const seenIds = new Set([...activeTasks, ...dianmoTasks, ...memoTasks].map(t => t?.id).filter(Boolean));
   const taskOptions = [
     '<option value="">自由陪伴（不绑定事项）</option>',
     ...activeTasks.map(t => `<option value="task:${escapeHTML(t.id)}"${selectedTaskId === `task:${t.id}` ? ' selected' : ''}>落笔 · ${escapeHTML(t.title)}${t.estimate_minutes ? `（${t.estimate_minutes}分）` : ''}</option>`),
-    ...todayNotes.map(n => `<option value="note:${escapeHTML(n.id)}"${selectedTaskId === `note:${n.id}` ? ' selected' : ''}>手卷 · ${escapeHTML(n.title)}</option>`),
+    ...dianmoTasks.map(t => `<option value="task:${escapeHTML(t.id)}"${selectedTaskId === `task:${t.id}` ? ' selected' : ''}>点墨 · ${escapeHTML(t.title)}${shortDayLabel(t)}</option>`),
+    ...memoTasks.map(t => `<option value="task:${escapeHTML(t.id)}"${selectedTaskId === `task:${t.id}` ? ' selected' : ''}>拾遗 · ${escapeHTML(t.title)}</option>`),
+    ...todayNotes.filter(n => !seenIds.has(n?.id)).map(n => `<option value="note:${escapeHTML(n.id)}"${selectedTaskId === `note:${n.id}` ? ' selected' : ''}>点墨 · ${escapeHTML(n.title)}</option>`),
   ].join('');
 
   const gapLine = suggestion
@@ -337,9 +350,9 @@ export function companionMarkup({
   return `<div class="cmp-card${sceneClass}${running ? ' is-running' : ''}${raining ? ' is-raining' : ''}" data-active-mode="${mode}" style="--night:${m.night};--dusk:${m.dusk}">
     <div class="cmp-backdrop" aria-hidden="true">
       <div class="cmp-scene">
-        <img class="cmp-art cmp-art-day" src="./assets/study-desk-day.webp?v=2026.12.01.136" alt="" width="1024" height="576">
-        <img class="cmp-art cmp-art-dusk" src="./assets/study-desk-dusk.webp?v=2026.12.01.136" alt="" width="1024" height="576">
-        <img class="cmp-art cmp-art-night" src="./assets/study-desk-night.webp?v=2026.12.01.136" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-day" src="./assets/study-desk-day.webp?v=2026.12.01.138" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-dusk" src="./assets/study-desk-dusk.webp?v=2026.12.01.138" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-night" src="./assets/study-desk-night.webp?v=2026.12.01.138" alt="" width="1024" height="576">
         <div class="cmp-live-slot" data-cmp-live></div>
       </div>
       <div class="cmp-light"></div>

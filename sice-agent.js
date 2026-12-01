@@ -383,7 +383,7 @@ export function localWeeklyReport({ xieyiState, feedback, start, now = Date.now(
 }
 
 // 顶栏账号胶囊的小圆点：已同步为石绿，待同步为赭，出错为朱。
-export function syncTone(status = '') {
+function syncTone(status = '') {
   const text = String(status);
   if (/过期|失败|不可达|冲突|离线/.test(text)) return 'warn';
   if (/稍后|待同步|同步中/.test(text)) return 'pending';
@@ -485,41 +485,6 @@ const pctText = factor => {
   if (Math.abs(pct) < 8) return '和预想差不多';
   return pct > 0 ? `比预想多花 ${pct}%` : `比预想少花 ${-pct}%`;
 };
-
-export function calibrationCardMarkup({ calibration = [], memory = {}, report = null, loading = '' } = {}) {
-  const sum = calibrationSummary(calibration, memory);
-  const headline = sum.overall
-    ? `<p class="sc-cal-head">你做事平均<b>${pctText(sum.overall)}</b><span>按最近 ${Math.min(12, sum.pairs)} 次「预估 → 实际」算，×${sum.overall.toFixed(2)}</span></p>`
-    : `<p class="sc-cal-head is-empty">还没攒够校准数据<span>给一件事填上预计时长，做完后在观澜里记下实际砚耕并关联它；两次以后，这里就会告诉你一贯低估还是高估。</span></p>`;
-  const rows = sum.kinds.length
-    ? `<ul class="sc-cal-kinds">${sum.kinds.map(k => {
-        const width = k.factor ? Math.min(100, Math.round((k.factor / 2) * 100)) : 0;
-        return `<li class="${k.factor && k.factor >= 1.15 ? 'is-under' : (k.factor && k.factor <= 0.87 ? 'is-over' : '')}">
-          <span class="sc-cal-kind">${escapeHTML(k.kind)}</span>
-          <span class="sc-cal-bar" aria-hidden="true"><i style="width:${width}%"></i><em></em></span>
-          <span class="sc-cal-factor">${k.factor ? `×${k.factor.toFixed(2)}` : '—'}</span>
-          <span class="sc-cal-next">${k.suggest ? `下次同类事建议约 ${minutesLabel(k.suggest)}` : '再记两次就有建议'}<small>${k.samples ? `${k.samples} 次对照` : ''}${k.samples && k.actuals ? ' · ' : ''}${k.actuals ? `${k.actuals} 次实测` : ''}</small></span>
-        </li>`;
-      }).join('')}</ul>`
-    : '';
-  const recent = sum.recent.length
-    ? `<details class="sc-cal-recent"><summary>最近几次对照</summary><ul>${sum.recent.map(e => `<li><span>${escapeHTML(e.title || e.kind || '一件事')}</span><em>预估 ${minutesLabel(e.estimated_minutes)} → 实际 ${minutesLabel(e.actual_minutes)}</em></li>`).join('')}</ul></details>`
-    : '';
-  const reportBox = report
-    ? `<div class="sc-report-box"><div class="sc-report-head"><strong>${escapeHTML(report.title)}</strong><button type="button" data-sice-copy-report>复制 Markdown</button></div><pre class="sc-report-pre">${escapeHTML(report.markdown)}</pre></div>`
-    : '';
-  return `<section class="sc-card sc-cal" aria-label="省 · 校准">
-    <header class="sc-cal-top">
-      <div><p class="sc-sec-name">校 准</p><h3>预想的时间，和真花的时间</h3></div>
-      <div class="sc-toolbar-btns"><button type="button" data-sice-weekly-report ${loading === 'report' ? 'disabled' : ''}>${loading === 'report' ? '正在写…' : '写本周复盘'}</button></div>
-    </header>
-    ${headline}
-    ${rows}
-    <p class="sc-muted sc-cal-why">这些数字不是摆设：新建同类事项时，司序按你以往的实际耗时建议预估；研墨里核算本周排不排得下时，也会按你的偏差系数复核一遍。</p>
-    ${recent}
-    ${reportBox}
-  </section>`;
-}
 
 /**
  * 「题跋 · 复盘与提醒」（.116 起的版式）：上面一张像观澜那样的大纸——一句话说清你一贯低估还是高估，

@@ -16,7 +16,7 @@ import { parseChatAction, findTask, starterReply, nextChips, planCardMarkup, pro
 import { readFocus, writeFocus, pruneStates, setMark, setCommonWindows, addStates, removeState, parseStateSentence, draftLabel, previewRequest, confirmRequest, replanRange, lockedRests, daySegments, bandMarkup, ribbonMarkup, bandUsed, bandLegend, todayStateMarkup, replanMarkup, spanText, dayLabel, isoAt } from './focus.js';
 import { parseJwTimetable, termStartFrom } from './jw-timetable.js';
 import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorage, sealVault, supportsLocalFileSync, writeLocalBackupFile } from './vault.js';
-import { addGoal, addNote, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, xingyunBoardMarkup, xingyunCoverMeta, xingyunSceneMarkup } from './xieyi-scroll.js';
+import { addGoal, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, xingyunBoardMarkup, xingyunCoverMeta, xingyunSceneMarkup } from './xieyi-scroll.js';
 import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
 import { isBlankWorkspace, mergeWorkspaces } from './cloud-merge.js';
 import { addWish, relatedTurnMarkup, removeWish, updateWish, woyouBoardMarkup, woyouCoverMeta, woyouSceneMarkup } from './woyou.js';
@@ -197,7 +197,7 @@ function renderRollFaces() {
   const active = list => list.filter(item => item.status === 'active');
   const appointments = active(snapshot.events).filter(item => item.kind === 'appointment');
   const events = active(snapshot.events).filter(item => item.kind !== 'appointment');
-  const tasks = active(snapshot.tasks);
+  const tasks = active(snapshot.tasks).filter(task => !inMemo(task));
   const personal = tasks.filter(isPersonal).length;
   const pendingTasks = tasks.filter(task => task.deadline_at === null).length;
   const pendingEvents = events.filter(item => !item.start_at || !item.end_at).length;
@@ -205,7 +205,7 @@ function renderRollFaces() {
   const timedPersonal = tasks.filter(task => isPersonal(task) && task.estimate_minutes !== null).length; // 与落笔卷里列出的同一口径
   set('work', [`<b>${appointments.length}</b> 件约定 · <b>${timedPersonal}</b> 件个人任务 · <b>${tasks.length - personal}</b> 件截止之事 · <b>${events.length}</b> 件突发`, pendingTasks + pendingEvents ? `<em>${pendingTasks + pendingEvents} 件待书</em>` : '']);
   const todos = tasks.filter(task => isPersonal(task) && task.estimate_minutes === null).length;
-  const goals = (xieyiState.goals || []).filter(goal => !goal.done);
+  const goals = currentGoals();
   set('event', [`<b>${todos}</b> 件待办 · <b>${goals.length}</b> 个目标`, goals.slice(0, 2).map(goal => escapeHTML(goal.title)).join('、')]);
 }
 function busy(button, value, idle, working) {
@@ -320,7 +320,7 @@ function renderFocusPage() {
   const seen = new Set();
   const push = (task, note) => { if (!task || seen.has(task.id) || task.status !== 'active') return; seen.add(task.id); choices.push({ value: `task:${task.id}`, label: note ? `${task.title} · ${note}` : task.title }); };
   if (suggestion.taskId) push(snapshot.tasks.find(t => t.id === suggestion.taskId), '此刻排着');
-  for (const t of snapshot.tasks) if (personalDay(t) === localDate(nowMs)) push(t, '今天的手札');
+  for (const t of snapshot.tasks) if (personalDay(t) === localDate(nowMs)) push(t, itemTier(t, 'task') === 'day' ? '今天的手札' : '今日落笔');
   for (const t of snapshot.tasks) { const d = Date.parse(t.deadline_at || ''); if (Number.isFinite(d) && d > nowMs && d < nowMs + 3 * DAY) push(t, `截止 ${readable(t.deadline_at)}`); }
   let selectedTask = '';
   try { // 伴读状态在文件后段才声明：首次渲染时可能还没就绪
@@ -682,7 +682,7 @@ function renderSources() {
   $('sourceList').innerHTML = snapshot.sources.length ? snapshot.sources.map((source, index) => `<details data-source-id="${escapeHTML(source.id)}"><summary>${index + 1}. ${escapeHTML(source.text.split('\n')[0].slice(0, 40))}${source.kind === 'synthetic' ? '（虚构示例）' : source.kind === 'timetable' ? '（课表）' : ''}</summary><pre>${escapeHTML(source.text)}</pre></details>`).join('') : '<p class="empty-note">导入后可随时回来核对。</p>';
 }
 function undefinedCount() {
-  const tasks = snapshot.tasks.filter(task => task.status === 'active' && task.deadline_at === null).length;
+  const tasks = snapshot.tasks.filter(task => task.status === 'active' && !inMemo(task) && task.deadline_at === null).length;
   const events = snapshot.events.filter(event => event.status === 'active' && (!event.start_at || !event.end_at)).length;
   return tasks + events;
 }
@@ -1313,9 +1313,6 @@ $('noticeText').addEventListener('input', growNotice);
 $('noticeText').addEventListener('keydown', event => {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); $('noticeForm').requestSubmit(); }
 });
-for (const chip of document.querySelectorAll('[data-suggest]')) {
-  chip.addEventListener('click', () => { $('noticeText').value = chip.dataset.suggest; $('noticeText').dispatchEvent(new Event('input')); $('noticeText').focus(); });
-}
 
 // ---- 大约几点结束？ Many notices give only a start. Right after import each such 突发 gets a
 // suggested end (rules by kind of event, or DeepSeek reading the notice on request); the user
@@ -3446,77 +3443,6 @@ $('groupFind').addEventListener('click', async () => {
   } catch (error) { box.innerHTML = `<p class="field-error">${escapeHTML(error.message)}</p>`; }
 });
 
-// ---- Examples -------------------------------------------------------------
-$('fillExample')?.addEventListener('click', () => {
-  // Written the way notices are ("2026年11月7日15:00"); "2026-11-0715:00" would not be readable.
-  const [year, month, date] = localDate(Date.now() + DAY).split('-').map(Number);
-  const day = `${year}年${month}月${date}日`;
-  $('noticeText').value =`【虚构示例】讲座与课程报告安排\n请于${day}15:00前完成讲座报名。讲座于${day}18:00-20:00举行，地点为主楼405。请于${day}23:59前提交课程报告。`;
-  $('noticeDate').value = '';
-  tell('已填入虚构通知，点“导入”即可。');
-  $('noticeText').focus();
-});
-$('loadDemoWeek')?.addEventListener('click', () => {
-  const hasData = snapshot.events.length || snapshot.tasks.length || snapshot.routines.length;
-  if (hasData && !window.confirm('载入示例会替换当前清单，请先导出要保留的内容。是否继续？')) return;
-  // Next week, so every time in the example lies in the future.
-  const monday = weekStart(Date.now()) + 7 * DAY;
-  const at = (dayIndex, time) => `${localDate(monday + dayIndex * DAY)}T${time}:00+08:00`;
-  const source = { id: 's-demo', kind: 'synthetic', text: '【虚构示例】一周安排：周三9:00-10:30讲座（与高数冲突）；周二12:00前讲座报名；周五23:59前交课程报告，约3小时。', published_at: null };
-  // The example plans from next Monday 07:00, so its work blocks land in the week shown.
-  let next = createTimeSnapshot({ referenceTime: at(0, '07:00') });
-  next = setDailyWindow(next, DEFAULT_WINDOW);
-  const from = localDate(monday - 56 * DAY);
-  next = addRoutine(next, { title: '高等数学（示例）', weekdays: [1, 3], start: '08:00', end: '09:40', from, location: '主楼301' });
-  next = addRoutine(next, { title: '大学英语（示例）', weekdays: [2, 4], start: '10:00', end: '11:40', from, location: '外语楼204' });
-  next = addRoutine(next, { title: '社团例会（示例）', weekdays: [2], start: '19:00', end: '20:00', from });
-  next = addImported(next, { source,
-    events: [{ id: 'e-demo-park', kind: 'appointment', title: '和朋友去公园（示例）', start_at: at(5, '14:00'), end_at: at(5, '18:00'), location: null, status: 'active', source_id: 's-demo', evidence: [], notes: ['示例：自己约好的事属于落笔，同样占用留白。'] },
-      { id: 'e-demo-talk', title: '参加讲座（示例）', start_at: at(2, '09:00'), end_at: at(2, '10:30'), location: '主楼405', status: 'active', source_id: 's-demo', evidence: [], notes: ['示例：故意与高数时间重叠，演示冲突。'] }],
-    tasks: [
-      { id: 't-demo-signup', title: '讲座报名（示例）', deadline_at: at(1, '12:00'), estimate_minutes: null, splittable: true, min_block_minutes: null, earliest_start_at: null, priority: null, status: 'active', location: null, materials: [], source_id: 's-demo', evidence: [], notes: ['示例：预计用时未定义，只显示截止。'] },
-      { id: 't-demo-report', title: '课程报告（示例）', deadline_at: at(4, '23:59'), estimate_minutes: 180, splittable: true, min_block_minutes: 60, earliest_start_at: null, priority: 80, status: 'active', location: null, materials: [], source_id: 's-demo', evidence: [], notes: [] },
-    ] });
-  calendarWeek = monday;
-  commit({ ...next, revision: snapshot.revision + 1 }, { unlock: !externalConflict && !storageLocked });
-  tell('已载入示例一周（下周，从下周一7:00开始安排）：讲座撞上高数是一处叠墨，讲座报名没填用时，只标截止，周六和朋友去公园是一笔约定。想按真实时间安排，可在“铺纸”页点“使用当前时间”。');
-  window.SixuRouter?.go('calendar');
-});
-// 路演案例 (the case in the design report and the deck), pinned to the roadshow itself: planning starts
-// Tuesday 2026-11-24 14:15, the moment it is presented, so on stage "now" and the plan's start agree and
-// no future-start pill shows. The fictional 摄影社 notice is for the next day: 说明会 Wed 25th 14:30–15:30
-// overlaps 专业课 14:00–15:00 by 30 minutes; 报名表 (30 minutes) is due that day 18:00. Only 铺纸 is
-// prepared and the notice is put in the box; the presenter still sends it, adds the estimate and decides.
-const ROADSHOW = { day: '2026-11-24', at: '14:15', event: '2026-11-25' };
-function photoClubCase() {
-  const monday = weekStart(Date.parse(`${ROADSHOW.day}T12:00:00+08:00`));
-  const wednesday = ROADSHOW.event;
-  const [year, month, date] = wednesday.split('-').map(Number);
-  const day = `${year}年${month}月${date}日`;
-  const notice = `【摄影社招新通知】\n${day}14:30-15:30举行摄影社招新说明会（学活204）。\n${day}18:00前提交社团报名表。`;
-  const window = DEFAULT_WINDOW.map((span, index) => index === 2 ? { start: '14:00', end: '18:00' } : span);
-  let next = createTimeSnapshot({ referenceTime: `${ROADSHOW.day}T${ROADSHOW.at}:00+08:00` });
-  next = setDailyWindow(next, window);
-  const from = localDate(monday - 77 * DAY);
-  next = addRoutine(next, { title: '专业课', weekdays: [3], start: '14:00', end: '15:00', from, location: '新闻楼402' });
-  next = addRoutine(next, { title: '高等数学', weekdays: [1, 4], start: '08:00', end: '09:50', from, location: '主楼301' });
-  next = addRoutine(next, { title: '大学英语', weekdays: [2, 5], start: '10:10', end: '12:00', from, location: '外语楼204' });
-  next = addRoutine(next, { title: '社团例会', weekdays: [4], start: '19:00', end: '20:00', from, location: '学活204' });
-  next = setRoutinesConfirmed(next, true);
-  return { snapshot: next, notice, monday, wednesday };
-}
-$('loadPhotoCase')?.addEventListener('click', () => {
-  const hasData = snapshot.events.length || snapshot.tasks.length || snapshot.routines.length;
-  if (hasData && !window.confirm('载入路演案例会替换当前清单，请先导出要保留的内容。是否继续？')) return;
-  const prepared = photoClubCase();
-  calendarWeek = prepared.monday;
-  commit({ ...prepared.snapshot, revision: snapshot.revision + 1 }, { unlock: !externalConflict && !storageLocked });
-  $('noticeText').value = prepared.notice;
-  $('noticeDate').value = prepared.wednesday;
-  tell('已铺好虚构课表与作息，从路演时刻 11月24日 14:15 开始安排；招新通知（11月25日说明会）已放进砚池，点发送即可导入。');
-  $('noticeText').focus();
-});
-
 // ---- 司序链接：一个人做，全班点开即导入 ----------------------------------
 const SHARE_LIMIT = 1500;
 $('makeShareLink').addEventListener('click', async () => {
@@ -3548,11 +3474,6 @@ $('backupCloud')?.addEventListener('click', () => {
   $('backupNudge').hidden = true;
 });
 $('backupNow').addEventListener('click', () => $('exportSnapshot').click());
-$('backupVaultOpen')?.addEventListener('click', () => {
-  $('settingsPanel').open = true;
-  $('vaultSection')?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
-  $('vaultPassphrase')?.focus();
-});
 $('backupLater').addEventListener('click', () => { writeJSON(BACKUP_KEY, { ...backupState(), snoozed: localDate(Date.now()) }); $('backupNudge').hidden = true; });
 
 $('makeVaultCode')?.addEventListener('click', async () => {
@@ -3579,8 +3500,8 @@ $('restoreVaultCode')?.addEventListener('click', async () => {
   try {
     const json = await openVault($('vaultCodeBox').value, $('vaultPassphrase').value);
     const { nextSnapshot, nextXieyi } = unpackVaultPayload(json);
-    const hasData = snapshot.events.length || snapshot.tasks.length || snapshot.routines.length || xieyiState.goals.length || xieyiState.notes.length || xieyiState.logs.length;
-    if (hasData && !window.confirm('还原加密恢复码会替换当前清单与手卷记录，是否继续？')) return;
+    const hasData = snapshot.events.length || snapshot.tasks.length || snapshot.routines.length || xieyiState.goals.length || xieyiState.notes.length || xieyiState.logs.length || (xieyiState.wishes || []).length;
+    if (hasData && !window.confirm('还原加密恢复码会替换当前清单与画卷与学休记录，是否继续？')) return;
     if (nextXieyi) { xieyiState = nextXieyi; writeXieyi(storage, xieyiState); }
     calendarWeek = null;
     commit({ ...nextSnapshot, revision: snapshot.revision + 1 }, { unlock: true });
@@ -3588,7 +3509,7 @@ $('restoreVaultCode')?.addEventListener('click', async () => {
     save();
     renderAll();
     $('vaultPassphrase').value = '';
-    $('vaultStatus').textContent = '已从加密恢复码还原整份清单与手卷记录，并同步保存在当前浏览器。';
+    $('vaultStatus').textContent = '已从加密恢复码还原整份清单与画卷与学休记录，并同步保存在当前浏览器。';
     tell('已从加密恢复码完整还原清单。');
   } catch (error) {
     $('vaultStatus').textContent = error.message;
@@ -3803,9 +3724,12 @@ function stopCompanionTick() {
 function renderCompanion() {
   const stage = $('companionStage');
   if (!stage || stage.hidden) return;
-  const todayYmd = localDate(Date.now());
-  const activeTasks = (snapshot.tasks || []).filter(t => t.status === 'active');
-  const todayNotes = activeTasks.filter(t => isPersonal(t) && !hasPersonalClock(t) && personalDay(t) === todayYmd);
+  const active = (snapshot.tasks || []).filter(t => t.status === 'active');
+  const luobiTasks = active.filter(t => !inMemo(t) && (!isPersonal(t) || t.estimate_minutes !== null));
+  const dianmoTasks = active
+    .filter(t => !inMemo(t) && isPersonal(t) && t.estimate_minutes === null)
+    .sort((a, b) => personalDay(a).localeCompare(personalDay(b)));
+  const memoTasks = active.filter(t => inMemo(t));
   stage.innerHTML = companionMarkup({
     mode: companion.mode,
     scenePref: companion.scenePref,
@@ -3821,8 +3745,10 @@ function renderCompanion() {
     selectedTaskId: companion.selectedTaskId,
     customTitle: companion.customTitle,
     suggestion: companion.suggestion,
-    activeTasks,
-    todayNotes,
+    activeTasks: luobiTasks,
+    dianmoTasks,
+    memoTasks,
+    todayNotes: [],
     todayStats: todayStudyLeisureStats(),
     audioLevels: companion.audioLevels,
     chimeOn: companion.chimeOn,
@@ -3857,7 +3783,9 @@ function resolveCompanionTitleAndTask() {
   if (companion.selectedTaskId.startsWith('task:')) {
     linkedTask = snapshot.tasks.find(t => t.id === companion.selectedTaskId.slice(5)) || null;
   } else if (companion.selectedTaskId.startsWith('note:')) {
-    linkedNote = xieyiState.notes.find(n => n.id === companion.selectedTaskId.slice(5)) || null;
+    const nid = companion.selectedTaskId.slice(5);
+    linkedTask = snapshot.tasks.find(t => t.id === nid) || null;
+    if (!linkedTask) linkedNote = xieyiState.notes.find(n => n.id === nid) || null;
   }
   const title = companion.customTitle.trim() || linkedTask?.title || linkedNote?.title || (companion.mode === 'study' ? '案头砚耕' : '听雨休歇');
   return { title, linkedTask };
@@ -3890,9 +3818,7 @@ function completeCompanionSession({ early = false } = {}) {
       calibrationNote = '，并同步校准耗时记忆';
     }
   }
-  xieyiState = normalizeXieyiState(nextXieyi);
-  writeXieyi(storage, xieyiState);
-  renderCalendar();
+  commitXieyi(nextXieyi);
 
   companion.elapsedSeconds = 0;
   companion.remainingSeconds = companion.durationMinutes * 60;
@@ -3964,7 +3890,6 @@ function closeCompanionModal() {
   if (stage) { stage.hidden = true; stage.innerHTML = ''; }
 }
 
-$('openCompanion')?.addEventListener('click', openCompanionModal);
 $('focusView')?.addEventListener('change', event => {
   if (event.target.matches?.('[data-gl-task]')) companion.selectedTaskId = event.target.value;
 });
@@ -4652,8 +4577,10 @@ $('siceView')?.addEventListener('click', async event => {
     }
     item.status = 'accepted';
     const today = localDate(Date.now());
-    commit(addPersonalTask(snapshot, { title: item.title, day: today, slot: 'bu', estimate_minutes: 45 }));
-    commitXieyi(addNote(xieyiState, { date: today, slot: 'bu', title: item.title }));
+    const nextSnap = addPersonalTask(snapshot, { title: item.title, day: today, slot: 'bu', estimate_minutes: 45 });
+    const created = nextSnap.tasks[nextSnap.tasks.length - 1];
+    commit(nextSnap);
+    if (created?.id) commitXieyi(setTaskSlot(xieyiState, created.id, 'bu'));
     writeLocalSice();
     renderBadges();
     renderSicePage();

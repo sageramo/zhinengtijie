@@ -5374,22 +5374,6 @@ html[data-current="calendar"] .side-nav .tab-calendar-wrap:not(.is-overview) > a
 .wy-add-more { grid-column: auto; }
 .wy-add-more[open] { grid-column: 1 / -1; grid-row: 2; }
 .wy-add-more > summary { font-size: .84rem; color: #6b7781; white-space: nowrap; }
-.wy-list { list-style: none; margin: 0; padding: 0; border-radius: 10px; background: rgba(255, 255, 255, .5); box-shadow: 0 0 0 1px rgba(29, 70, 96, .07); }
-.wy-row { --wy: var(--qing, #1d4660); position: relative; display: flex; align-items: center; border-top: 1px solid rgba(29, 70, 96, .07); }
-.wy-row:first-child { border-top: 0; }
-.wy-row.is-homework { --wy: #a8372c; } .wy-row.is-course { --wy: #2c6a68; } .wy-row.is-contest { --wy: #b8743f; }
-.wy-row.is-project { --wy: #1d4660; } .wy-row.is-place { --wy: #5f9a83; } .wy-row.is-note { --wy: #6b5b8a; } .wy-row.is-other { --wy: #7a858d; } .wy-row.is-todo { --wy: #8a5a2b; }
-.wy-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 14px; border: 0; background: none; text-align: left; font-family: var(--font-serif); color: var(--mo, #1e2a35); cursor: pointer; }
-.wy-row-main:hover { background: rgba(255, 255, 255, .7); }
-.wy-row .wy-seal { width: 18px; height: 18px; border-radius: 3px; font-size: .68rem; transform: none; }
-.wy-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .98rem; }
-.wy-row-note { font-style: normal; font-family: var(--font-kai); font-size: .72rem; color: #8a949c; }
-.wy-row .wy-kind { font-size: .76rem; opacity: .85; }
-.wy-row-del { flex: none; margin-right: 8px; opacity: 0; transition: opacity .15s; }
-.wy-row:hover .wy-row-del, .wy-row-del:focus-visible { opacity: 1; }
-.wy-row.is-struck .wy-row-title { color: #8a949c; text-decoration: line-through; text-decoration-color: rgba(168, 55, 44, .45); }
-.wy-done .wy-list { margin-top: 8px; opacity: .8; }
-@media (hover: none) { .wy-row-del { opacity: .55; } }
 .wy-veil { position: fixed; inset: 0; z-index: 80; background: rgba(30, 42, 53, .28); backdrop-filter: blur(2px); }
 .wy-modal { --wy: var(--qing, #1d4660); position: fixed; z-index: 81; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; display: grid; gap: 14px; padding: 18px 20px; border-radius: 14px; background: #faf7f0; box-shadow: 0 24px 60px -20px rgba(30, 42, 53, .45), 0 0 0 1px rgba(29, 70, 96, .08); font-family: var(--font-serif); color: var(--mo, #1e2a35); }
 .wy-modal.is-homework { --wy: #a8372c; } .wy-modal.is-course { --wy: #2c6a68; } .wy-modal.is-contest { --wy: #b8743f; }
@@ -5409,3 +5393,20 @@ html[data-current="calendar"] .side-nav .tab-calendar-wrap:not(.is-overview) > a
 .wy-modal footer .is-del { color: var(--zhu, #a8372c); }
 .scroll-body:has(.wy-modal) { perspective: none; }
 .wy-veil { z-index: 1200; } .wy-modal { z-index: 1201; }
+
+/* ==== UI .137 · 草堂拾遗回到卡片：整张卡点开才给去处，没有「清单」标签 ==== */
+.wy-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-items: stretch; }
+.wy-card { position: relative; padding: 0; gap: 0; border-left: 3px solid var(--wy); border-radius: 10px; transition: transform .15s, box-shadow .15s; }
+.wy-card:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(29, 70, 96, .1), 0 16px 34px -22px rgba(29, 70, 96, .55); }
+.wy-card-main { display: grid; gap: 8px; align-content: start; height: 100%; padding: 14px 16px 12px; border: 0; background: none; text-align: left; font-family: var(--font-serif); color: var(--mo, #1e2a35); cursor: pointer; }
+.wy-card-head { display: flex; align-items: flex-start; gap: 10px; padding-right: 14px; }
+.wy-card-head strong { font-size: 1.02rem; font-weight: 600; line-height: 1.5; }
+.wy-card .wy-seal { width: 24px; height: 24px; font-size: .84rem; }
+.wy-card-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .86rem; line-height: 1.6; color: #6b7781; }
+.wy-card .wy-kind { align-self: end; font-size: .76rem; }
+.wy-card-del { position: absolute; top: 8px; right: 8px; opacity: 0; transition: opacity .15s; }
+.wy-card:hover .wy-card-del, .wy-card-del:focus-visible { opacity: 1; }
+@media (hover: none) { .wy-card-del { opacity: .5; } }
+.wy-card.is-struck { opacity: .65; }
+.wy-card.is-struck strong { text-decoration: line-through; text-decoration-color: rgba(168, 55, 44, .5); }
+.wy-done .wy-grid { margin-top: 10px; }

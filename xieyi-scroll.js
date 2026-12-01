@@ -86,6 +86,16 @@ const taskDay = task => {
   const ms = Date.parse(iso);
   return Number.isFinite(ms) ? dateStr(ms) : iso.slice(0, 10);
 };
+const taskSelectOption = task => {
+  const tier = itemTier(task, 'task');
+  const title = escapeHTML(task.title);
+  if (tier === 'day') {
+    const day = taskDay(task);
+    return `<option value="${escapeHTML(task.id)}">点墨 · ${title}${day ? `（${shortDate(day)}）` : ''}</option>`;
+  }
+  if (tier === 'pending') return `<option value="${escapeHTML(task.id)}">拾遗 · ${title}</option>`;
+  return `<option value="${escapeHTML(task.id)}">落笔 · ${title}${task.estimate_minutes ? `（${task.estimate_minutes}分）` : ''}</option>`;
+};
 
 /**
  * 统一事项池的四档精度判定：定时 / 定期限 / 定日 / 待定。
@@ -419,7 +429,7 @@ export function ledgerMarkup({ state, result, start, now = Date.now(), snapshot 
   }).join('');
 
   const taskOptions = activeTasks.length
-    ? `<select name="taskId" class="xy-log-task" aria-label="关联落笔事项（可选）"><option value="">不关联特定落笔</option>${activeTasks.map(t => `<option value="${escapeHTML(t.id)}">${escapeHTML(t.title)}${t.estimate_minutes ? `（${t.estimate_minutes}分）` : ''}</option>`).join('')}</select>`
+    ? `<select name="taskId" class="xy-log-task" aria-label="关联事项（可选）"><option value="">不关联特定事项</option>${activeTasks.map(taskSelectOption).join('')}</select>`
     : '';
 
   const shownLogs = compact ? stats.recentLogs.slice(0, 5) : stats.recentLogs;
@@ -560,7 +570,7 @@ export function focusCurveMarkup({ state, result, start, now = Date.now(), snaps
     : '<p class="xy-empty-hint">开启「案头伴读」满 1 分钟记账或下方手记，七日专注曲线会随之起伏。</p>';
   const activeTasks = (snapshot?.tasks || []).filter(t => t.status === 'active');
   const taskOptions = activeTasks.length
-    ? `<select name="taskId" class="xy-log-task" aria-label="关联落笔事项（可选）"><option value="">不关联特定落笔</option>${activeTasks.map(t => `<option value="${escapeHTML(t.id)}">${escapeHTML(t.title)}${t.estimate_minutes ? `（${t.estimate_minutes}分）` : ''}</option>`).join('')}</select>`
+    ? `<select name="taskId" class="xy-log-task" aria-label="关联事项（可选）"><option value="">不关联特定事项</option>${activeTasks.map(taskSelectOption).join('')}</select>`
     : '';
 
   return `<section class="focus-curve-panel" aria-label="专注曲线">
@@ -1083,7 +1093,7 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
     : '<p class="xy-empty-hint">本周尚未落账。案头伴读满 1 分钟可收香记账，也可在下方手记一笔。</p>';
   const activeTasks = (snapshot?.tasks || []).filter(t => t.status === 'active');
   const taskOptions = activeTasks.length
-    ? `<select name="taskId" class="xy-log-task" aria-label="关联落笔事项（可选）"><option value="">不关联特定落笔</option>${activeTasks.map(t => `<option value="${escapeHTML(t.id)}">${escapeHTML(t.title)}</option>`).join('')}</select>`
+    ? `<select name="taskId" class="xy-log-task" aria-label="关联事项（可选）"><option value="">不关联特定事项</option>${activeTasks.map(taskSelectOption).join('')}</select>`
     : '';
   const defaultDate = todayIdx >= 0 ? todayYmd : daily[0].date;
   const journal = `<section class="gx-card gl-journal" aria-label="学休手记">
