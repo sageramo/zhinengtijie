@@ -21,6 +21,7 @@ import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, 
 import { isBlankWorkspace, mergeWorkspaces } from './cloud-merge.js';
 import { addWish, relatedTurnMarkup, removeWish, updateWish, woyouBoardMarkup, woyouCoverMeta, woyouSceneMarkup } from './woyou.js';
 import { AUTH_STORAGE_KEY, PROFILE_STORAGE_KEY, SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, isStaleAlert, computeLocalFeedback, liangliMarkup, reachCardMarkup, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
+import { computeLocalInterruptionCost, detectDroppedThreads, droppedThreadsCardMarkup, governanceSideCardMarkup, normalizeGovernance, recordTrustOutcome, setTrustLevelLocal } from './governance.js';
 
 /*
  * Workbench for the four time layers (backend docs/time_layers_v3.md):
@@ -247,6 +248,8 @@ const siceState = {
   serverRevision: cachedSice.serverRevision,
   inbox: cachedSice.inbox,
   subscriptions: cachedSice.subscriptions,
+  governanceGate: null,
+  droppedThreads: null,
   feedback: null,
   decomposition: null,
   simulation: null,
@@ -1168,13 +1171,39 @@ function renderCatch() {
   if (!list) return;
   const caught = siceState.inbox.filter(item => item.kind === 'opportunity' && item.status === 'unread').slice(0, 12);
   $('railCatchBlock').hidden = !caught.length;
-  list.innerHTML = caught.map(item => `<li class="catch-item"><b>${escapeHTML(item.title)}</b><span>${escapeHTML(item.payload?.source_name || '订阅的通知源')}${item.payload?.matched?.length ? ` · 命中 ${escapeHTML(item.payload.matched.join('、'))}` : ''}</span><div class="catch-ops"><button type="button" class="primary-button" data-catch-take="${escapeHTML(item.id)}">收进砚池</button><button type="button" class="text-button" data-catch-drop="${escapeHTML(item.id)}">不要</button></div></li>`).join('');
+  list.innerHTML = caught.map(item => {
+    const reasonLine = Array.isArray(item.payload?.reasons) && item.payload.reasons.length
+      ? item.payload.reasons[0]
+      : (item.payload?.matched?.length ? `命中 ${item.payload.matched.join('、')}` : '');
+    return `<li class="catch-item"><b>${escapeHTML(item.title)}</b><span>${escapeHTML(item.payload?.source_name || '订阅的通知源')}${reasonLine ? ` · ${escapeHTML(reasonLine)}` : ''}</span><div class="catch-ops"><button type="button" class="primary-button" data-catch-take="${escapeHTML(item.id)}">收进砚池</button><button type="button" class="text-button" data-catch-drop="${escapeHTML(item.id)}">不要</button><button type="button" class="text-button" data-gov-mute-item="${escapeHTML(item.id)}">少推此类</button></div></li>`;
+  }).join('');
+}
+function recordGovernanceTrust(category, outcome, { sync = true } = {}) {
+  userProfile = normalizeProfile({
+    ...userProfile,
+    governance: recordTrustOutcome(userProfile.governance, category, outcome),
+  });
+  writeProfile(storage, userProfile);
+  if (sync && authSession?.token) {
+    request('/api/v3/agent/governance/trust', { action: 'record', category, outcome }, apiBase, 12000)
+      .then(res => {
+        if (res?.governance) {
+          userProfile = normalizeProfile({ ...userProfile, governance: res.governance });
+          writeProfile(storage, userProfile);
+          renderSicePage();
+        }
+      })
+      .catch(() => {});
+  }
 }
 function resolveCaught(id, action) {
   const item = siceState.inbox.find(i => i.id === id);
   if (!item) return null;
   if (authSession?.token) request(`/api/v3/agent/inbox/${encodeURIComponent(id)}/resolve`, { action }, apiBase, 12000).catch(() => {});
   item.status = action === 'accept' ? 'accepted' : 'dismissed';
+  if (item.kind === 'opportunity') {
+    recordGovernanceTrust('opportunity_capture', action === 'accept' ? 'accept' : 'reject', { sync: false });
+  }
   writeLocalSice();
   renderBadges();
   renderSicePage();
@@ -1191,6 +1220,30 @@ $('railCatch')?.addEventListener('click', event => {
     setRail(false);
     box.focus({ preventScroll: true });
     tell('已收进砚池。确认原文后点「导入」，司序会像手贴的通知一样解析时间、排进画卷。');
+    return;
+  }
+  const muteBtn = event.target.closest('[data-gov-mute-item]');
+  if (muteBtn) {
+    const id = muteBtn.dataset.govMuteItem;
+    const item = siceState.inbox.find(i => i.id === id);
+    if (!item) return;
+    const kw = String((item.payload?.matched || [])[0] || item.title || '').trim().slice(0, 12);
+    resolveCaught(id, 'dismiss');
+    if (kw) {
+      const gov = normalizeGovernance(userProfile.governance);
+      if (!gov.muted_keywords.some(k => k.toLowerCase() === kw.toLowerCase())) {
+        gov.muted_keywords = [kw, ...gov.muted_keywords].slice(0, 24);
+      }
+      userProfile = normalizeProfile({ ...userProfile, governance: gov });
+      writeProfile(storage, userProfile);
+      renderSicePage();
+      if (authSession?.token) {
+        request('/api/v3/agent/governance/feedback', { action: 'mute', keyword: kw }, apiBase, 12000)
+          .then(ov => { if (ov?.governance) { userProfile = normalizeProfile({ ...userProfile, governance: ov.governance }); writeProfile(storage, userProfile); renderSicePage(); } })
+          .catch(() => {});
+      }
+      tell(`已屏蔽关键词「${kw}」，后续同类通知会走静默审计。`);
+    }
     return;
   }
   const drop = event.target.closest('[data-catch-drop]');
@@ -2660,6 +2713,8 @@ async function adoptProposal(id, button) {
       }
       writeXieyi(storage, xieyiState);
       commit(next);
+      if ((proposal.items || []).some(it => it.layer === 'goal')) recordGovernanceTrust('goal_cloud', 'accept');
+      if (addedTasks.some(tk => isPersonal(tk) && !tk.deadline_at && !tk.earliest_start_at)) recordGovernanceTrust('light_todo', 'accept');
       shownProposals.delete(id);
       lockPills();
       button.disabled = true;
@@ -2720,6 +2775,9 @@ async function adoptProposal(id, button) {
       writeXieyi(storage, xieyiState);
       commit(next);
     }
+    const chosenSet = new Set(choices);
+    if (chosenSet.has('goal')) recordGovernanceTrust('goal_cloud', 'accept');
+    if (chosenSet.has('todo')) recordGovernanceTrust('light_todo', 'accept');
     shownProposals.delete(id);
     lockPills();
     button.disabled = true;
@@ -4101,6 +4159,11 @@ function renderSicePage() {
   const view = $('siceView');
   if (!view) return;
   const profileOpen = Boolean(view.querySelector('.sc-profile')?.open);
+  const nowMs = Date.now();
+  const gate = siceState.governanceGate || computeLocalInterruptionCost({ snapshot, focus: focusSettings, now: nowMs });
+  const threads = Array.isArray(siceState.droppedThreads) && authSession?.token
+    ? siceState.droppedThreads
+    : detectDroppedThreads({ snapshot, xieyi: xieyiState, inbox: siceState.inbox, now: nowMs });
   view.innerHTML = sicePageMarkup({
     auth: authSession,
     profile: userProfile,
@@ -4111,8 +4174,10 @@ function renderSicePage() {
     profileOpen,
     calibration: readCalibration(storage),
     memory: estimateMemory,
-    feedback: computeLocalFeedback({ snapshot, xieyiState, calibration: readCalibration(storage), profile: userProfile, now: Date.now() }),
+    feedback: computeLocalFeedback({ snapshot, xieyiState, calibration: readCalibration(storage), profile: userProfile, now: nowMs }),
     reachHtml: reachCardMarkup({ auth: authSession, reach: siceState.reach, apiBase, busy: siceState.reachBusy, testResult: siceState.reachTest }),
+    droppedHtml: droppedThreadsCardMarkup({ threads }),
+    governanceHtml: governanceSideCardMarkup({ governance: userProfile.governance, gate, auth: authSession }),
   });
 }
 
@@ -4204,13 +4269,14 @@ async function syncWorkspaceToCloud({ strategy = 'strict', silent = false, retri
 
 async function refreshCloudAgentState() {
   if (!authSession?.token) return;
-  const [profRes, inboxRes, subRes, wsRes] = await Promise.allSettled([
+  const [profRes, inboxRes, subRes, wsRes, govRes] = await Promise.allSettled([
     request('/api/v3/agent/profile', undefined, apiBase, 15000),
     request('/api/v3/agent/inbox', undefined, apiBase, 15000),
     request('/api/v3/agent/subscriptions', undefined, apiBase, 15000),
     request('/api/v3/workspace', undefined, apiBase, 15000),
+    request('/api/v3/agent/governance', undefined, apiBase, 15000),
   ]);
-  const allRejected = [profRes, inboxRes, subRes, wsRes].every(r => r.status === 'rejected');
+  const allRejected = [profRes, inboxRes, subRes, wsRes, govRes].every(r => r.status === 'rejected');
   if (allRejected) {
     const firstErr = profRes.reason;
     if (firstErr?.status === 401) {
@@ -4249,6 +4315,14 @@ async function refreshCloudAgentState() {
       if (added) tell(`另一台设备上有 ${added} 条新内容，已合并进来。`);
     }
     siceState.syncStatus = '云端已连接';
+  }
+  if (govRes?.status === 'fulfilled' && govRes.value) {
+    if (govRes.value.governance) {
+      userProfile = normalizeProfile({ ...userProfile, governance: govRes.value.governance });
+      writeProfile(storage, userProfile);
+    }
+    if (govRes.value.gate) siceState.governanceGate = govRes.value.gate;
+    if (Array.isArray(govRes.value.dropped_threads)) siceState.droppedThreads = govRes.value.dropped_threads;
   }
   writeLocalSice();
   renderBadges();
@@ -4556,6 +4630,170 @@ $('siceView')?.addEventListener('click', async event => {
     writeLocalSice();
     renderBadges();
     renderSicePage();
+    return;
+  }
+  const quietBtn = event.target.closest('[data-gov-quiet]');
+  if (quietBtn) {
+    const mode = quietBtn.dataset.govQuiet;
+    const gov = normalizeGovernance(userProfile.governance);
+    gov.quiet_mode = mode;
+    userProfile = normalizeProfile({ ...userProfile, governance: gov });
+    writeProfile(storage, userProfile);
+    renderSicePage();
+    if (authSession?.token) {
+      request('/api/v3/agent/governance/feedback', { action: 'set_quiet_mode', mode }, apiBase, 12000)
+        .then(ov => {
+          if (ov?.governance) {
+            userProfile = normalizeProfile({ ...userProfile, governance: ov.governance });
+            writeProfile(storage, userProfile);
+            siceState.governanceGate = ov.gate || siceState.governanceGate;
+            renderSicePage();
+          }
+        })
+        .catch(() => {});
+    }
+    tell(`已切换为「${mode === 'strict' ? '严格静默' : mode === 'open' ? '及时触达' : '平衡'}」门控档位。`);
+    return;
+  }
+  const rescueBtn = event.target.closest('[data-gov-rescue]');
+  if (rescueBtn) {
+    const auditId = rescueBtn.dataset.govRescue;
+    const gov = normalizeGovernance(userProfile.governance);
+    const hit = gov.filtered_audit.find(a => a.id === auditId);
+    gov.filtered_audit = gov.filtered_audit.filter(a => a.id !== auditId);
+    userProfile = normalizeProfile({ ...userProfile, governance: gov });
+    writeProfile(storage, userProfile);
+    if (hit && !authSession?.token) {
+      siceState.inbox.unshift({
+        id: `inb-res-${Date.now()}`,
+        kind: 'opportunity',
+        title: hit.title,
+        summary: `手动放行 · 来自「${hit.source_name || '订阅源'}」`,
+        payload: { url: hit.url, source_name: hit.source_name, matched: [], reasons: ['由你在静默过滤审计中手动放行'], suggested_task: { title: hit.title, deadline_at: null, estimate_minutes: 60, location: hit.url } },
+        status: 'unread',
+        created_at: localDate(Date.now()),
+      });
+      writeLocalSice();
+    }
+    renderBadges();
+    renderSicePage();
+    if (authSession?.token) {
+      request('/api/v3/agent/governance/feedback', { action: 'rescue', audit_id: auditId }, apiBase, 15000)
+        .then(() => refreshCloudAgentState())
+        .catch(() => {});
+    }
+    tell('已将该条消息放行到「研墨 · 待收」。');
+    return;
+  }
+  const unmuteBtn = event.target.closest('[data-gov-unmute]');
+  if (unmuteBtn) {
+    const kw = unmuteBtn.dataset.govUnmute;
+    const gov = normalizeGovernance(userProfile.governance);
+    gov.muted_keywords = gov.muted_keywords.filter(k => k.toLowerCase() !== String(kw).toLowerCase());
+    userProfile = normalizeProfile({ ...userProfile, governance: gov });
+    writeProfile(storage, userProfile);
+    renderSicePage();
+    if (authSession?.token) {
+      request('/api/v3/agent/governance/feedback', { action: 'unmute', keyword: kw }, apiBase, 12000).catch(() => {});
+    }
+    tell(`已恢复接收包含「${kw}」的通知。`);
+    return;
+  }
+  const trustBtn = event.target.closest('[data-gov-trust-level]');
+  if (trustBtn) {
+    const [cat, lvlStr] = String(trustBtn.dataset.govTrustLevel || '').split(':');
+    const level = Number(lvlStr) === 2 ? 2 : 1;
+    userProfile = normalizeProfile({
+      ...userProfile,
+      governance: setTrustLevelLocal(userProfile.governance, cat, level),
+    });
+    writeProfile(storage, userProfile);
+    renderSicePage();
+    if (authSession?.token) {
+      request('/api/v3/agent/governance/trust', { action: 'set_level', category: cat, level }, apiBase, 12000)
+        .then(res => { if (res?.governance) { userProfile = normalizeProfile({ ...userProfile, governance: res.governance }); writeProfile(storage, userProfile); renderSicePage(); } })
+        .catch(err => tell(err.message || '信任等级更新失败', 'error'));
+    }
+    tell(level === 2 ? '已解锁 L2 熟手信任档位，仍保留一键撤回与红线锁。' : '已降回 L1 见习确认档位。');
+    return;
+  }
+  const threadBtn = event.target.closest('[data-gov-thread-act]');
+  if (threadBtn) {
+    const act = threadBtn.dataset.govThreadAct;
+    const refId = threadBtn.dataset.govRef;
+    const tomorrow = localDate(Date.now() + DAY);
+    siceState.droppedThreads = null;
+    const task = (snapshot.tasks || []).find(t => t.id === refId);
+    if (act === 'defer_tomorrow') {
+      if (task) {
+        commit(setPersonalDay(snapshot, refId, tomorrow, xieyiState.slots?.[refId] || null));
+        renderSicePage();
+      } else {
+        commitXieyi({
+          ...xieyiState,
+          notes: (xieyiState.notes || []).map(n => (n.id === refId ? { ...n, date: tomorrow } : n)),
+        });
+      }
+      tell('已将该手札顺延到明天。');
+      return;
+    }
+    if (act === 'complete_note') {
+      if (task) {
+        commit(updateTask(snapshot, refId, { status: 'completed' }));
+        renderSicePage();
+      } else {
+        commitXieyi(toggleNote(xieyiState, refId));
+      }
+      tell('手札已标记完成。');
+      return;
+    }
+    if (act === 'drop_note') {
+      if (task) {
+        commit(removeItem(snapshot, 'tasks', refId));
+        renderSicePage();
+      } else {
+        commitXieyi(removeNote(xieyiState, refId));
+      }
+      tell('已放下该条手札。');
+      return;
+    }
+    if (act === 'schedule_wish') {
+      const wish = (xieyiState.wishes || []).find(w => w.id === refId);
+      if (!wish) return;
+      let nextSnap = addPersonalTask(snapshot, { title: wish.title, day: tomorrow, slot: 'bu', estimate_minutes: 60 });
+      const created = nextSnap.tasks[nextSnap.tasks.length - 1];
+      let nextXieyi = created?.id ? setTaskSlot(xieyiState, created.id, 'bu') : xieyiState;
+      nextXieyi = updateWish(nextXieyi, refId, { status: 'started', linkId: created?.id || null });
+      commit(nextSnap);
+      commitXieyi(nextXieyi);
+      tell(`已将「${wish.title}」排进明天下午手札与日程。`);
+      return;
+    }
+    if (act === 'done_wish') {
+      commitXieyi(updateWish(xieyiState, refId, { status: 'done' }));
+      tell('已了却这条拾遗心愿。');
+      return;
+    }
+    if (act === 'open_item') {
+      const card = $(`item-${refId}`);
+      if (card) showOnPage(card);
+      else window.SixuRouter?.go('items');
+      return;
+    }
+    if (act === 'catch_in') {
+      const item = resolveCaught(refId, 'accept');
+      if (item && $('noticeText')) {
+        $('noticeText').value = catchText(item);
+        $('noticeText').dispatchEvent(new ($('noticeText').ownerDocument.defaultView?.Event || Event)('input', { bubbles: true }));
+      }
+      window.SixuRouter?.go('import');
+      tell('已收到研墨输入区，核对后点「导入」即可排期。');
+      return;
+    }
+    if (act === 'dismiss_catch') {
+      resolveCaught(refId, 'dismiss');
+      tell('已忽略这条待收机会。');
+    }
   }
 });
 

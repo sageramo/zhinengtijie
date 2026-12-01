@@ -5218,3 +5218,43 @@ html[data-current="calendar"] .side-nav .tab-calendar-wrap:not(.is-overview) > a
 .ov-grid { max-width: calc((100vh - 210px) / 2 * 1000 / 420 * 2 + 16px); margin: 0 auto; width: 100%; }
 .cover-painting { position: relative; }
 .cover-painting > svg + .cover-wait { position: absolute; left: 50%; bottom: 16%; height: auto; transform: translateX(-50%); padding: 6px 16px; border-radius: 6px; background: rgba(243, 236, 221, .9); box-shadow: 0 0 0 1px rgba(110, 86, 60, .15); }
+
+/* ==== UI .129 · 静默与信任治理 + 拾遗清点 ========================================================== */
+.gov-thread-list, .gov-audit-list, .gov-trust-list { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.gov-thread { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(110, 86, 60, .15); background: rgba(255, 252, 245, .6); }
+.gov-thread-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 240px; }
+.gov-thread-tag { align-self: flex-start; font-size: .72rem; padding: 1px 7px; border-radius: 4px; background: rgba(29, 70, 96, .1); color: var(--qing, #1d4660); font-weight: 600; }
+.gov-thread-tag.is-urgent_catch { background: rgba(168, 55, 44, .12); color: #9c381c; }
+.gov-thread-copy strong { font-size: .9rem; color: var(--ink, #1e2a35); }
+.gov-thread-copy small { font-size: .78rem; color: var(--ink-3, #6d655b); }
+.gov-thread-ops { display: flex; flex-wrap: wrap; gap: 6px; }
+.gov-thread-ops button { min-height: 30px; padding: 4px 10px; font-size: .78rem; }
+
+.gov-cost-box { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: rgba(243, 236, 221, .52); border: 1px solid rgba(110, 86, 60, .14); }
+.gov-cost-head { display: flex; align-items: baseline; justify-content: space-between; font-size: .84rem; margin-bottom: 6px; }
+.gov-cost-head b { font-size: .96rem; color: var(--qing, #1d4660); }
+.gov-cost-head em { font-style: normal; font-size: .78rem; color: var(--ink-3, #6d655b); }
+.gov-cost-bar { height: 6px; border-radius: 999px; background: rgba(30, 42, 53, .1); overflow: hidden; margin-bottom: 6px; }
+.gov-cost-bar i { display: block; height: 100%; background: var(--qing, #1d4660); transition: width .2s ease; }
+.gov-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.gov-mode-btn { min-height: 30px; padding: 4px 6px; border-radius: 6px; border: 1px solid rgba(110, 86, 60, .2); background: rgba(255, 255, 255, .65); font-size: .78rem; color: var(--ink-2, #4d453b); cursor: pointer; }
+.gov-mode-btn[aria-pressed="true"] { background: var(--qing, #1d4660); color: #f6f1e6; border-color: var(--qing, #1d4660); font-weight: 600; }
+
+.gov-audit { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(110, 86, 60, .18); }
+.gov-audit summary { cursor: pointer; font-size: .86rem; font-weight: 600; color: var(--ink-2, #4d453b); }
+.gov-audit-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border-radius: 6px; background: rgba(30, 42, 53, .04); font-size: .8rem; }
+.gov-audit-list li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gov-audit-list li small { font-size: .74rem; color: var(--ink-3, #6d655b); }
+.gov-audit-list li button { flex: none; min-height: 28px; padding: 2px 8px; font-size: .74rem; }
+.gov-muted-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: .76rem; color: var(--ink-3, #6d655b); }
+.gov-muted-chip { min-height: 24px; padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(110, 86, 60, .25); background: #fff; font-size: .74rem; cursor: pointer; }
+
+.gov-trust { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(110, 86, 60, .18); }
+.gov-trust h4 { margin: 0 0 8px; font-size: .86rem; color: var(--ink-2, #4d453b); }
+.gov-trust-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .82rem; }
+.gov-trust-list li > div { display: flex; flex-direction: column; gap: 1px; }
+.gov-trust-list li small { font-size: .74rem; color: var(--ink-3, #6d655b); }
+.gov-trust-pill { font-size: .74rem; padding: 2px 8px; border-radius: 999px; background: rgba(30, 42, 53, .06); color: var(--ink-3, #6d655b); }
+.gov-trust-btn { min-height: 28px; padding: 2px 9px; border-radius: 999px; font-size: .74rem; cursor: pointer; border: 1px solid rgba(29, 70, 96, .3); background: rgba(29, 70, 96, .08); color: var(--qing, #1d4660); }
+.gov-trust-btn.is-l2 { background: #1d4660; color: #f6f1e6; border-color: #1d4660; }
+.gov-redline { margin: 10px 0 0; font-size: .76rem; color: #8c452b; line-height: 1.45; }

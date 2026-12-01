@@ -3,6 +3,8 @@
  * 页面只做「替你盯着」：主动信箱（机会、截止、周报）+ 长期记忆 + 通知订阅；志向拆解与机会成本对照作为「量力」嵌在青云之志。
  * 纯数据变换与 HTML 片段渲染，不绑定 DOM，可独立单测。
  */
+import { defaultGovernance, normalizeGovernance } from './governance.js';
+
 const DAY = 86400000;
 const MINUTE = 60000;
 const OFFSET = 8 * 3600000;
@@ -34,6 +36,7 @@ export function createProfile() {
     preferred_focus_slots: ['chen', 'bu'],
     memory_facts: [],
     push_channel: { webhook_url: '', email_enabled: false },
+    governance: defaultGovernance(),
   };
 }
 
@@ -77,6 +80,9 @@ export function normalizeProfile(raw) {
       webhook_url: String(raw.push_channel.webhook_url || '').trim().slice(0, 300),
       email_enabled: Boolean(raw.push_channel.email_enabled),
     };
+  }
+  if (raw.governance && typeof raw.governance === 'object') {
+    base.governance = normalizeGovernance(raw.governance);
   }
   return base;
 }
@@ -586,6 +592,8 @@ export function sicePageMarkup({
   calibration = [],
   memory = {},
   feedback = null,
+  droppedHtml = '',
+  governanceHtml = '',
 } = {}) {
   const messages = inbox.filter(i => i.kind !== 'opportunity');
   const caught = inbox.filter(i => i.kind === 'opportunity' && i.status === 'unread').length;
@@ -648,12 +656,14 @@ export function sicePageMarkup({
           ${caught ? `<p class="sc-caught">后台在学院通知里筛到 ${caught} 条机会，放在<a href="#/import">研墨的「待收」</a>里，收进来就能解析、排进画卷。</p>` : ''}
           ${timeline}
         </section>
+        ${droppedHtml}
         ${reportBox}
         ${calHas ? calSection : ''}
       </div>
       <aside class="sc-side">
         ${calHas ? '' : calSection}
         ${reachHtml}
+        ${governanceHtml}
         <section class="sc-card sc-memory" aria-label="它记得的事">
           <p class="sc-sec-name">记 得</p>
           <h3>关于你，它记得这些</h3>

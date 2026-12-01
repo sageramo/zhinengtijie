@@ -1796,3 +1796,39 @@ test('画卷 opens the four-scroll overview; an undated 待办 hangs in 草堂�
   assert.equal(JSON.parse(app.data.get('sixu.xieyi.v1')).slots[tooth().id], 'mu');
   assert.equal(app.find(`#calendarView [data-wy-task-card="${tooth().id}"]`), null, 'and left 草堂拾遗');
 });
+
+test('题跋 surfaces dropped in-app loose threads for 1-click defer/complete and toggles Quiet Path & graduated trust (.129)', async t => {
+  const pastYmd = new Date(Date.now() + 8 * 3600000 - 2 * 86400000).toISOString().slice(0, 10);
+  const app = await boot(t, {
+    initial: {
+      'sixu.xieyi.v1': JSON.stringify({
+        goals: [],
+        notes: [{ id: 'xn-old', date: pastYmd, slot: 'chen', title: '给导师发周进展', done: false }],
+        logs: [],
+        slots: {},
+        wishes: [],
+      }),
+    },
+  });
+  app.click('[data-tab="agent"]');
+  await settle(80);
+  assert.match(app.find('#siceView .gov-threads').textContent, /给导师发周进展/);
+  assert.match(app.find('#siceView .gov-card').textContent, /静默路径与渐进信任/);
+
+  // Toggle Quiet Path mode
+  app.click('#siceView [data-gov-quiet="strict"]');
+  await settle(40);
+  const savedProf = JSON.parse(app.data.get('sixu.profile.v1'));
+  assert.equal(savedProf.governance.quiet_mode, 'strict');
+  assert.equal(app.find('#siceView [data-gov-quiet="strict"]').getAttribute('aria-pressed'), 'true');
+
+  // Defer dropped handnote to tomorrow -> resolves loose thread cleanly (note was migrated into snapshot.tasks on boot)
+  app.click('#siceView [data-gov-thread-act="defer_tomorrow"]');
+  await settle(60);
+  const updatedTime = JSON.parse(app.data.get(TIME_STORAGE_KEY));
+  const tomorrow = new Date(Date.now() + 8 * 3600000 + 86400000).toISOString().slice(0, 10);
+  const movedTask = updatedTime.tasks.find(item => item.title === '给导师发周进展');
+  assert.ok(movedTask);
+  assert.ok((movedTask.deadline_at || '').startsWith(tomorrow) || (movedTask.earliest_start_at || '').startsWith(tomorrow));
+  assert.equal(app.find('#siceView .gov-threads'), null);
+});
