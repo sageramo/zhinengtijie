@@ -138,7 +138,8 @@ if (typeof ResizeObserver === 'function') {
 }
 {
   let lastY = window.scrollY;
-  const tuck = on => { siteHeader.classList.toggle('is-tucked', on); $('hdrHandle').hidden = !on; };
+  // .130 去掉了收起后露出的「司序 ⌄」小签：往上滚、鼠标移到顶边或键盘聚焦都会让顶栏回来，用不着它。
+  const tuck = on => { siteHeader.classList.toggle('is-tucked', on); };
   // 铺纸 / 笔墨 run their entrances full-bleed under the header, so a tucked header there reads as the
   // navigation vanishing: on those pages it stays put. Every page change brings it back (.99).
   const pinned = () => ['time', 'items'].includes(document.documentElement.dataset.current);
@@ -151,7 +152,6 @@ if (typeof ResizeObserver === 'function') {
   document.addEventListener('sixu:route', () => { lastY = window.scrollY; tuck(false); });
   document.addEventListener('pointermove', event => { if (event.pointerType === 'mouse' && event.clientY < 40) tuck(false); }, { passive: true });
   siteHeader.addEventListener('focusin', () => tuck(false));
-  $('hdrHandle').addEventListener('click', () => { tuck(false); siteHeader.querySelector('[aria-current="page"], a')?.focus({ preventScroll: true }); });
 }
 function openRoll(key) {
   const roll = document.querySelector(`[data-roll="${key}"]`);
@@ -3217,12 +3217,24 @@ function syncNavScrollSwitch() {
     btn.setAttribute('aria-pressed', String(!scrollOverview && btn.dataset.navScroll === mode));
   }
 }
-// 导航里的「画卷」：打开四卷总览（已在总览时不动）
+// 导航里的「画卷」：打开四卷总览。侧栏里它和「作画」一样领着一组可收起的子项（1–4 四卷，.130）：
+// 收着时点它——展开四卷并打开总览；展开着、又不在总览时点它——去总览；已在总览时再点——收起四卷。
+function setHuajuanOpen(open) {
+  document.querySelector('.page-tabs')?.classList.toggle('is-huajuan-open', open);
+  document.querySelector('.page-tabs a[data-tab="calendar"]')?.setAttribute('aria-expanded', String(open));
+}
 document.querySelector('.page-tabs a[data-tab="calendar"]')?.addEventListener('click', event => {
   if (event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
   event.preventDefault();
+  const side = document.documentElement.classList.contains('has-side-nav');
+  const open = document.querySelector('.page-tabs')?.classList.contains('is-huajuan-open');
+  const onOverview = scrollOverview && document.documentElement.dataset.current === 'calendar';
+  if (side && open && onOverview) { setHuajuanOpen(false); return; }
+  if (side) setHuajuanOpen(true);
   openScrollOverview();
 });
+document.addEventListener('sixu:route', event => { if (event.detail === 'calendar') setHuajuanOpen(true); });
+if (document.documentElement.dataset.current === 'calendar') setHuajuanOpen(true);
 document.addEventListener('click', event => {
   const navScrollBtn = event.target.closest('[data-nav-scroll]');
   if (!navScrollBtn) return;

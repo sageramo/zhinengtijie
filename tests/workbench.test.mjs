@@ -1832,3 +1832,21 @@ test('题跋 surfaces dropped in-app loose threads for 1-click defer/complete an
   assert.ok((movedTask.deadline_at || '').startsWith(tomorrow) || (movedTask.earliest_start_at || '').startsWith(tomorrow));
   assert.equal(app.find('#siceView .gov-threads'), null);
 });
+
+test('in the sidebar 画卷 folds like 作画: first click opens the four scrolls and the overview, a click on the overview folds them (.130)', async t => {
+  const app = await boot(t);
+  app.window.document.documentElement.classList.add('has-side-nav');
+  const nav = app.find('.page-tabs');
+  const tab = app.find('.page-tabs a[data-tab="calendar"]');
+  assert.equal(nav.classList.contains('is-huajuan-open'), false);
+  tab.click();
+  await settle(80);
+  assert.ok(nav.classList.contains('is-huajuan-open'));
+  assert.equal(tab.getAttribute('aria-expanded'), 'true');
+  assert.equal(app.all('#calendarView .ov-card').length, 4, 'the overview opens with it');
+  app.window.document.documentElement.dataset.current = 'calendar';
+  tab.click();
+  await settle(40);
+  assert.equal(nav.classList.contains('is-huajuan-open'), false, 'a second click on the overview folds the four');
+  assert.equal(tab.getAttribute('aria-expanded'), 'false');
+});

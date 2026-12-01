@@ -5258,3 +5258,6 @@ html[data-current="calendar"] .side-nav .tab-calendar-wrap:not(.is-overview) > a
 .gov-trust-btn { min-height: 28px; padding: 2px 9px; border-radius: 999px; font-size: .74rem; cursor: pointer; border: 1px solid rgba(29, 70, 96, .3); background: rgba(29, 70, 96, .08); color: var(--qing, #1d4660); }
 .gov-trust-btn.is-l2 { background: #1d4660; color: #f6f1e6; border-color: #1d4660; }
 .gov-redline { margin: 10px 0 0; font-size: .76rem; color: #8c452b; line-height: 1.45; }
+
+/* ==== UI .130 · 侧栏里「画卷」与「作画」一样可收起：收着只剩「画卷」一项，在画卷页时自动展开 ==== */
+.side-nav .page-tabs:not(.is-huajuan-open) .tab-scroll-switch { display: none; }
