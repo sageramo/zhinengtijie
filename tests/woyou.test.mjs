@@ -37,8 +37,10 @@ test('the board offers three ways out for every open line and folds the settled 
   assert.match(html, /data-wy-open="w1:start"/);
   assert.match(html, /data-wy-form="goal" data-wy-id="w1"/);
   assert.match(html, /<option value="term" selected>学期志/, 'a contest defaults to a 学期志');
-  assert.match(html, /已落进时序山水/);
-  assert.match(html, /is-own">清单 · 电路报告/);
+  assert.match(html, /data-wy-card="w2"[\s\S]*已落时序/, 'a settled line says where it went, in one row');
+  assert.doesNotMatch(html, /清单 ·/, 'no 清单 chips (.136)');
+  assert.equal((html.match(/data-wy-open=/g) || []).length, 3, 'the three ways live only in the picked line\'s window');
+  assert.doesNotMatch(woyouBoardMarkup({ state: { wishes, goals: [] } }), /data-wy-open=|wy-modal/, 'nothing picked, no window');
   assert.match(html, /已了却 1 条/);
 });
 

@@ -3213,7 +3213,9 @@ $('calendarView').addEventListener('click', event => {
   const filterBtn = event.target.closest('[data-wy-filter]');
   if (filterBtn) { woyouUi.filter = filterBtn.dataset.wyFilter; woyouUi.open = ''; renderCalendar(); return; }
   const openBtn = event.target.closest('[data-wy-open]');
-  if (openBtn) { woyouUi.open = woyouUi.open === openBtn.dataset.wyOpen ? '' : openBtn.dataset.wyOpen; renderCalendar(); return; }
+  if (openBtn) { const v = openBtn.dataset.wyOpen; woyouUi.open = woyouUi.open === v ? v.split(':')[0] : v; renderCalendar(); return; }
+  const pickBtn = event.target.closest('[data-wy-pick]');
+  if (pickBtn) { woyouUi.open = pickBtn.dataset.wyPick; renderCalendar(); return; }
   if (event.target.closest('[data-wy-close]')) { woyouUi.open = ''; renderCalendar(); return; }
   const doneBtn = event.target.closest('[data-wy-done]');
   if (doneBtn) { settleWish(doneBtn.dataset.wyDone, { status: 'done' }, '已了却一桩心愿。'); return; }
@@ -3231,6 +3233,9 @@ $('calendarView').addEventListener('click', event => {
   }
 });
 
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && woyouUi.open && document.querySelector('#calendarView .wy-modal')) { woyouUi.open = ''; renderCalendar(); }
+});
 function syncNavScrollSwitch() {
   const mode = SCROLL_PAGES.includes(xieyiState.mode) ? xieyiState.mode : 'gongbi';
   const wrap = document.querySelector('[data-tab-wrap="calendar"]');

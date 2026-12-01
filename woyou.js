@@ -96,19 +96,8 @@ export function relatedWishes(text, wishes, { limit = 3, excludeId = null, min =
     .map(entry => entry.wish);
 }
 
-/** 一条卧游条目和清单里哪些事、哪朵云相关（含它自己落成的那一件）。 */
-function linksOf(wish, snapshot, goals) {
-  const out = [];
-  const tasks = (snapshot?.tasks || []).filter(t => t.status !== 'cancelled');
-  const own = wish.linkId ? tasks.find(t => t.id === wish.linkId) || (goals || []).find(g => g.id === wish.linkId) : null;
-  if (own) out.push({ kind: own.horizon ? 'goal' : 'task', title: own.title, own: true });
-  const text = `${wish.title} ${wish.detail}`;
-  for (const t of tasks) if (t.id !== wish.linkId && relatedness(text, t.title) >= 2) out.push({ kind: 'task', title: t.title });
-  for (const g of goals || []) if (g.id !== wish.linkId && relatedness(text, g.title) >= 2) out.push({ kind: 'goal', title: g.title });
-  return out.slice(0, 3);
-}
-
 const STATUS_TEXT = { scheduled: '已落进时序山水', started: '已排进手札烟水', goaled: '已立在青云之志', done: '已了却' };
+const STATUS_SHORT = { scheduled: '已落时序', started: '已排手札', goaled: '已立青云', done: '已了却' };
 const SLOTS = [['chen', '晨 · 上午'], ['wu', '午 · 中午'], ['bu', '晡 · 下午'], ['mu', '暮 · 晚间']];
 
 function actionForm(wish, open, todayYmd, target = 'wish') {
@@ -138,43 +127,42 @@ function actionForm(wish, open, todayYmd, target = 'wish') {
   return '';
 }
 
-function wishCard(wish, { snapshot, goals, open, todayYmd }) {
+/** 一条一行，像备忘录：小印、标题、类别；有笔记的带一个「记」字。点开这一行，才在弹窗里给去处。 */
+function row({ id, seal, title, kind, cls, del, note = false, struck = false, attr }) {
+  return `<li class="wy-row ${cls}${struck ? ' is-struck' : ''}" ${attr}="${id}">
+    <button type="button" class="wy-row-main" data-wy-pick="${id}"><i class="wy-seal" aria-hidden="true">${seal}</i><span class="wy-row-title">${title}</span>${note ? '<em class="wy-row-note" title="有笔记">记</em>' : ''}<span class="wy-kind">${kind}</span></button>
+    <button type="button" class="xy-del wy-row-del" ${del}="${id}" aria-label="删掉这条">×</button>
+  </li>`;
+}
+function wishRow(wish) {
   const kind = KIND_OF[wish.kind] || KIND_OF.other;
-  const links = linksOf(wish, snapshot, goals);
-  const linkLine = links.length
-    ? `<p class="wy-links">${links.map(l => `<span class="is-${l.kind}${l.own ? ' is-own' : ''}">${l.kind === 'goal' ? '青云' : '清单'} · ${escapeHTML(l.title)}</span>`).join('')}</p>`
-    : '';
   const settled = wish.status !== 'open';
-  const ops = settled
-    ? `<div class="wy-ops"><em class="wy-status">${STATUS_TEXT[wish.status] || ''}</em>${wish.status !== 'done' ? `<button type="button" class="text-button" data-wy-done="${escapeHTML(wish.id)}">了却</button>` : `<button type="button" class="text-button" data-wy-reopen="${escapeHTML(wish.id)}">放回来</button>`}<button type="button" class="xy-del" data-wy-del="${escapeHTML(wish.id)}" aria-label="删掉这条">×</button></div>`
-    : `<div class="wy-ops">
-        <button type="button" data-wy-open="${escapeHTML(wish.id)}:deadline" title="有截止：落进时序山水">加截止<small>时序</small></button>
-        <button type="button" data-wy-open="${escapeHTML(wish.id)}:start" title="定了哪天哪个时段：排进手札烟水">排哪天<small>手札</small></button>
-        <button type="button" data-wy-open="${escapeHTML(wish.id)}:goal" title="定下目标：立在青云之志">定目标<small>行云</small></button>
-        <button type="button" class="xy-del" data-wy-del="${escapeHTML(wish.id)}" aria-label="删掉这条">×</button>
-      </div>`;
-  return `<article class="wy-card is-${wish.kind}${settled ? ` is-${wish.status}` : ''}" data-wy-card="${escapeHTML(wish.id)}">
-    <header><i class="wy-seal" aria-hidden="true">${kind.seal}</i><strong>${escapeHTML(wish.title)}</strong><span class="wy-kind">${kind.name}</span></header>
-    ${wish.detail ? `<details class="wy-detail"${wish.kind === 'note' ? ' open' : ''}><summary>${wish.kind === 'note' ? '笔记' : '备注'}</summary><p>${escapeHTML(wish.detail).replace(/\n/g, '<br>')}</p></details>` : ''}
-    ${linkLine}
-    ${ops}
-    ${open && !settled ? actionForm(wish, open, todayYmd) : ''}
-  </article>`;
+  return row({ id: escapeHTML(wish.id), seal: kind.seal, title: escapeHTML(wish.title), kind: settled ? STATUS_SHORT[wish.status] || kind.name : kind.name, cls: `is-${wish.kind}${settled ? ` is-${wish.status}` : ''}`, del: 'data-wy-del', note: Boolean(wish.detail), struck: wish.status === 'done', attr: 'data-wy-card' });
+}
+function todoRow(task) {
+  return row({ id: escapeHTML(task.id), seal: '待', title: escapeHTML(task.title), kind: '待办', cls: 'is-todo', del: 'data-wy-task-del', attr: 'data-wy-task-card' });
 }
 
-/** 别处记下、还没定哪天的待办（点墨 · 待办）也挂在这里：排哪天 → 手札烟水，加截止 → 时序山水，做完、删掉。 */
-function todoCard(task, { open, todayYmd }) {
-  const id = escapeHTML(task.id);
-  return `<article class="wy-card is-todo" data-wy-task-card="${id}">
-    <header><i class="wy-seal" aria-hidden="true">待</i><strong>${escapeHTML(task.title)}</strong><span class="wy-kind">待办</span></header>
-    <div class="wy-ops">
-      <button type="button" data-wy-open="${id}:start" title="定了哪天哪个时段：排进手札烟水">排哪天<small>手札</small></button>
-      <button type="button" data-wy-open="${id}:deadline" title="有截止：落进时序山水">加截止<small>时序</small></button>
-      <button type="button" class="text-button" data-wy-task-done="${id}">做完了</button>
-      <button type="button" class="xy-del" data-wy-task-del="${id}" aria-label="删掉这件待办">×</button>
-    </div>
-    ${open ? actionForm(task, open, todayYmd, 'task') : ''}
-  </article>`;
+/** 点开一条后的弹窗：笔记全文，三个去处（选一个，下面才出表单），了却 / 做完、删掉。 */
+function pickModal(item, { isTask, what, todayYmd }) {
+  const id = escapeHTML(item.id);
+  const kind = isTask ? { seal: '待', name: '待办' } : KIND_OF[item.kind] || KIND_OF.other;
+  const settled = !isTask && item.status !== 'open';
+  const ways = isTask ? [['start', '排哪天', '手札烟水'], ['deadline', '加截止', '时序山水']] : [['deadline', '加截止', '时序山水'], ['start', '排哪天', '手札烟水'], ['goal', '定目标', '青云之志']];
+  const body = settled
+    ? `<p class="wy-modal-status">${STATUS_TEXT[item.status] || ''}</p>`
+    : `<div class="wy-ways" role="group" aria-label="去处">${ways.map(([k, n, to]) => `<button type="button" data-wy-open="${id}:${k}" aria-pressed="${what === k}">${n}<small>${to}</small></button>`).join('')}</div>
+       ${what ? actionForm(item, what, todayYmd, isTask ? 'task' : 'wish') : ''}`;
+  const foot = isTask
+    ? `<button type="button" class="text-button" data-wy-task-done="${id}">做完了</button><button type="button" class="text-button is-del" data-wy-task-del="${id}">删掉</button>`
+    : `${item.status === 'done' ? `<button type="button" class="text-button" data-wy-reopen="${id}">放回来</button>` : `<button type="button" class="text-button" data-wy-done="${id}">了却</button>`}<button type="button" class="text-button is-del" data-wy-del="${id}">删掉</button>`;
+  return `<div class="wy-veil" data-wy-close></div>
+  <div class="wy-modal is-${isTask ? 'todo' : item.kind}" role="dialog" aria-modal="true" aria-label="${escapeHTML(item.title)}">
+    <header><i class="wy-seal" aria-hidden="true">${kind.seal}</i><strong>${escapeHTML(item.title)}</strong><span class="wy-kind">${kind.name}</span><button type="button" class="xy-del" data-wy-close aria-label="关上">×</button></header>
+    ${!isTask && item.detail ? `<p class="wy-modal-note">${escapeHTML(item.detail).replace(/\n/g, '<br>')}</p>` : ''}
+    ${body}
+    <footer>${foot}</footer>
+  </div>`;
 }
 
 /** 第四卷展开后的版面：一条随手记的输入、按类筛选、条目卡片（每张卡三个去向）、已了却的折叠在下。 */
@@ -191,9 +179,12 @@ export function woyouBoardMarkup({ state, snapshot = null, now = Date.now(), fil
   const chips = [`<button type="button" class="wy-chip" data-wy-filter="all" aria-pressed="${filter === 'all'}">全部<b>${live.length + todos.length}</b></button>`,
     ...(todos.length || filter === 'todo' ? [`<button type="button" class="wy-chip is-todo" data-wy-filter="todo" aria-pressed="${filter === 'todo'}">待办<b>${todos.length}</b></button>`] : []),
     ...WISH_KINDS.filter(k => counts[k.key] || filter === k.key).map(k => `<button type="button" class="wy-chip is-${k.key}" data-wy-filter="${k.key}" aria-pressed="${filter === k.key}">${k.name}<b>${counts[k.key]}</b></button>`)].join('');
-  const items = [...todoList.map(t => todoCard(t, { open: t.id === openId ? openWhat : '', todayYmd })), ...shown.map(w => wishCard(w, { snapshot, goals, open: w.id === openId ? openWhat : '', todayYmd }))];
+  const items = [...todoList.map(todoRow), ...shown.map(wishRow)];
+  const pickedTask = openId ? todos.find(t => t.id === openId) : null;
+  const pickedWish = openId && !pickedTask ? wishes.find(w => w.id === openId) : null;
+  const modal = pickedTask || pickedWish ? pickModal(pickedTask || pickedWish, { isTask: Boolean(pickedTask), what: openWhat || '', todayYmd }) : '';
   const cards = items.length
-    ? items.join('')
+    ? `<ul class="wy-list">${items.join('')}</ul>`
     : `<p class="xy-empty-hint">${filter === 'all' ? '这里还空着。没定哪天的作业、想上的课、想打的比赛、想做的项目、想去的地方、一闪而过的灵感，先随手记下，不用急着安排。' : '这一类还没有。'}</p>`;
   return `<section class="wy-board" aria-label="草堂拾遗 · 备忘随记">
     <header class="wy-head">
@@ -204,11 +195,12 @@ export function woyouBoardMarkup({ state, snapshot = null, now = Date.now(), fil
       <input id="wyTitle" name="title" type="text" maxlength="120" required placeholder="随手记一条：没定哪天的作业、想上的课、想打的比赛、想做的项目、想去的地方、一闪的灵感……">
       <select name="kind" aria-label="归类"><option value="">自动归类</option>${WISH_KINDS.map(k => `<option value="${k.key}"${draftKind === k.key ? ' selected' : ''}>${k.name}</option>`).join('')}</select>
       <button type="submit" class="primary-button">记下</button>
-      <details class="wy-add-more"><summary>加一段笔记</summary><textarea name="detail" rows="3" maxlength="1200" placeholder="课堂笔记、论文灵感、报错和解法、书里的一句话……安排相关的事时，司序会把它推到你手边。"></textarea></details>
+      <details class="wy-add-more"><summary>笔记</summary><textarea name="detail" rows="3" maxlength="1200" placeholder="课堂笔记、论文灵感、报错和解法、书里的一句话……安排相关的事时，司序会把它推到你手边。"></textarea></details>
     </form>
     <div class="wy-chips" role="group" aria-label="按类看">${chips}</div>
-    <div class="wy-grid">${cards}</div>
-    ${done.length ? `<details class="wy-done"><summary>已了却 ${done.length} 条</summary><div class="wy-grid">${done.slice().reverse().map(w => wishCard(w, { snapshot, goals, open: '', todayYmd })).join('')}</div></details>` : ''}
+    ${cards}
+    ${done.length ? `<details class="wy-done"><summary>已了却 ${done.length} 条</summary><ul class="wy-list">${done.slice().reverse().map(wishRow).join('')}</ul></details>` : ''}
+    ${modal}
   </section>`;
 }
 

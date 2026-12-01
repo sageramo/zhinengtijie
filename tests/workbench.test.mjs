@@ -1726,6 +1726,8 @@ test('卧游 · 心向往之 is 画卷 page 4: jot a line, then 加截止 → �
   assert.deepEqual(wishes().map(w => w.kind), ['homework', 'contest', 'course', 'note'], 'sorted by itself');
   const id = title => wishes().find(w => w.title === title).id;
 
+  app.click(`[data-wy-pick="${id('电路实验报告还没交')}"]`);
+  await settle(40);
   app.click(`[data-wy-open="${id('电路实验报告还没交')}:deadline"]`);
   await settle(40);
   const dl = app.find('[data-wy-form="deadline"]');
@@ -1735,6 +1737,8 @@ test('卧游 · 心向往之 is 画卷 page 4: jot a line, then 加截止 → �
   const task = app.stored().tasks.find(item => item.title === '电路实验报告还没交');
   assert.equal(task.deadline_at, '2026-12-04T18:00:00+08:00', '落笔 · 截止之事');
 
+  app.click(`[data-wy-pick="${id('想学 CS231n')}"]`);
+  await settle(40);
   app.click(`[data-wy-open="${id('想学 CS231n')}:start"]`);
   await settle(40);
   app.find('[data-wy-form="start"]').dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
@@ -1742,6 +1746,8 @@ test('卧游 · 心向往之 is 画卷 page 4: jot a line, then 加截止 → �
   const todo = app.stored().tasks.find(item => item.title === '想学 CS231n');
   assert.equal(todo.estimate_minutes, null, '点墨 · 待办 in 手札烟水');
 
+  app.click(`[data-wy-pick="${id('想打数学建模比赛')}"]`);
+  await settle(40);
   app.click(`[data-wy-open="${id('想打数学建模比赛')}:goal"]`);
   await settle(40);
   app.find('[data-wy-form="goal"]').dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
@@ -1788,6 +1794,8 @@ test('画卷 opens the four-scroll overview; an undated 待办 hangs in 草堂�
   app.find('#calendarView [data-scroll-open]')?.click();
   await settle(80);
   assert.ok(app.find(`#calendarView [data-wy-task-card="${tooth().id}"]`), 'the 待办 is in 草堂拾遗');
+  app.click(`[data-wy-pick="${tooth().id}"]`);
+  await settle(40);
   app.click(`[data-wy-open="${tooth().id}:start"]`);
   await settle(40);
   const form = app.find('[data-wy-form="start"][data-wy-target="task"]');
