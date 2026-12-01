@@ -37,4 +37,6 @@ test('a cleared browser is a blank workspace; one task or one 手札 is not', ()
   assert.equal(isBlankWorkspace(null, null), true);
   assert.equal(isBlankWorkspace(snap([{ id: 'task-a' }]), null), false);
   assert.equal(isBlankWorkspace(snap([]), { notes: [{ id: 'n1' }] }), false);
+  // 只在卧游里记了几条的新浏览器不是白纸：登录时要合并，不能被云端整份覆盖
+  assert.equal(isBlankWorkspace(snap([]), { goals: [], notes: [], logs: [], wishes: [{ id: 'wish-1' }] }), false);
 });

@@ -198,3 +198,13 @@ test('时序山水: the layer legend sits under the week grid, so the whole week
   const legend = html.indexOf('class="cal-layers is-below"');
   assert.ok(grid > 0 && legend > grid, 'legend after the grid');
 });
+
+test('a deadline line that crosses a block keeps only its time, so it does not cover the block title (.124)', () => {
+  const crossed = structuredClone(result);
+  crossed.layers.work = [...crossed.layers.work, { task_id: 't9', title: '课程报告二', start: '2026-11-11T14:40:00+08:00', end: '2026-11-11T15:40:00+08:00', deadline_at: '2026-11-12T23:59:00+08:00' }];
+  const html = calendarMarkup({ result: crossed, start: monday, now: Date.parse('2026-11-09T10:00:00+08:00') });
+  assert.match(html, /class="cal-deadline[^"]* is-over" data-cal-item="t2"[^>]*><svg[^]*?<span>截止 15:00<\/span>/);
+  assert.match(html, /title="报名 · 截止 15:00/, 'the title stays in the hover text');
+  // a line in open space still reads 「标题 · 截止」
+  assert.doesNotMatch(calendarMarkup({ result, start: monday, now: Date.parse('2026-11-09T10:00:00+08:00') }), /is-over/);
+});

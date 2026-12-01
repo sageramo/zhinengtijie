@@ -394,7 +394,9 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
       const text = item.type === 'deadline' ? `截止 ${clock(item.start)}` : `开始 ${clock(item.start)}`;
       const state = item.type === 'deadline' ? TASK_STATE[item.state] || '' : '结束未定义';
       const low = item.start - top > span * 0.94;
-      return `<button type="button" class="cal-deadline${item.type === 'start' ? ' is-start' : ''}${low ? ' is-low' : ''}${item.state === 'short' || item.state === 'overdue' ? ' is-short' : ''}" ${attrs(item)} style="top:${pct(item.start - top)}" title="${escape(`${item.title} · ${text} · ${state}`)}" aria-label="${escape(`${item.title} ${text}，${state}`)}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 1.5Q13.2 10.8 22.5 12Q13.2 13.2 12 22.5Q10.8 13.2 1.5 12Q10.8 10.8 12 1.5Z" fill="currentColor"/></svg><span>${escape(item.title)} · ${text}</span></button>`;
+      // 截止线穿过一块色块时，整条「标题 · 截止 12:00」会盖住色块的标题和时段：只留时刻，标题在悬停与读屏里。
+      const over = blocks.some(block => item.start > block.start && item.start < block.end);
+      return `<button type="button" class="cal-deadline${item.type === 'start' ? ' is-start' : ''}${low ? ' is-low' : ''}${item.state === 'short' || item.state === 'overdue' ? ' is-short' : ''}${over ? ' is-over' : ''}" ${attrs(item)} style="top:${pct(item.start - top)}" title="${escape(`${item.title} · ${text} · ${state}`)}" aria-label="${escape(`${item.title} ${text}，${state}`)}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 1.5Q13.2 10.8 22.5 12Q13.2 13.2 12 22.5Q10.8 13.2 1.5 12Q10.8 10.8 12 1.5Z" fill="currentColor"/></svg><span>${over ? text : `${escape(item.title)} · ${text}`}</span></button>`;
     }).join('');
     // 叠墨 drawn where it happens: a hatched band over the overlapping minutes, labelled with its length.
     const overlaps = weekConflicts.filter(conflict => conflict.start && conflict.end && conflict.items.length === 2)

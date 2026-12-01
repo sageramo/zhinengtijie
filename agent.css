@@ -5097,3 +5097,6 @@ html.has-side-nav.side-nav-open { --side-w: 236px; }
 .sice .sc-cal.is-empty .sc-hero-figure figcaption { display: none; }
 @media (max-width: 1000px) { .sice .sc-cal { grid-template-columns: 1fr; } .sc-head-lite .sc-hero-kpis { grid-template-columns: repeat(2, auto); } }
 .wy-slip-text { white-space: nowrap; max-height: none; }
+
+/* .124 截止线穿过色块：标签缩成「截止 12:00」，靠右，不盖色块的标题 */
+.cal .cal-deadline.is-over span { right: 3px; padding: 0 5px; background: rgba(251, 249, 245, .92); }

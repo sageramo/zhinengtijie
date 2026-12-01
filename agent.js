@@ -3814,8 +3814,9 @@ function placeNav() {
     rail.className = 'side-nav';
     rail.innerHTML = '<div class="side-nav-top"><button type="button" class="side-nav-toggle" id="sideNavToggle" aria-expanded="false" aria-controls="sideNav" title="展开侧栏"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.5 4.5v15" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div><div class="side-nav-foot"></div>';
     app.prepend(rail);
-    let open = false;
-    try { open = window.localStorage.getItem(SIDE_NAV_KEY) === '1'; } catch { /* private mode */ }
+    // 没手动收放过的人（第一次来、评委）在够宽的屏上默认展开，一眼看到每一项写的是什么；收放过一次就记住。
+    let open = Boolean(window.matchMedia?.('(min-width: 1360px)').matches);
+    try { const saved = window.localStorage.getItem(SIDE_NAV_KEY); if (saved === '1' || saved === '0') open = saved === '1'; } catch { /* private mode */ }
     setSideNavOpen(open);
     $('sideNavToggle').addEventListener('click', () => setSideNavOpen(!rail.classList.contains('is-open'), true));
     // 收起时只剩图标：给每一项一个悬停提示

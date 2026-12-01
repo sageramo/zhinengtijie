@@ -58,6 +58,6 @@ export function mergeWorkspaces(local, server) {
 export function isBlankWorkspace(snapshot, xieyi) {
   const list = value => (Array.isArray(value) ? value.length : 0);
   const snapEmpty = !snapshot || (list(snapshot.tasks) + list(snapshot.sources) + list(snapshot.availability) + list(snapshot.events) + list(snapshot.routines)) === 0;
-  const xieyiEmpty = !xieyi || (list(xieyi.goals) + list(xieyi.notes) + list(xieyi.logs)) === 0;
+  const xieyiEmpty = !xieyi || (list(xieyi.goals) + list(xieyi.notes) + list(xieyi.logs) + list(xieyi.wishes)) === 0;
   return snapEmpty && xieyiEmpty;
 }
