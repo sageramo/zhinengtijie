@@ -477,9 +477,9 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
     : `<ul class="cover-legend" aria-label="山水图例"><li class="lg-peak">江上淡墨的峰 · 这天排了多少</li><li class="lg-cloud">云 · 留白</li><li class="lg-dot">墨点 · 突发</li><li class="lg-star">金星 · 截止</li><li class="lg-bleed">朱晕 · 叠墨</li><li class="lg-moon">朱日 · 今天</li><li class="lg-far">松亭与远山 · 画中之景，不计时</li>${energy.length ? '<li class="lg-glow">暖光 · 专注时段</li><li class="lg-haze">灰雾 · 精力偏低</li>' : ''}</ul>`;
   const PAGES = [
     { mode: 'gongbi', short: '时序卷 · 精确排期', full: '时序卷（精确排期）' },
-    { mode: 'xieyi', short: '手札卷 · 四时粗排', full: '手札卷（四时粗排）' },
-    { mode: 'xingyun', short: '行云卷 · 周月学期', full: '行云卷（周 · 月 · 学期志）' },
+    { mode: 'xieyi', short: '手札卷 · 四时轻记', full: '手札卷（四时轻记）' },
     { mode: 'woyou', short: '拾遗卷 · 备忘随记', full: '拾遗卷（草堂拾遗 · 备忘随记）' },
+    { mode: 'xingyun', short: '行云卷 · 周月学期', full: '行云卷（周 · 月 · 学期志）' },
   ];
   const pageIndex = Math.max(0, PAGES.findIndex(page => page.mode === scrollMode));
   const folioPageText = `第 ${pageIndex + 1} / ${PAGES.length} 页 · ${PAGES[pageIndex].full}`;
@@ -555,9 +555,9 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
  * 下方一行写这卷管哪种时间、眼下有几件。点哪一幅就展开哪一卷。 */
 export const SCROLL_INFO = [
   { mode: 'gongbi', no: '一', name: '时序山水', gloss: '精确排期', what: '有确切时刻的事：课、约定、截止、要落笔的时段。' },
-  { mode: 'xieyi', no: '二', name: '手札烟水', gloss: '四时粗排', what: '哪天的晨、午、晡、暮大致做什么，不必精确到分钟。' },
-  { mode: 'xingyun', no: '三', name: '青云之志', gloss: '周月学期', what: '这周、这个月、这学期想成的事。' },
-  { mode: 'woyou', no: '四', name: '草堂拾遗', gloss: '备忘随记', what: '还没定哪天的待办、想做想学想去的、一闪的灵感。' },
+  { mode: 'xieyi', no: '二', name: '手札烟水', gloss: '四时轻记', what: '哪天的晨、午、晡、暮大致做什么，不必精确到分钟。' },
+  { mode: 'woyou', no: '三', name: '草堂拾遗', gloss: '备忘随记', what: '还没定哪天的待办、想做想学想去的、一闪的灵感。' },
+  { mode: 'xingyun', no: '四', name: '青云之志', gloss: '周月学期', what: '这周、这个月、这学期想成的事。' },
 ];
 export function scrollsOverviewMarkup({ arts = {}, metas = {} } = {}) {
   const cards = SCROLL_INFO.map(info => `<button type="button" class="ov-card is-${info.mode}" data-ov-open="${info.mode}" aria-label="展开${info.name}（${info.gloss}）">

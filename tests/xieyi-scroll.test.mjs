@@ -252,3 +252,23 @@ test('手札烟水 paints exactly the items the 手札卷 grid lists (dayNotes),
   assert.deepEqual([...page.matchAll(/class="ys-col is-(\w+)"/g)].map(m => m[1]), ['week', 'month', 'term']);
   assert.doesNotMatch(page, /待定 · 未落哪天/);
 });
+
+test('观澜 · 此刻 names the gap and the suggested length, the censer holds one stick per focus this week, and 宜静时辰 finds the best 时辰 (.133)', () => {
+  const now = Date.parse('2026-11-11T14:00:00+08:00');
+  const start = Date.parse('2026-11-09T00:00:00+08:00');
+  let st = normalizeXieyiState({});
+  // three focus sessions ending at 15:00 (未时 is 13–15, 申时 15–17: mid 14:15 → 未时) and one manual log
+  for (const day of ['2026-11-09', '2026-11-10', '2026-11-11']) st = addTimeLog(st, { kind: 'study', title: '论文', minutes: 90, date: day, source: 'focus', at: Date.parse(`${day}T15:00:00+08:00`) });
+  st = addTimeLog(st, { kind: 'study', title: '手记', minutes: 30, date: '2026-11-11' });
+  const html = guanlanMarkup({ state: st, now, weekStart: start, suggestion: { kind: 'before_fixed', minutes: 40, gapMinutes: 48, cushion: 8, nextTitle: '高等数学', nextClock: '14:48' },
+    taskChoices: [{ value: 'task:t1', label: '实验报告 · 今天的手札' }], selectedTask: 'task:t1' });
+  assert.match(html, /距「高等数学」（14:48）还有 <b>48<\/b> 分钟/);
+  assert.match(html, /data-open-companion="40">[\s\S]*?开一炷香/);
+  assert.match(html, /<option value="task:t1" selected>实验报告 · 今天的手札<\/option>/);
+  assert.equal((html.match(/class="gl-stick"/g) || []).length, 4, 'one stick per study log this week');
+  assert.match(html, /本周已焚 <b>4<\/b> 炷/);
+  assert.match(html, /你在未时（13–15 时）最容易入定/);
+  assert.equal((html.match(/class="gl-line-incense"/g) || []).length, 1, 'today: only the timed session is on the line');
+  assert.match(html, /今天已专注 1小时30分|今天已专注 1 小时 30 分|今天已专注/);
+  assert.doesNotMatch(html, /NaN|undefined/);
+});

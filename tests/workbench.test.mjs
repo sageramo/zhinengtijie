@@ -1188,7 +1188,7 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   // 画卷 always opens on its rolled cover
   assert.ok(app.find('.scroll.is-rolled'), 'starts rolled on 时序卷 cover');
   assert.match(app.find('#coverHeading').textContent, /峰高是忙/);
-  assert.equal(app.window.SixuCalendarFlip.arrows().next.label, '手札卷 · 四时粗排');
+  assert.equal(app.window.SixuCalendarFlip.arrows().next.label, '手札卷 · 四时轻记');
   assert.ok(app.find('.page-dogear.is-next'), 'dogear corner points to 手札卷');
   assert.equal(app.find('[data-cal-curve]'), null, '专注曲线 left 画卷 for its own page');
 
@@ -1198,7 +1198,7 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   assert.ok(app.find('.scroll.is-rolled.is-xieyi'), 'xieyi keeps its own rolled cover');
   assert.ok(app.find('.shanshui-xieyi'), 'xieyi renders distinct bamboo-skiff painting');
   assert.match(app.find('#coverHeading').textContent, /竹影随心/);
-  assert.equal(app.window.SixuCalendarFlip.arrows().next.label, '行云卷 · 周月学期', 'page 3 follows 手札卷');
+  assert.equal(app.window.SixuCalendarFlip.arrows().next.label, '拾遗卷 · 备忘随记', 'page 3 (草堂拾遗) follows 手札卷');
   assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^手札烟水/);
   assert.equal(app.window.SixuCalendarFlip.arrows().prev.label, '时序卷 · 精确排期');
   assert.ok(app.find('.page-dogear.is-prev'), 'dogear corner flips back to 时序卷');
@@ -1234,13 +1234,14 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   app.click('[data-scroll-open]');
   await settle(60);
 
-  // Page 3, 行云卷: its own cover, then 周志 / 月志 / 学期志 columns; a 周志 becomes a titled low cloud
-  assert.equal(app.window.SixuCalendarFlip.step(1), true);
+  // Page 4, 行云卷: its own cover, then 周志 / 月志 / 学期志 columns; a 周志 becomes a titled low cloud
+  app.click('[data-nav-scroll="xingyun"]');
   await settle(80);
   assert.ok(app.find('.scroll.is-rolled.is-xingyun svg.xingyun'), '行云卷 has its own rolled cover');
   assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^青云之志/);
-  assert.match(app.find('.cal-folio-index').textContent, /第 3 \/ 4 页/);
-  assert.deepEqual(app.window.SixuCalendarFlip.arrows().next, { label: '拾遗卷 · 备忘随记', flip: 'woyou', route: 'calendar' }, '拾遗卷 is page 4');
+  assert.match(app.find('.cal-folio-index').textContent, /第 4 \/ 4 页/);
+  assert.equal(app.window.SixuCalendarFlip.arrows().next, null, '行云卷 is the last page');
+  assert.equal(app.window.SixuCalendarFlip.arrows().prev.label, '拾遗卷 · 备忘随记', '拾遗卷 is page 3');
   app.click('[data-scroll-open]');
   await settle(60);
   assert.equal(app.all('.ys-col').length, 3, '周志、月志、学期志');
@@ -1250,7 +1251,7 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   await settle(60);
   assert.match(app.find('.ys-col.is-week').textContent, /完成本周文献精读/);
   assert.match(app.find('.ys-hero').innerHTML, /class="yun-title is-week">完成本周文献精读</);
-  assert.equal(app.window.SixuCalendarFlip.step(-1), true);
+  app.click('[data-nav-scroll="xieyi"]');
   await settle(80);
   assert.ok(app.find('.xy-layout .xy-grid'), 'back on 手札卷, still unrolled');
 
@@ -1706,7 +1707,7 @@ test('卧游 · 心向往之 is 画卷 page 4: jot a line, then 加截止 → �
   app.click('[data-nav-scroll="woyou"]');
   await settle(80);
   assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^草堂拾遗/);
-  assert.match(app.find('.cal-folio-index').textContent, /第 4 \/ 4 页/);
+  assert.match(app.find('.cal-folio-index').textContent, /第 3 \/ 4 页/);
   app.find('#calendarView [data-scroll-open]').click();
   await settle(80);
   const jot = async (title, detail = '') => {
@@ -1762,7 +1763,7 @@ test('nav: the 毛笔 holds 研墨 and 铺纸; 1–4 are the four 画卷 pages (
   const zuohua = app.find('.page-tabs #zuohuaTab');
   assert.equal(zuohua.tagName, 'BUTTON');
   assert.ok(app.find('#zuohuaGroup a[data-tab="import"]') && app.find('#zuohuaGroup a[data-tab="time"]'));
-  assert.deepEqual(app.all('[data-nav-scroll]').map(b => [b.dataset.navScroll, b.dataset.no]), [['gongbi', '1'], ['xieyi', '2'], ['xingyun', '3'], ['woyou', '4']]);
+  assert.deepEqual(app.all('[data-nav-scroll]').map(b => [b.dataset.navScroll, b.dataset.no]), [['gongbi', '1'], ['xieyi', '2'], ['woyou', '3'], ['xingyun', '4']]);
 });
 
 test('画卷 opens the four-scroll overview; an undated 待办 hangs in 草堂拾遗 and 排哪天 moves it into 手札烟水 (.124)', async t => {
@@ -1777,7 +1778,7 @@ test('画卷 opens the four-scroll overview; an undated 待办 hangs in 草堂�
 
   app.click('[data-tab="calendar"]');
   await settle(80);
-  assert.deepEqual(app.all('#calendarView .ov-card').map(card => card.dataset.ovOpen), ['gongbi', 'xieyi', 'xingyun', 'woyou']);
+  assert.deepEqual(app.all('#calendarView .ov-card').map(card => card.dataset.ovOpen), ['gongbi', 'xieyi', 'woyou', 'xingyun']);
   assert.match(app.find('#calendarView .ov-card.is-woyou').textContent, /草堂拾遗[\s\S]*1 条待定/);
   assert.ok(app.all('[data-nav-scroll]').every(b => b.getAttribute('aria-pressed') === 'false'), 'no scroll is current on the overview');
 

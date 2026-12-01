@@ -51,7 +51,7 @@
   --font-serif: "Sixu Serif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --font-display: "Sixu Display", "Grandstander", ui-rounded, system-ui, sans-serif;
   --font-round: "Sixu Round", "Zen Maru Gothic", "Yuanti SC", "YouYuan", sans-serif;
-  --font-kai: "Sixu Kai", "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", serif;
+  --font-kai: "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", serif;
   --font-editorial: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
   --font-ui: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -5261,3 +5261,108 @@ html[data-current="calendar"] .side-nav .tab-calendar-wrap:not(.is-overview) > a
 
 /* ==== UI .130 · 侧栏里「画卷」与「作画」一样可收起：收着只剩「画卷」一项，在画卷页时自动展开 ==== */
 .side-nav .page-tabs:not(.is-huajuan-open) .tab-scroll-switch { display: none; }
+
+/* ==== UI .133 · 观澜是主场：此刻（司序挑好时长与事项）+ 香炉；今日一线；宜静时辰；七日之澜与四周墨痕；手记 ==== */
+.gx .gl-now { grid-template-columns: minmax(0, 1fr) minmax(200px, 300px); gap: 28px; padding: clamp(24px, 3vw, 38px) clamp(24px, 3.4vw, 44px); background: linear-gradient(120deg, rgba(246, 240, 228, .97) 0%, rgba(243, 236, 221, .93) 55%, rgba(236, 232, 220, .88) 100%); box-shadow: 0 0 0 1px rgba(29, 70, 96, .1), 0 40px 80px -50px rgba(29, 70, 96, .6); }
+.gx .gl-now .gl-desk-body { gap: 0; }
+.gx .gl-now-line { margin: 6px 0 0; font-family: var(--font-serif); font-size: clamp(1.6rem, 2.8vw, 2.4rem); font-weight: 700; letter-spacing: .04em; line-height: 1.3; color: var(--mo, #1e2a35); text-shadow: none; }
+.gx .gl-now-line b { color: var(--zhu, #a8372c); font-variant-numeric: lining-nums tabular-nums; }
+.gx .gl-now .gl-desk-note { margin-top: 10px; font-size: 1rem; }
+.gl-now-task { display: flex; align-items: center; gap: 12px; margin-top: 18px; max-width: 34rem; }
+.gl-now-task span { flex: none; font-family: var(--font-kai); font-size: .9rem; letter-spacing: .14em; color: #6b7781; }
+.gl-now-task select { flex: 1; min-width: 0; min-height: 38px; padding: 6px 4px; border: 0; border-bottom: 1px solid rgba(29, 70, 96, .3); border-radius: 0; background: transparent; font-family: var(--font-serif); font-size: 1rem; color: var(--mo, #1e2a35); }
+.gl-now-task select:focus { outline: none; border-bottom-color: var(--qing, #1d4660); }
+.gx .gl-now .gl-desk-actions { margin-top: 20px; }
+.gx .gl-now .gl-desk-open { min-height: 46px; padding: 0 26px; font-size: 1rem; }
+.gx .gl-preset.is-rec { border-color: var(--zhu, #a8372c); color: var(--zhu, #a8372c); }
+.gx .gl-preset small { margin-left: 4px; font-family: var(--font-kai); font-size: .7rem; }
+/* 香炉 */
+.gl-censer { display: grid; justify-items: center; align-content: center; gap: 6px; margin: 0; }
+.gl-censer svg { width: 100%; max-width: 260px; height: auto; overflow: visible; }
+.gl-censer-bowl { fill: rgba(29, 70, 96, .08); stroke: #3d5a70; stroke-width: 2; }
+.gl-censer-rim, .gl-censer-ear, .gl-censer-leg { fill: none; stroke: #3d5a70; stroke-width: 2.4; stroke-linecap: round; }
+.gl-censer-ash { fill: #d9cfbd; }
+.gl-stick { stroke: #8a5a2b; stroke-width: 1.6; stroke-linecap: round; }
+.gl-ember { fill: var(--zhu, #a8372c); }
+.gl-smoke { fill: none; stroke: rgba(110, 120, 128, .45); stroke-width: 1.4; stroke-linecap: round; }
+.gl-smoke.is-2 { stroke: rgba(110, 120, 128, .28); }
+@media (prefers-reduced-motion: no-preference) {
+  .gl-smoke { animation: gl-smoke 5s ease-in-out infinite; transform-origin: 100px 54px; }
+  .gl-smoke.is-2 { animation-delay: -2.4s; }
+}
+@keyframes gl-smoke { 0%, 100% { transform: translateY(0) scaleX(1); opacity: .9; } 50% { transform: translateY(-6px) scaleX(-1); opacity: .5; } }
+.gl-censer figcaption { font-family: var(--font-serif); font-size: .9rem; color: #5d6873; letter-spacing: .06em; }
+.gl-censer figcaption b { color: var(--zhu, #a8372c); font-size: 1.2rem; font-variant-numeric: lining-nums; }
+/* 今日一线 */
+.gx .gx-row.is-day { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: stretch; }
+.gl-line { margin-top: 18px; }
+.gl-line-track { position: relative; height: 38px; border-radius: 6px; background: repeating-linear-gradient(90deg, rgba(29, 70, 96, .06) 0 1px, transparent 1px calc(100% / 6)), rgba(255, 255, 255, .45); box-shadow: inset 0 0 0 1px rgba(29, 70, 96, .1); }
+.gl-line-block { position: absolute; top: 9px; height: 20px; border-radius: 3px; }
+.gl-line-block.is-fixed { background: rgba(93, 104, 115, .28); }
+.gl-line-block.is-work { background: rgba(44, 106, 104, .3); }
+.gl-line-incense { position: absolute; top: 4px; height: 30px; border-radius: 3px; background: rgba(168, 55, 44, .75); box-shadow: 0 0 10px rgba(168, 55, 44, .35); }
+.gl-line-now { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: var(--qing, #1d4660); }
+.gl-line-now b { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-family: var(--font-serif); font-size: .72rem; font-weight: 600; color: var(--qing, #1d4660); }
+.gl-line-ticks { position: relative; height: 18px; margin-top: 6px; }
+.gl-line-ticks span { position: absolute; transform: translateX(-50%); font-family: var(--font-serif); font-size: .74rem; color: #8a949c; }
+.gl-line-ticks span:first-child { transform: none; } .gl-line-ticks span:last-child { transform: translateX(-100%); }
+.gl-line-note { margin: 10px 0 0; font-size: .84rem; color: #8a949c; }
+.gl-today .gl-legend .is-fixed::before { width: 14px; height: 8px; border: 0; border-radius: 2px; background: rgba(93, 104, 115, .35); box-shadow: none; }
+.gl-today .gl-legend .is-work::before { width: 14px; height: 8px; border: 0; border-radius: 2px; background: rgba(44, 106, 104, .4); box-shadow: none; }
+.gl-today .gl-legend .is-incense::before { width: 14px; height: 8px; border: 0; border-radius: 2px; background: rgba(168, 55, 44, .75); box-shadow: none; }
+/* 宜静时辰 */
+.gl-hours-bars { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-items: end; gap: 6px; height: 120px; margin: 14px 0 0; padding: 0; list-style: none; }
+.gl-hours-bars li { display: grid; grid-template-rows: 1fr auto; height: 100%; gap: 4px; text-align: center; }
+.gl-hours-bars i { align-self: end; display: block; border-radius: 3px 3px 0 0; background: rgba(29, 70, 96, .22); }
+.gl-hours-bars li.is-best i { background: var(--zhu, #a8372c); }
+.gl-hours-bars span { font-family: var(--font-kai); font-size: .86rem; color: #5d6873; }
+.gl-hours-bars li.is-best span { color: var(--zhu, #a8372c); font-weight: 700; }
+.gl-hours-note { margin: 10px 0 0; font-size: .82rem; line-height: 1.7; color: #8a949c; }
+.gx .gx-row.is-act { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+@media (max-width: 1100px) {
+  .gx .gx-row.is-day, .gx .gx-row.is-act { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .gx .gl-now { grid-template-columns: minmax(0, 1fr); }
+  .gl-censer svg { max-width: 180px; }
+}
+
+/* ==== UI .133 · 观澜自有一套颜色：不用题跋的绢黄纸卡。「此刻」是一张深青的主卡（像夜里的湖面），
+   其余是偏冷的半透明白卡，叠在远山湖水的底图上，透得见画 ==== */
+.gx .gx-card { background: rgba(247, 250, 249, .74); -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15); box-shadow: 0 0 0 1px rgba(29, 70, 96, .1), 0 24px 50px -40px rgba(20, 50, 70, .55); }
+.gx .gx-card-head h3, .gx .gl-title { color: #1b3442; }
+.gx .gl-eyebrow { color: #2c6a68; }
+.gx .gx-head .gl-kpis strong, .gx .gl-title b { color: #1d4660; }
+.gx .gl-line-track { background: repeating-linear-gradient(90deg, rgba(29, 70, 96, .07) 0 1px, transparent 1px calc(100% / 6)), rgba(255, 255, 255, .6); }
+.gx .gl-hours-bars i { background: rgba(44, 106, 104, .28); }
+/* 此刻：深青主卡 */
+.gx .gl-now { background: radial-gradient(120% 140% at 85% 20%, #2f6372 0%, #24485a 45%, #1a3443 100%); color: #eef1ec; box-shadow: 0 40px 80px -46px rgba(14, 36, 50, .85); }
+.gx .gl-now .gl-eyebrow { color: #e7b99a; }
+.gx .gl-now .gl-now-line { color: #f4f1e8; }
+.gx .gl-now .gl-now-line b { color: #f3c49c; }
+.gx .gl-now .gl-desk-note, .gx .gl-now .gl-desk-today { color: rgba(238, 241, 236, .78); }
+.gx .gl-now .gl-now-task span { color: rgba(238, 241, 236, .7); }
+.gx .gl-now .gl-now-task select { color: #f4f1e8; border-bottom-color: rgba(238, 241, 236, .4); }
+.gx .gl-now .gl-now-task select option { color: #1e2a35; }
+.gx .gl-now .gl-desk-open { background: #f3ecdd; color: #1a3443; box-shadow: 0 12px 26px -14px rgba(0, 0, 0, .6); }
+.gx .gl-now .gl-desk-open:hover { background: #fff; }
+.gx .gl-now .gl-preset { border-color: rgba(238, 241, 236, .35); background: rgba(255, 255, 255, .06); color: #eef1ec; }
+.gx .gl-now .gl-preset:hover { background: rgba(255, 255, 255, .14); border-color: rgba(238, 241, 236, .7); }
+.gx .gl-now .gl-preset.is-rec { border-color: #f3c49c; color: #f3c49c; }
+.gx .gl-now .gl-censer-bowl { fill: rgba(238, 241, 236, .08); stroke: rgba(238, 241, 236, .85); }
+.gx .gl-now .gl-censer-rim, .gx .gl-now .gl-censer-ear, .gx .gl-now .gl-censer-leg { stroke: rgba(238, 241, 236, .85); }
+.gx .gl-now .gl-censer-ash { fill: rgba(238, 241, 236, .28); }
+.gx .gl-now .gl-stick { stroke: #d9a877; }
+.gx .gl-now .gl-ember { fill: #ff9a6a; filter: drop-shadow(0 0 3px rgba(255, 140, 90, .9)); }
+.gx .gl-now .gl-smoke { stroke: rgba(238, 241, 236, .5); }
+.gx .gl-now .gl-smoke.is-2 { stroke: rgba(238, 241, 236, .3); }
+.gx .gl-now .gl-censer figcaption { color: rgba(238, 241, 236, .8); }
+.gx .gl-now .gl-censer figcaption b { color: #f3c49c; }
+.gx .gl-panorama > rect:first-of-type { fill: transparent; }
+.gx .gl-panorama .gl-front { fill: rgba(206, 224, 222, .5); }
+.gx .gl-panorama .gl-haze { fill: rgba(255, 255, 255, .55); }
+.gx .gl-log-list .xy-log-item { background: rgba(232, 240, 239, .7); }
+.gx .gl-log-list { columns: 2; column-gap: 14px; }
+@media (max-width: 960px) { .gx .gl-log-list { columns: 1; } }
+/* .133 总览上下留白一致：四幅在一屏内竖向居中 */
+@media (min-width: 761px) { .ov { min-height: calc(100vh - 52px); align-content: center; padding-bottom: 0; } }

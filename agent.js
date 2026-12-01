@@ -93,7 +93,7 @@ const hasSeenCoverToday = () => {
 // 画卷's resting state is its rolled cover: every entry shows the week as a 山水 first (.99).
 const initialCoverRolled = () => true;
 // 画卷's three pages in book order: 时序卷, 手札卷, 行云卷.
-const SCROLL_PAGES = ['gongbi', 'xieyi', 'xingyun', 'woyou'];
+const SCROLL_PAGES = ['gongbi', 'xieyi', 'woyou', 'xingyun']; // .132：草堂拾遗第三，青云之志第四（由近而远：有时刻 → 定了哪天 → 还没定 → 长远）
 let rolledByMode = { gongbi: initialCoverRolled(), xieyi: initialCoverRolled(), xingyun: initialCoverRolled(), woyou: initialCoverRolled() };
 const isScrollRolled = () => rolledByMode[xieyiState.mode];
 let openLogDate = '';
@@ -312,7 +312,23 @@ function renderFocusPage() {
   try { pref = companion.scenePref || 'auto'; } catch { /* 伴读尚未初始化：随天时 */ }
   const scene = resolveScene(pref, nowMs);
   const version = document.querySelector('meta[name="sixu-ui-version"]')?.content || '';
-  view.innerHTML = guanlanMarkup({ state: xieyiState, now: nowMs, weekStart: weekStart(nowMs), scene, sceneSrc: `${SCENE_ART[scene] || SCENE_ART.day}?v=${version}`, snapshot });
+  // 此刻：按今天的日程给出时长与事项；下拉里先放建议的那件，再放今天手札里的事与三天内要截止的事
+  const suggestion = suggestGapSession(calendarResult, nowMs);
+  const dayStart = Date.parse(`${localDate(nowMs)}T00:00:00+08:00`);
+  const dayItems = calendarResult ? calendarItems(calendarResult).filter(item => item.end > dayStart && item.start < dayStart + DAY) : null;
+  const choices = [];
+  const seen = new Set();
+  const push = (task, note) => { if (!task || seen.has(task.id) || task.status !== 'active') return; seen.add(task.id); choices.push({ value: `task:${task.id}`, label: note ? `${task.title} · ${note}` : task.title }); };
+  if (suggestion.taskId) push(snapshot.tasks.find(t => t.id === suggestion.taskId), '此刻排着');
+  for (const t of snapshot.tasks) if (personalDay(t) === localDate(nowMs)) push(t, '今天的手札');
+  for (const t of snapshot.tasks) { const d = Date.parse(t.deadline_at || ''); if (Number.isFinite(d) && d > nowMs && d < nowMs + 3 * DAY) push(t, `截止 ${readable(t.deadline_at)}`); }
+  let selectedTask = '';
+  try { // 伴读状态在文件后段才声明：首次渲染时可能还没就绪
+    if (!companion.selectedTaskId && suggestion.taskId) companion.selectedTaskId = `task:${suggestion.taskId}`;
+    selectedTask = companion.selectedTaskId;
+  } catch { /* 伴读尚未初始化 */ }
+  view.innerHTML = guanlanMarkup({ state: xieyiState, now: nowMs, weekStart: weekStart(nowMs), scene, sceneSrc: `${SCENE_ART[scene] || SCENE_ART.day}?v=${version}`, snapshot,
+    suggestion, dayItems, taskChoices: choices.slice(0, 10), selectedTask });
 }
 
 async function refreshPersistLabel() {
@@ -2059,7 +2075,7 @@ function flipScrollMode(nextMode, dir = '') {
   return true;
 }
 
-const PAGE_LABEL = { gongbi: '时序卷 · 精确排期', xieyi: '手札卷 · 四时粗排', xingyun: '行云卷 · 周月学期', woyou: '拾遗卷 · 备忘随记' };
+const PAGE_LABEL = { gongbi: '时序卷 · 精确排期', xieyi: '手札卷 · 四时轻记', xingyun: '行云卷 · 周月学期', woyou: '拾遗卷 · 备忘随记' };
 window.SixuCalendarFlip = {
   arrows() {
     if (scrollOverview) return { prev: { label: '铺纸 · 底色与留白', route: 'time' }, next: { label: PAGE_LABEL.gongbi, flip: 'gongbi', route: 'calendar' } };
@@ -3938,6 +3954,9 @@ function closeCompanionModal() {
 }
 
 $('openCompanion')?.addEventListener('click', openCompanionModal);
+$('focusView')?.addEventListener('change', event => {
+  if (event.target.matches?.('[data-gl-task]')) companion.selectedTaskId = event.target.value;
+});
 $('focusView')?.addEventListener('click', event => {
   const open = event.target.closest('[data-open-companion]');
   if (open) {

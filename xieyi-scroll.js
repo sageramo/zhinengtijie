@@ -829,7 +829,99 @@ function studyStreak(state, nowMs) {
   return streak;
 }
 
-export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day', sceneSrc = '', snapshot = null } = {}) {
+// ==== 观澜 .133：观澜是司序的主场——「此刻」先告诉你现在能专注多久、做哪件，再开香；香炉里一炷一炷攒着本周的专注；
+// 「今日一线」把专注放回一天的日程里看；「宜静时辰」从近四周的香里找出你最容易入定的时辰。
+const BEIJING = 8 * 3600000;
+const hourOf = ms => ((ms + BEIJING) % DAY) / 3600000;
+const SHICHEN = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+const shichenOf = h => SHICHEN[Math.floor(((h + 1) % 24) / 2)];
+const clockOf = ms => new Date(ms + BEIJING).toISOString().slice(11, 16);
+/** 一笔香的起止：伴读记的香，at 是收香那一刻；手记的没有时刻，不进时间轴与时辰。 */
+function sessionSpan(log) {
+  if (log.source !== 'focus' || !Number.isFinite(Number(log.at))) return null;
+  const end = Number(log.at);
+  return { start: end - log.minutes * 60000, end, minutes: log.minutes };
+}
+
+/** 香炉：本周伴读里收的每一炷香插一根，越新越靠前；今天焚过的那根还冒着烟。 */
+function censerMarkup(state, start, now) {
+  const week = (state.logs || []).filter(l => l.kind === 'study' && l.date >= dateStr(start) && l.date <= dateStr(start + 6 * DAY));
+  const n = week.length;
+  const shown = Math.min(n, 21);
+  const todayYmd = dateStr(now);
+  const lit = week.some(l => l.date === todayYmd);
+  const sticks = Array.from({ length: shown }, (_, i) => {
+    const t = shown === 1 ? 0.5 : i / (shown - 1);
+    const x = 58 + t * 84 + ((i * 37) % 7) - 3;
+    const h = 46 + ((i * 53) % 19);
+    const lean = ((i * 29) % 9) - 4;
+    return `<line x1="${x.toFixed(1)}" y1="118" x2="${(x + lean * 0.6).toFixed(1)}" y2="${118 - h}" class="gl-stick"/><circle cx="${(x + lean * 0.6).toFixed(1)}" cy="${118 - h}" r="1.6" class="gl-ember"/>`;
+  }).join('');
+  const smoke = lit && shown ? '<path class="gl-smoke" d="M100 54c-6-8 6-14 0-22s6-14 0-22"/><path class="gl-smoke is-2" d="M106 60c-5-7 5-12 0-19s5-12 0-19"/>' : '';
+  return `<figure class="gl-censer" aria-label="香炉：本周已焚 ${n} 炷">
+    <svg viewBox="0 0 200 170" aria-hidden="true">
+      ${smoke}
+      ${sticks}
+      <ellipse cx="100" cy="118" rx="62" ry="10" class="gl-censer-ash"/>
+      <path d="M38 118c0 26 20 34 62 34s62-8 62-34" class="gl-censer-bowl"/>
+      <path d="M30 118h140" class="gl-censer-rim"/>
+      <path d="M26 112c-10 0-12 14 2 14M174 112c10 0 12 14-2 14" class="gl-censer-ear"/>
+      <path d="M62 150l-6 14M100 152v14M138 150l6 14" class="gl-censer-leg"/>
+    </svg>
+    <figcaption>${n ? `本周已焚 <b>${n}</b> 炷${n > shown ? `（炉中插 ${shown} 炷）` : ''}` : '炉中尚空，焚一炷便插一根'}</figcaption>
+  </figure>`;
+}
+
+/** 今日一线：06:00–24:00，灰是课与约定，青是排好的落笔，朱是今天焚过的香，一道细线是此刻。 */
+function todayLineMarkup(state, dayItems, now) {
+  const dayStart = Date.parse(`${dateStr(now)}T00:00:00+08:00`);
+  const from = dayStart + 6 * 3600000;
+  const to = dayStart + DAY;
+  const pct = ms => `${(((Math.min(to, Math.max(from, ms)) - from) / (to - from)) * 100).toFixed(2)}%`;
+  const width = (a, b) => `${(((Math.min(to, b) - Math.max(from, a)) / (to - from)) * 100).toFixed(2)}%`;
+  const blocks = (dayItems || []).filter(it => ['routine', 'appointment', 'temporary', 'work'].includes(it.type) && it.end > from && it.start < to)
+    .map(it => `<i class="gl-line-block is-${it.type === 'work' ? 'work' : 'fixed'}" style="left:${pct(it.start)};width:${width(it.start, it.end)}" title="${escapeHTML(`${it.title} ${clockOf(it.start)}–${clockOf(it.end)}`)}"></i>`).join('');
+  const todayYmd = dateStr(now);
+  const spans = (state.logs || []).filter(l => l.kind === 'study' && l.date === todayYmd).map(sessionSpan).filter(Boolean);
+  const incense = spans.filter(sp => sp.end > from && sp.start < to)
+    .map(sp => `<i class="gl-line-incense" style="left:${pct(sp.start)};width:${width(sp.start, sp.end)}" title="专注 ${clockOf(sp.start)}–${clockOf(sp.end)} · ${minutesLabel(sp.minutes)}"></i>`).join('');
+  const ticks = [6, 9, 12, 15, 18, 21, 24].map(h => `<span style="left:${(((h - 6) / 18) * 100).toFixed(2)}%">${h === 24 ? '24' : String(h).padStart(2, '0')}</span>`).join('');
+  const nowMark = now >= from && now < to ? `<i class="gl-line-now" style="left:${pct(now)}"><b>${clockOf(now)}</b></i>` : '';
+  const focused = spans.reduce((a, sp) => a + sp.minutes, 0);
+  return `<section class="gx-card gl-today" aria-label="今日一线">
+    <header class="gx-card-head"><div><p class="gl-eyebrow">今 日 一 线</p><h3>${focused ? `今天已专注 ${minutesLabel(focused)}` : '今天还没焚香'}</h3></div>
+      <ul class="gl-legend"><li class="is-fixed">课与约定</li><li class="is-work">排好的落笔</li><li class="is-incense">焚过的香</li></ul></header>
+    <div class="gl-line"><div class="gl-line-track">${blocks}${incense}${nowMark}</div><div class="gl-line-ticks">${ticks}</div></div>
+    ${dayItems ? '' : '<p class="gl-line-note">连上计算服务后，这里会把今天的课与落笔一并画出。</p>'}
+  </section>`;
+}
+
+/** 宜静时辰：近 28 天伴读收的香，按十二时辰累计；最长的那一格就是你最容易入定的时辰。 */
+function hoursMarkup(state, now) {
+  const since = now - 28 * DAY;
+  const bins = Array(12).fill(0);
+  let total = 0;
+  for (const log of state.logs || []) {
+    if (log.kind !== 'study') continue;
+    const sp = sessionSpan(log);
+    if (!sp || sp.end < since) continue;
+    const mid = hourOf((sp.start + sp.end) / 2);
+    bins[Math.floor(((mid + 1) % 24) / 2)] += sp.minutes;
+    total += sp.minutes;
+  }
+  const order = [3, 4, 5, 6, 7, 8, 9, 10, 11, 0]; // 卯（5–7 时）到子时，丑寅夜深不列
+  const max = Math.max(1, ...order.map(i => bins[i]));
+  const best = order.reduce((b, i) => (bins[i] > bins[b] ? i : b), order[0]);
+  const range = i => { const s = (i * 2 + 23) % 24; return `${s}–${(s + 2) % 24 || 24} 时`; };
+  const bars = order.map(i => `<li class="${i === best && total ? 'is-best' : ''}" title="${SHICHEN[i]}时（${range(i)}）· ${minutesLabel(bins[i])}"><i style="height:${Math.max(4, (bins[i] / max) * 100).toFixed(0)}%"></i><span>${SHICHEN[i]}</span></li>`).join('');
+  return `<section class="gx-card gl-hours" aria-label="宜静时辰">
+    <header class="gx-card-head"><div><p class="gl-eyebrow">宜 静 时 辰</p><h3>${total >= 60 ? `你在${SHICHEN[best]}时（${range(best)}）最容易入定` : '焚满一小时，便看得出你的时辰'}</h3></div></header>
+    <ol class="gl-hours-bars">${bars}</ol>
+    <p class="gl-hours-note">按近四周案头伴读收的香统计${total ? `，共 ${minutesLabel(total)}` : ''}；手记的学休没有时刻，不计入。${total >= 60 ? `排要紧的事时，尽量放进${SHICHEN[best]}时。` : ''}</p>
+  </section>`;
+}
+
+export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day', sceneSrc = '', snapshot = null, suggestion = null, dayItems = null, taskChoices = [], selectedTask = '' } = {}) {
   const start = weekStart;
   const daily = weekDaily(state, start);
   const last = weekDaily(state, start - 7 * DAY);
@@ -951,16 +1043,31 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
   const presets = [25, 45, 60].map(min => `<button type="button" class="gl-preset" data-open-companion="${min}">${min} 分</button>`).join('');
   const todayLine = todayIdx >= 0 ? `今日砚耕 ${minutesLabel(daily[todayIdx].study)} · 闲暇 ${minutesLabel(daily[todayIdx].leisure)}` : '';
   const incense = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21c-3.3 0-5-2-5-4.4 0-2.7 2.4-3.7 2.4-6.4 2 1.1 2.7 2.6 2.6 4.1 1-.8 1.5-2.2 1.3-4.1 2.4 1.6 3.7 3.8 3.7 6.4 0 2.4-1.7 4.4-5 4.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
-  // 案头伴读是这一页唯一要「做」的事，放在最前；书房画面缩成一扇窗，点开才进去。
-  const desk = `<section class="gl-desk is-${escapeHTML(scene)}" aria-label="案头伴读">
+  // 此刻：司序看着今天的日程替你挑好时长与事项（suggestGapSession），你只需确认、开香。
+  const sug = suggestion || { kind: 'open', minutes: 45 };
+  const rec = sug.minutes || 45;
+  const nowLine = sug.kind === 'before_fixed'
+    ? `距「${escapeHTML(sug.nextTitle)}」（${escapeHTML(sug.nextClock)}）还有 <b>${sug.gapMinutes}</b> 分钟`
+    : sug.kind === 'active_work'
+      ? `正排着「${escapeHTML(sug.taskTitle)}」，到 ${escapeHTML(sug.nextClock)} 还有 <b>${sug.gapMinutes}</b> 分钟`
+      : '此刻留白充裕';
+  const nowSub = sug.kind === 'before_fixed'
+    ? `宜焚一炷 ${rec} 分钟的香，留 ${sug.cushion} 分钟收书转场。`
+    : sug.kind === 'active_work' ? `就做这件，焚一炷 ${rec} 分钟。` : '挑一件要紧的事，焚一炷香。';
+  const choices = taskChoices.length
+    ? `<label class="gl-now-task"><span>这一炷做</span><select data-gl-task aria-label="这一炷香做什么">${['<option value="">随心，不关联事项</option>', ...taskChoices.map(c => `<option value="${escapeHTML(c.value)}"${c.value === selectedTask ? ' selected' : ''}>${escapeHTML(c.label)}</option>`)].join('')}</select></label>`
+    : '';
+  const durs = [...new Set([rec, 25, 45, 60])].slice(0, 4).map(min => `<button type="button" class="gl-preset${min === rec ? ' is-rec' : ''}" data-open-companion="${min}">${min} 分${min === rec ? '<small>宜</small>' : ''}</button>`).join('');
+  const desk = `<section class="gl-desk is-${escapeHTML(scene)} gl-now" aria-label="此刻 · 案头伴读">
     <div class="gl-desk-body">
-      <p class="gl-eyebrow">案 头 伴 读</p>
-      <h3>焚一炷香</h3>
-      <p class="gl-desk-note">专注与休歇交替，檐雨、松风、炉火作伴；香燃尽，这一段自动记进学休手记。</p>
-      <div class="gl-desk-actions"><button type="button" class="gl-desk-open" data-open-companion>${incense}开一炷香</button>${presets}</div>
+      <p class="gl-eyebrow">此 刻 · 案 头 伴 读</p>
+      <h3 class="gl-now-line">${nowLine}</h3>
+      <p class="gl-desk-note">${nowSub}</p>
+      ${choices}
+      <div class="gl-desk-actions"><button type="button" class="gl-desk-open" data-open-companion="${rec}">${incense}开一炷香</button>${durs}</div>
       ${todayLine ? `<p class="gl-desk-today">${todayLine}</p>` : ''}
     </div>
-    ${sceneSrc ? `<button type="button" class="gl-desk-window" data-open-companion aria-label="进入西湖书房"><img class="gl-desk-art" src="${escapeHTML(sceneSrc)}" alt="" loading="lazy"><span>西湖书房</span></button>` : ''}
+    ${censerMarkup(state, start, now)}
   </section>`;
 
   const kpis = `<ul class="gl-kpis" aria-label="本周学休要点">
@@ -1003,21 +1110,23 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
       <div><p class="gl-eyebrow">观 澜 · 专 注 与 学 休</p><div id="glHeading" class="gl-headline">${headline}</div></div>
       ${empty ? '' : kpis}
     </header>
+    ${desk}
+    <div class="gx-row is-day">
+      ${todayLineMarkup(state, dayItems, now)}
+      ${hoursMarkup(state, now)}
+    </div>
     <div class="gx-row is-act">
-      ${desk}
       <section class="gx-card gx-week" aria-label="七日之澜">
         <header class="gx-card-head"><div><p class="gl-eyebrow">七 日 之 澜</p><h3>每天的专注，荡成一圈澜</h3></div>
           <ul class="gl-legend" aria-label="图例"><li class="is-peak">圈越阔，砚耕越久</li><li class="is-refl">暖晕 · 闲暇</li>${lastTotal ? '<li class="is-ghost">虚圈 · 上周同日</li>' : ''}</ul></header>
         <div class="gl-stage">${hero}</div>
       </section>
-    </div>
-    <div class="gx-row is-look">
-      ${journal}
       <section class="gx-card gl-trend" aria-label="四周墨痕">
         <header class="gx-card-head"><div><p class="gl-eyebrow">四 周 墨 痕</p><h3>${lastTotal || studyTotal ? '近四周哪天动了笔' : '近四周还没有记录'}</h3></div></header>
         ${ridgeline}
       </section>
     </div>
+    ${journal}
   </div>`;
 }
 
