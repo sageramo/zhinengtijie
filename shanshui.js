@@ -19,6 +19,9 @@ const LEFT = 70;
 const STEP = (W - 2 * LEFT) / 6;
 const NAMES = ['一', '二', '三', '四', '五', '六', '日'];
 const BUSY = new Set(['routine', 'work', 'temporary', 'appointment']);
+// 日子落在哪一段：纯代码画时七天铺满整幅；铺在画上（.125）时让出左边松下的亭子，七天落在右侧江面上。
+let G = { left: LEFT, step: STEP };
+const PAINTED = { left: 340, step: (W - 40 - 340) / 6 };
 const smooth = t => t * t * (3 - 2 * t);
 const fixed = value => Number(value.toFixed(1));
 
@@ -34,7 +37,7 @@ function dayTotals(items, start, types) {
 /** The ridge as y(x): peaks at day centres, valleys between, eased so the line reads as a brush stroke. */
 function ridge(hours, lift = 1, offset = 0) {
   const full = Math.min(FULL, Math.max(6, ...hours) * 1.08);
-  const peaks = hours.map((h, index) => ({ x: LEFT + index * STEP + offset, y: BASE - (0.12 + 0.88 * Math.min(h, full) / full) * PEAK * lift }));
+  const peaks = hours.map((h, index) => ({ x: G.left + index * G.step + offset, y: BASE - (0.12 + 0.88 * Math.min(h, full) / full) * PEAK * lift }));
   const points = [{ x: -40, y: BASE + 40 }];
   peaks.forEach((peak, index) => {
     points.push(peak);
@@ -57,11 +60,21 @@ function range(y, close = true) {
   return close ? `${path}L${W + 20} ${H}L-20 ${H}Z` : path;
 }
 
+/** The near ridge only over the river: it rises out of the water right of the pavilion instead of across the whole sheet. */
+function rangeFrom(y, x0, close = true) {
+  const pts = [];
+  for (let x = x0; x <= W + 20; x += 10) {
+    const fade = smooth(Math.min(1, (x - x0) / (G.step * 0.7)));
+    pts.push(`${fixed(x)} ${fixed(H - (H - y(x)) * fade)}`);
+  }
+  return close ? `M${pts.join('L')}L${W + 20} ${H}L${fixed(x0)} ${H}Z` : `M${pts.join('L')}`;
+}
+
 /** x of a moment in the week: its day column, nudged by the hour (08:00 left of centre, 20:00 right). */
 const xAt = (time, start) => {
   const day = Math.min(6, Math.max(0, Math.floor((time - start) / DAY)));
   const hour = (time - start - day * DAY) / HOUR;
-  return LEFT + day * STEP + (hour - 14) / 14 * STEP * 0.45;
+  return G.left + day * G.step + (hour - 14) / 14 * G.step * 0.45;
 };
 
 /**
@@ -79,7 +92,7 @@ function energyMarks(energy, start, near) {
     if (per[day][kind] !== undefined) per[day][kind] += hours;
   }
   return per.map((day, index) => {
-    const x = LEFT + index * STEP;
+    const x = G.left + index * G.step;
     const ridge = near(x);
     let out = '';
     if (day.focus > 0) out += `<ellipse class="ss-glow" cx="${fixed(x)}" cy="${fixed(ridge - 18)}" rx="${fixed(46 + Math.min(day.focus, 6) * 9)}" ry="${fixed(30 + Math.min(day.focus, 6) * 4)}"/>`;
@@ -89,7 +102,8 @@ function energyMarks(energy, start, near) {
   }).join('');
 }
 
-export function shanshuiMarkup({ items, start, now, conflicts = [], energy = [], id = 'ss' }) {
+export function shanshuiMarkup({ items, start, now, conflicts = [], energy = [], id = 'ss', painted = true }) {
+  G = painted ? PAINTED : { left: LEFT, step: STEP };
   const busy = dayTotals(items, start, BUSY);
   const free = dayTotals(items, start, new Set(['free']));
   const near = ridge(busy);
@@ -100,8 +114,8 @@ export function shanshuiMarkup({ items, start, now, conflicts = [], energy = [],
   const today = now >= start && now < start + 7 * DAY ? Math.floor((now - start) / DAY) : -1;
   const clouds = free.map((hours, index) => {
     if (hours < 0.5) return '';
-    const x = LEFT + index * STEP;
-    const width = 60 + Math.min(hours, 15) * 11;
+    const x = G.left + index * G.step;
+    const width = (painted ? 36 : 60) + Math.min(hours, 15) * (painted ? 7 : 11);
     const y = fixed(near(x) + 34);
     return `<ellipse class="ss-cloud" style="--d:${index}" cx="${fixed(x)}" cy="${y}" rx="${fixed(width)}" ry="${fixed(10 + Math.min(hours, 15))}"/>`;
   }).join('');
@@ -118,11 +132,11 @@ export function shanshuiMarkup({ items, start, now, conflicts = [], energy = [],
     const x = fixed(xAt(Date.parse(conflict.start), start));
     return `<ellipse class="ss-bleed" cx="${x}" cy="${fixed(near(x) + 6)}" rx="34" ry="26" filter="url(#${id}-bleed)"/>`;
   }).join('');
-  const moon = today >= 0 ? `<g class="ss-moon"><circle cx="${fixed(LEFT + today * STEP)}" cy="72" r="26" class="ss-moon-glow"/><circle cx="${fixed(LEFT + today * STEP)}" cy="72" r="13" class="ss-moon-disc"/></g>` : '';
+  const moon = today >= 0 ? `<g class="ss-moon"><circle cx="${fixed(G.left + today * G.step)}" cy="${painted ? 46 : 72}" r="${painted ? 20 : 26}" class="ss-moon-glow"/><circle cx="${fixed(G.left + today * G.step)}" cy="${painted ? 46 : 72}" r="${painted ? 10 : 13}" class="ss-moon-disc"/></g>` : '';
   const marks = energy.length ? energyMarks(energy, start, near) : '';
   const glows = marks.replace(/<ellipse class="ss-(?:haze|rest)"[^>]*>/g, '').replace(/class="ss-glow"/g, `class="ss-glow" fill="url(#${id}-sun)"`);
   const veils = marks.replace(/<ellipse class="ss-glow"[^>]*>/g, '').replace(/class="ss-haze"/g, `class="ss-haze" fill="url(#${id}-grey)"`);
-  const labels = NAMES.map((name, index) => `<text x="${fixed(LEFT + index * STEP)}" y="${H - 14}" class="ss-day${index === today ? ' is-today' : ''}">${name}</text>`).join('');
+  const labels = NAMES.map((name, index) => `<text x="${fixed(G.left + index * G.step)}" y="${H - 14}" class="ss-day${index === today ? ' is-today' : ''}">${name}</text>`).join('');
   const busiest = busy.indexOf(Math.max(...busy));
   const summary = `本周山水：${busy.map((h, index) => `周${NAMES[index]}${Number(h.toFixed(1))}小时`).join('，')}${busy[busiest] >= 1 ? `；最高的峰是周${NAMES[busiest]}` : ''}。`;
   return `<svg class="shanshui" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${summary}">
@@ -140,20 +154,21 @@ export function shanshuiMarkup({ items, start, now, conflicts = [], energy = [],
       <filter id="${id}-mist" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="9"/></filter>
       <filter id="${id}-bleed" x="-60%" y="-60%" width="220%" height="220%"><feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="18"/><feGaussianBlur stdDeviation="2.5"/></filter>
     </defs>
-    <rect class="ss-sky" width="${W}" height="${H}" fill="url(#${id}-sky)"/>
-    <rect class="ss-paper" width="${W}" height="${H}" filter="url(#${id}-paper)"/>
+    ${painted ? `<linearGradient id="${id}-wash" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d5a70" stop-opacity=".62"/><stop offset=".35" stop-color="#7d93a3" stop-opacity=".32"/><stop offset=".7" stop-color="#f3ecdd" stop-opacity="0"/></linearGradient>
+    <image class="ss-art" href="./assets/shanshui-scene.webp" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>` : `<rect class="ss-sky" width="${W}" height="${H}" fill="url(#${id}-sky)"/>
+    <rect class="ss-paper" width="${W}" height="${H}" filter="url(#${id}-paper)"/>`}
     ${moon}
     <g class="ss-energy-light">${glows}</g>
-    <path class="ss-distant" d="${range(y => distant(y) - 40)}" fill="url(#${id}-distant)" filter="url(#${id}-haze)"/>
-    <path class="ss-far" d="${range(far)}" fill="url(#${id}-far)" filter="url(#${id}-haze)"/>
-    <path class="ss-near" d="${range(near)}" fill="url(#${id}-near)" filter="url(#${id}-brush)"/>
-    <path class="ss-line" d="${range(near, false)}" filter="url(#${id}-brush)"/>
+    ${painted ? '' : `<path class="ss-distant" d="${range(y => distant(y) - 40)}" fill="url(#${id}-distant)" filter="url(#${id}-haze)"/>
+    <path class="ss-far" d="${range(far)}" fill="url(#${id}-far)" filter="url(#${id}-haze)"/>`}
+    <path class="ss-near${painted ? ' is-painted' : ''}" d="${painted ? rangeFrom(near, G.left - G.step * 0.7) : range(near)}" fill="url(#${id}-${painted ? 'wash' : 'near'})" filter="url(#${id}-brush)"/>
+    <path class="ss-line${painted ? ' is-painted' : ''}" d="${painted ? rangeFrom(near, G.left - G.step * 0.7, false) : range(near, false)}" filter="url(#${id}-brush)"/>
     ${bleeds}
     <g class="ss-energy-veil" filter="url(#${id}-mist)">${veils}</g>
-    <rect class="ss-foot" y="${H - 150}" width="${W}" height="150" fill="url(#${id}-foot)"/>
+    <rect class="ss-foot${painted ? ' is-painted' : ''}" x="${painted ? fixed(G.left - G.step * 0.7) : 0}" y="${H - 150}" width="${W}" height="150" fill="url(#${id}-foot)"/>
     <g class="ss-clouds" filter="url(#${id}-mist)">${clouds}</g>
     ${dots}${stars}
-    <path class="ss-water" d="M40 ${H - 46}Q260 ${H - 54} 500 ${H - 46}T960 ${H - 46}M140 ${H - 34}Q360 ${H - 40} 560 ${H - 34}T880 ${H - 34}"/>
+    ${painted ? '' : `<path class="ss-water" d="M40 ${H - 46}Q260 ${H - 54} 500 ${H - 46}T960 ${H - 46}M140 ${H - 34}Q360 ${H - 40} 560 ${H - 34}T880 ${H - 34}"/>`}
     <g class="ss-seal" transform="translate(${W - 58} 26)"><rect width="30" height="44" rx="3"/><text x="15" y="19">山</text><text x="15" y="37">水</text></g>
     ${labels}
   </svg>`;
@@ -175,6 +190,10 @@ function bambooLeaf(x, y, angleDeg, len = 26, scaleY = 1) {
 
 /** 四时烟水（墨竹扁舟图）：以茶纸、青竹、烟波、扁舟与点朱绘写意四时手卷，从统一事项池取每日定日事项。 */
 export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = 'ss-xy', weekGoals = [], dayNotes = null } = {}) {
+  G = { left: LEFT, step: STEP };
+  // .126 铺在画上：左边是垂柳与竹，七天让到柳外的水边（远岸石桥在后，竹丛立在近汀）
+  const XL = 380;
+  const XS = (W - 40 - XL) / 6;
   // dayNotes (7 lists of { slot, done }) is what the 手札卷 grid lists; without it, fall back to the old reading.
   const days = Array.isArray(dayNotes) && dayNotes.length === 7 ? dayNotes.map((notes, idx) => ({ ymd: dayYmd(start + idx * DAY), notes })) : Array.from({ length: 7 }, (_, idx) => {
     const ymd = dayYmd(start + idx * DAY);
@@ -206,7 +225,7 @@ export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = '
 
   // 烟波晨岚：无事日上浮起轻淡的竹林云气
   const mists = days.map((d, index) => {
-    const x = LEFT + index * STEP;
+    const x = XL + index * XS;
     const rx = d.notes.length ? 68 : 96 + (index % 2) * 14;
     const y = d.notes.length ? 286 : 254 + (index % 3) * 12;
     return `<ellipse class="xy-mist-pool" cx="${fixed(x)}" cy="${fixed(y)}" rx="${rx}" ry="${d.notes.length ? 14 : 20}"/>`;
@@ -214,7 +233,7 @@ export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = '
 
   // 七日墨竹与平汀芦苇
   const groves = days.map((d, index) => {
-    const baseX = LEFT + index * STEP;
+    const baseX = XL + index * XS;
     const baseY = 342;
     const lean = ((index % 3) - 1) * 7 + (index === 5 ? 6 : -4);
     if (!d.notes.length) {
@@ -228,7 +247,7 @@ export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = '
     }
 
     const cnt = d.notes.length;
-    const height = Math.min(212, 118 + cnt * 22);
+    const height = Math.min(170, 96 + cnt * 18);
     const topY = baseY - height;
     const topX = baseX + lean;
     const midX = (baseX + topX) / 2 + (index % 2 ? -5 : 5);
@@ -275,7 +294,7 @@ export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = '
   }).join('');
 
   // 今日温润淡金月轮 + 江上一叶扁舟
-  const todayX = today >= 0 ? LEFT + today * STEP : -1;
+  const todayX = today >= 0 ? XL + today * XS : -1;
   const moon = today >= 0
     ? `<g class="xy-moon"><circle cx="${fixed(todayX)}" cy="78" r="30" class="xy-moon-glow"/><circle cx="${fixed(todayX)}" cy="78" r="14" class="xy-moon-disc"/></g>`
     : '';
@@ -292,8 +311,8 @@ export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = '
   // 手札烟水 speaks only of the week's 手札; goals live on their own page.
   const noteCount = days.reduce((sum, d) => sum + d.notes.length, 0);
   const goalText = noteCount ? `四时轻记 · 本周 ${noteCount} 笔` : '四时清闲 · 随意落笔';
-  const inscription = `<text x="58" y="54" class="xy-inscribe">${escapeXML(goalText.slice(0, 38))}</text>`;
-  const labels = NAMES.map((name, index) => `<text x="${fixed(LEFT + index * STEP)}" y="${H - 12}" class="ss-day xy-day-lbl${index === today ? ' is-today' : ''}">${name}</text>`).join('');
+  const inscription = `<text x="${XL - 20}" y="54" class="xy-inscribe">${escapeXML(goalText.slice(0, 38))}</text>`;
+  const labels = NAMES.map((name, index) => `<text x="${fixed(XL + index * XS)}" y="${H - 12}" class="ss-day xy-day-lbl${index === today ? ' is-today' : ''}">${name}</text>`).join('');
   const summary = `手札烟水：${days.map((d, index) => `周${NAMES[index]}${d.notes.length}笔`).join('，')}。`;
 
   return `<svg class="shanshui shanshui-xieyi" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${summary}">
@@ -308,16 +327,8 @@ export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = '
       <filter id="${id}-wash" x="-5%" y="-10%" width="110%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".012 .04" numOctaves="2" seed="19"/><feDisplacementMap in="SourceGraphic" scale="8"/><feGaussianBlur stdDeviation="2.2"/></filter>
       <filter id="${id}-mist" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="11"/></filter>
     </defs>
-    <rect width="${W}" height="${H}" fill="url(#${id}-paperbg)"/>
-    <rect width="${W}" height="${H}" filter="url(#${id}-paper)"/>
+    <image class="ss-art" href="./assets/xieyi-scene.webp" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>
     ${moon}
-    <path d="M-20 262 Q70 214 150 236 Q230 168 330 222 Q420 196 500 230 Q600 150 700 214 Q790 188 860 226 Q940 178 1020 232 L1020 330 L-20 330Z" fill="url(#${id}-farrange)" filter="url(#${id}-wash)"/>
-    <path d="M-20 300 Q90 262 200 284 Q300 236 420 280 Q520 258 610 286 Q720 244 830 282 Q930 262 1020 290 L1020 340 L-20 340Z" fill="url(#${id}-nearrange)" filter="url(#${id}-wash)"/>
-    <rect x="0" y="330" width="${W}" height="${H - 330}" fill="url(#${id}-water)"/>
-    <path d="${distantShore}" fill="url(#${id}-distant)" filter="url(#${id}-wash)"/>
-    <path d="${midShore}" fill="url(#${id}-mid)" filter="url(#${id}-wash)"/>
-    <g filter="url(#${id}-mist)">${mists}</g>
-    <path class="xy-river" d="M24 358 Q260 350 500 359 T976 357 M110 376 Q340 370 590 377 T900 375 M60 390 Q320 385 640 392 T940 389"/>
     ${groves}
     ${skiff}
     ${inscription}

@@ -350,7 +350,7 @@ const PROPOSAL_KINDS = [
   ['deadline', '截止', '有明确交付节点的任务'],
   ['personal', '个人任务', '给自己定了哪天做的事'],
   ['disruption', '临时打断', '突发插入，按此重算这一周'],
-  ['todo', '待办', '点墨：还没定哪天，记进手札烟水'],
+  ['todo', '待办', '点墨：还没定哪天，先放进草堂拾遗'],
   ['goal', '目标', '点墨：一周 / 一月 / 一学期的志向，立在青云之志'],
 ];
 const GOAL_HORIZON = { week: '周志', month: '月志', term: '学期志' };
@@ -364,7 +364,7 @@ export function proposalCardMarkup(proposal, id = '') {
       const layer = item.layer || (item.kind === 'event' ? 'appointment' : 'deadline');
       const badge = PROPOSAL_KIND_LABEL[layer] || (item.kind === 'event' ? '约定' : '截止');
       const when = layer === 'goal' ? `${GOAL_HORIZON[item.horizon] || '月志'} · 立在青云之志`
-        : layer === 'todo' ? '不定时 · 记进手札烟水'
+        : layer === 'todo' ? '不定哪天 · 放进草堂拾遗'
         : item.kind === 'event'
         ? (item.start_at ? `${fmtBeijing(item.start_at)}${item.end_at ? `–${fmtBeijing(item.end_at).split(' ')[1]}` : ''}` : '时间待书')
         : (item.deadline_at ? `${fmtBeijing(item.deadline_at)} 前` : '时间待书');
@@ -376,7 +376,7 @@ export function proposalCardMarkup(proposal, id = '') {
         .join('');
       return `<li class="pc-row is-placed is-switchable" data-prop-item="${index}"><div class="pc-row-main"><b data-prop-title>${badge} · ${esc(item.title)}</b><span>${esc(when)}${extra ? `（${esc(extra)}）` : ''}</span></div><div class="pc-kind-pills" role="group" aria-label="切换归类">${pills}</div></li>`;
     }).join('');
-    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><p class="pc-hint">归类不准可直接点每项下方标签切换：突发、约定、截止、个人任务是落笔，排进时序山水；待办与目标是点墨，分别记进手札烟水与青云之志，不占日程时段。</p>${impactLine(proposal.impact)}<div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">确认记入清单</button><a href="#/calendar" data-agenda-calendar>看画卷</a></div></section>`;
+    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><p class="pc-hint">归类不准可直接点每项下方标签切换：突发、约定、截止、个人任务是落笔，排进时序山水；待办与目标是点墨，分别放进草堂拾遗与青云之志，不占日程时段。</p>${impactLine(proposal.impact)}<div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">确认记入清单</button><a href="#/calendar" data-agenda-calendar>看画卷</a></div></section>`;
   }
   if (proposal.kind === 'update_item') {
     const verb = proposal.action === 'cancel' ? '取消' : proposal.action === 'complete' ? '标记完成' : '改动';

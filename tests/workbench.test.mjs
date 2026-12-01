@@ -147,7 +147,7 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
 test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 → 题跋 (笔墨 entry bottom-left in 研墨), 时序｜手札 sits in header, 计算说明 and the header 伴读 button are gone', async t => {
   const app = await boot(t);
   assert.deepEqual(app.all('.page-tabs a').map(tab => [tab.dataset.tab, tab.querySelector('.tab-name').textContent, tab.querySelector('.tab-sub').textContent]),
-    [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '一周日历'], ['focus', '观澜', '专注与学休'], ['agent', '题跋', '复盘与提醒']]);
+    [['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['calendar', '画卷', '四卷总览'], ['focus', '观澜', '专注与学休'], ['agent', '题跋', '复盘与提醒']]);
   assert.equal(app.find('[data-nav-scroll="gongbi"]').textContent, '时序山水');
   assert.equal(app.find('[data-nav-scroll="xieyi"]').textContent, '手札烟水');
   assert.equal(app.find('[data-nav-scroll="xingyun"]').textContent, '青云之志');
@@ -211,7 +211,7 @@ test('笔墨 keeps tier badge metadata, opens card editors when needed, and spre
   card = app.find(`#item-${first.id}`);
   assert.match(card.querySelector('[data-item-meta]').textContent, /预计 30 分钟/);
 
-  app.click('[data-tab="calendar"]');
+  app.click('[data-nav-scroll="gongbi"]');
   app.click('#inkItemsEntry');
   app.find('#addEvent').click();
   await settle();
@@ -278,7 +278,7 @@ test('1.26 exact solver: 画卷 offers 多方案对比 on demand and applies a w
       pareto_plans: [{ name: '保作息与课表方案', summary: '叠墨清零', metrics: { remaining_conflicts: 0, skipped_routine_occurrences: 0, kept_temporary_events: 0, net_free_minutes: 600 },
         work_blocks: [], actions: [{ action: 'cancel_event', label: `不去「${event.title}」`, params: { event_id: event.id } }] }] }];
   } } });
-  app.click('[data-tab="calendar"]');
+  app.click('[data-nav-scroll="gongbi"]');
   await settle();
   // Default calendar opens in full-width solo mode; clicking 解析画卷 opens the left analysis panel.
   assert.ok(app.find('#calendarView .scroll').classList.contains('is-solo'));
@@ -1188,7 +1188,7 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   // 画卷 always opens on its rolled cover
   assert.ok(app.find('.scroll.is-rolled'), 'starts rolled on 时序卷 cover');
   assert.match(app.find('#coverHeading').textContent, /峰高是忙/);
-  assert.equal(app.window.SixuCalendarFlip.arrows().next.label, '手札卷 · 四时轻记');
+  assert.equal(app.window.SixuCalendarFlip.arrows().next.label, '手札卷 · 四时粗排');
   assert.ok(app.find('.page-dogear.is-next'), 'dogear corner points to 手札卷');
   assert.equal(app.find('[data-cal-curve]'), null, '专注曲线 left 画卷 for its own page');
 
@@ -1240,7 +1240,7 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   assert.ok(app.find('.scroll.is-rolled.is-xingyun svg.xingyun'), '行云卷 has its own rolled cover');
   assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^青云之志/);
   assert.match(app.find('.cal-folio-index').textContent, /第 3 \/ 4 页/);
-  assert.deepEqual(app.window.SixuCalendarFlip.arrows().next, { label: '卧游卷 · 心向往之', flip: 'woyou', route: 'calendar' }, '卧游卷 is page 4');
+  assert.deepEqual(app.window.SixuCalendarFlip.arrows().next, { label: '拾遗卷 · 备忘随记', flip: 'woyou', route: 'calendar' }, '拾遗卷 is page 4');
   app.click('[data-scroll-open]');
   await settle(60);
   assert.equal(app.all('.ys-col').length, 3, '周志、月志、学期志');
@@ -1457,7 +1457,7 @@ test('题跋 is 省 (校准 · 消息 · 记得 · 巡检) while 量力 — goal
   assert.match(app.find('#siceView .sc-inbox').textContent, /复盘周报/);
 
   // 量力 on 青云之志: check a goal against a rival commitment, then adopt it
-  app.click('[data-tab="calendar"]');
+  app.click('[data-nav-scroll="gongbi"]');
   await settle(60);
   app.click('[data-nav-scroll="xingyun"]');
   await settle(80);
@@ -1705,7 +1705,7 @@ test('卧游 · 心向往之 is 画卷 page 4: jot a line, then 加截止 → �
   const app = await boot(t);
   app.click('[data-nav-scroll="woyou"]');
   await settle(80);
-  assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^心向往之/);
+  assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^草堂拾遗/);
   assert.match(app.find('.cal-folio-index').textContent, /第 4 \/ 4 页/);
   app.find('#calendarView [data-scroll-open]').click();
   await settle(80);
@@ -1754,7 +1754,7 @@ test('卧游 · 心向往之 is 画卷 page 4: jot a line, then 加截止 → �
   app.find('#noticeText').value = '记一下复习高数第三章';
   app.submit('#noticeForm');
   await settle(120);
-  assert.match(app.find('#inkThread').textContent, /卧游里有相关的[\s\S]*高数第三章易错点/);
+  assert.match(app.find('#inkThread').textContent, /草堂拾遗里有相关的[\s\S]*高数第三章易错点/);
 });
 
 test('nav: the 毛笔 holds 研墨 and 铺纸; 1–4 are the four 画卷 pages (.122)', async t => {
@@ -1763,4 +1763,36 @@ test('nav: the 毛笔 holds 研墨 and 铺纸; 1–4 are the four 画卷 pages (
   assert.equal(zuohua.tagName, 'BUTTON');
   assert.ok(app.find('#zuohuaGroup a[data-tab="import"]') && app.find('#zuohuaGroup a[data-tab="time"]'));
   assert.deepEqual(app.all('[data-nav-scroll]').map(b => [b.dataset.navScroll, b.dataset.no]), [['gongbi', '1'], ['xieyi', '2'], ['xingyun', '3'], ['woyou', '4']]);
+});
+
+test('画卷 opens the four-scroll overview; an undated 待办 hangs in 草堂拾遗 and 排哪天 moves it into 手札烟水 (.124)', async t => {
+  const app = await boot(t);
+  app.window.location.hash = '#/import';
+  await settle(60);
+  app.find('#noticeText').value = '记一下买牙膏';
+  app.submit('#noticeForm');
+  await settle(120);
+  const tooth = () => app.stored().tasks.find(item => item.title.includes('牙膏'));
+  assert.ok(tooth(), 'the 待办 was recorded');
+
+  app.click('[data-tab="calendar"]');
+  await settle(80);
+  assert.deepEqual(app.all('#calendarView .ov-card').map(card => card.dataset.ovOpen), ['gongbi', 'xieyi', 'xingyun', 'woyou']);
+  assert.match(app.find('#calendarView .ov-card.is-woyou').textContent, /草堂拾遗[\s\S]*1 条待定/);
+  assert.ok(app.all('[data-nav-scroll]').every(b => b.getAttribute('aria-pressed') === 'false'), 'no scroll is current on the overview');
+
+  app.click('#calendarView [data-ov-open="woyou"]');
+  await settle(80);
+  app.find('#calendarView [data-scroll-open]')?.click();
+  await settle(80);
+  assert.ok(app.find(`#calendarView [data-wy-task-card="${tooth().id}"]`), 'the 待办 is in 草堂拾遗');
+  app.click(`[data-wy-open="${tooth().id}:start"]`);
+  await settle(40);
+  const form = app.find('[data-wy-form="start"][data-wy-target="task"]');
+  form.querySelector('select[name="slot"]').value = 'mu';
+  form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(80);
+  assert.ok(tooth().earliest_start_at, 'it now has a day');
+  assert.equal(JSON.parse(app.data.get('sixu.xieyi.v1')).slots[tooth().id], 'mu');
+  assert.equal(app.find(`#calendarView [data-wy-task-card="${tooth().id}"]`), null, 'and left 草堂拾遗');
 });

@@ -449,7 +449,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   const isYun = scrollMode === 'xingyun';
   const isWy = scrollMode === 'woyou';
   const isPaper = isXieyi || isYun || isWy; // 手札卷、行云卷与卧游卷 need no computed week to open
-  const painting = result ? shanshuiMarkup({ items: inWeek, start, now, conflicts: weekConflicts, energy, id: rolled ? 'ss-cover' : 'ss-board' }) : '';
+  const painting = shanshuiMarkup({ items: result ? inWeek : [], start, now, conflicts: result ? weekConflicts : [], energy, id: rolled ? 'ss-cover' : 'ss-board' }); // 没算出来也先铺画
   const activePainting = isWy ? (woyouPainting || '') : isYun ? (xingyunPainting || painting) : isXieyi ? (xieyiPainting || painting) : painting;
   const analyzeBadge = !analyzed && (weekConflicts.length || alertLabel) ? `<em class="cal-analyze-badge">${[weekConflicts.length ? `${weekConflicts.length} 处叠墨` : '', alertLabel].filter(Boolean).join(' · ')}</em>` : '';
   const analyzeBtn = `<button type="button" class="cal-analyze-btn${analyzed ? ' is-open' : ''}${weekConflicts.length ? ' has-alert' : ''}" data-cal-analyze aria-expanded="${analyzed}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7M17 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${analyzed ? '回到画卷' : '解析画卷'}</span>${analyzeBadge}</button>`;
@@ -466,20 +466,20 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   const refBtn = futureRef ? `<button type="button" class="cal-ref-btn" data-use-now>自 ${escape(futureRef)} 起排 · 改用现在</button>` : '';
   const viewBtn = result && !rolled && !isPaper ? `<button type="button" class="cal-view-btn" data-cal-view aria-pressed="${listView}">${listView ? '周网格' : '列表'}</button>` : '';
   const rollUpBtn = !rolled && !analyzed && (result || isPaper) ? '<button type="button" class="text-button cal-roll-up" data-scroll-roll>卷起画卷</button>' : '';
-  const coverEyebrow = isWy ? (woyouCoverMeta ? `心向往之 · ${escape(woyouCoverMeta)}` : '心向往之') : isYun ? (xingyunCoverMeta ? `青云之志 · ${escape(xingyunCoverMeta)}` : '青云之志') : isXieyi ? (xieyiCoverMeta ? `手札烟水 · ${escape(xieyiCoverMeta)}` : '手札烟水') : '时序山水';
-  const coverTitle = isWy ? '卧以游之，心向往之' : isYun ? '行云舒卷，一志一云' : isXieyi ? '竹影随心，烟波留白' : '峰高是忙，云白是留白';
+  const coverEyebrow = isWy ? (woyouCoverMeta ? `草堂拾遗 · ${escape(woyouCoverMeta)}` : '草堂拾遗') : isYun ? (xingyunCoverMeta ? `青云之志 · ${escape(xingyunCoverMeta)}` : '青云之志') : isXieyi ? (xieyiCoverMeta ? `手札烟水 · ${escape(xieyiCoverMeta)}` : '手札烟水') : '时序山水';
+  const coverTitle = isWy ? '草堂一榻，拾遗补阙' : isYun ? '行云舒卷，一志一云' : isXieyi ? '竹影随心，烟波留白' : '峰高是忙，云白是留白';
   const coverLegend = isWy
-    ? '<ul class="cover-legend is-woyou" aria-label="卧游图例"><li>一纸题签 · 一条心愿（签头小印是类别）</li><li>朱印「排」· 落进时序山水</li><li>朱印「札」· 记进手札烟水</li><li>朱印「志」· 立在青云之志</li><li>淡去的签 · 已了却</li></ul>'
+    ? '<ul class="cover-legend is-woyou" aria-label="草堂拾遗图例"><li>一纸题签 · 一条还没定哪天的事（签头小印是类别）</li><li>朱印「排」· 落进时序山水</li><li>朱印「札」· 记进手札烟水</li><li>朱印「志」· 立在青云之志</li><li>淡去的签 · 已了却</li></ul>'
     : isYun
     ? '<ul class="cover-legend is-xingyun" aria-label="行云图例"><li class="lg-far">高云 · 学期志</li><li class="lg-mid">中云 · 月志</li><li class="lg-near">低云 · 周志</li><li class="lg-seal">霞云点朱 · 已成</li></ul>'
     : isXieyi
     ? '<ul class="cover-legend is-xieyi" aria-label="手札烟水图例"><li class="lg-bamboo">墨竹 · 本日手札</li><li class="lg-blossom">点朱 · 已印「成」</li><li class="lg-skiff">扁舟 · 今日所在</li><li class="lg-mist">烟波 · 无事留白</li></ul>'
-    : `<ul class="cover-legend" aria-label="山水图例"><li class="lg-peak">近处深色的峰 · 这天排了多少</li><li class="lg-cloud">云 · 留白</li><li class="lg-dot">墨点 · 突发</li><li class="lg-star">金星 · 截止</li><li class="lg-bleed">朱晕 · 叠墨</li><li class="lg-moon">朱日 · 今天</li><li class="lg-far">淡远山 · 远景，不计时</li>${energy.length ? '<li class="lg-glow">暖光 · 专注时段</li><li class="lg-haze">灰雾 · 精力偏低</li>' : ''}</ul>`;
+    : `<ul class="cover-legend" aria-label="山水图例"><li class="lg-peak">江上淡墨的峰 · 这天排了多少</li><li class="lg-cloud">云 · 留白</li><li class="lg-dot">墨点 · 突发</li><li class="lg-star">金星 · 截止</li><li class="lg-bleed">朱晕 · 叠墨</li><li class="lg-moon">朱日 · 今天</li><li class="lg-far">松亭与远山 · 画中之景，不计时</li>${energy.length ? '<li class="lg-glow">暖光 · 专注时段</li><li class="lg-haze">灰雾 · 精力偏低</li>' : ''}</ul>`;
   const PAGES = [
     { mode: 'gongbi', short: '时序卷 · 精确排期', full: '时序卷（精确排期）' },
-    { mode: 'xieyi', short: '手札卷 · 四时轻记', full: '手札卷（四时轻记）' },
+    { mode: 'xieyi', short: '手札卷 · 四时粗排', full: '手札卷（四时粗排）' },
     { mode: 'xingyun', short: '行云卷 · 周月学期', full: '行云卷（周 · 月 · 学期志）' },
-    { mode: 'woyou', short: '卧游卷 · 心向往之', full: '卧游卷（心向往之）' },
+    { mode: 'woyou', short: '拾遗卷 · 备忘随记', full: '拾遗卷（草堂拾遗 · 备忘随记）' },
   ];
   const pageIndex = Math.max(0, PAGES.findIndex(page => page.mode === scrollMode));
   const folioPageText = `第 ${pageIndex + 1} / ${PAGES.length} 页 · ${PAGES[pageIndex].full}`;
@@ -493,10 +493,10 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   </footer>`;
   const cover = `<section class="scroll-cover" aria-labelledby="coverHeading">
       <header class="cover-head"><p class="cal-eyebrow">${coverEyebrow}</p><h3 id="coverHeading">${coverTitle}</h3></header>
-      <div class="cover-painting">${activePainting || (error ? `<p class="cover-wait is-error" role="status">${escape(error)}</p>` : '<p class="cover-wait">正在铺开这一周…</p>')}</div>
+      <div class="cover-painting">${activePainting}${!isPaper && !result ? (error ? `<p class="cover-wait is-error" role="status">${escape(error)}</p>` : '<p class="cover-wait">正在铺开这一周…</p>') : ''}</div>
       ${coverLegend}
       <div class="cover-actions">
-        <button type="button" class="primary-button cover-open" data-scroll-open${!isPaper && !result ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5v14M20 5v14M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>${isWy ? '展开卧游卷' : isYun ? '展开行云卷' : isXieyi ? '展开手札卷' : '展开时序卷'}</button>
+        <button type="button" class="primary-button cover-open" data-scroll-open${!isPaper && !result ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5v14M20 5v14M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>${isWy ? '展开拾遗卷' : isYun ? '展开行云卷' : isXieyi ? '展开手札卷' : '展开时序卷'}</button>
         <button type="button" class="cover-analyze" data-cal-analyze aria-expanded="${analyzed}">${analyzed ? '收起本周解析' : `解析画卷${weekConflicts.length ? `（${weekConflicts.length} 处叠墨）` : ''}`}</button>
       </div>
       ${folio}
@@ -549,4 +549,28 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
       </div></div>`)}
     </div>
   </div>`;
+}
+
+/** 画卷总览（.124）：点导航里的「画卷」先看到四卷并排——四个横幅，各是那一卷封面的缩样，
+ * 下方一行写这卷管哪种时间、眼下有几件。点哪一幅就展开哪一卷。 */
+export const SCROLL_INFO = [
+  { mode: 'gongbi', no: '一', name: '时序山水', gloss: '精确排期', what: '有确切时刻的事：课、约定、截止、要落笔的时段。' },
+  { mode: 'xieyi', no: '二', name: '手札烟水', gloss: '四时粗排', what: '哪天的晨、午、晡、暮大致做什么，不必精确到分钟。' },
+  { mode: 'xingyun', no: '三', name: '青云之志', gloss: '周月学期', what: '这周、这个月、这学期想成的事。' },
+  { mode: 'woyou', no: '四', name: '草堂拾遗', gloss: '备忘随记', what: '还没定哪天的待办、想做想学想去的、一闪的灵感。' },
+];
+export function scrollsOverviewMarkup({ arts = {}, metas = {} } = {}) {
+  const cards = SCROLL_INFO.map(info => `<button type="button" class="ov-card is-${info.mode}" data-ov-open="${info.mode}" aria-label="展开${info.name}（${info.gloss}）">
+      <span class="ov-art" aria-hidden="true">${arts[info.mode] || ''}</span>
+      <span class="ov-plate">
+        <i class="ov-no" aria-hidden="true">${info.no}</i>
+        <span class="ov-title"><strong>${info.name}</strong><em>${info.gloss}</em></span>
+        <span class="ov-what">${info.what}</span>
+        <span class="ov-meta">${escape(metas[info.mode] || '')}</span>
+      </span>
+    </button>`).join('');
+  // 不加页头（.125）：一进来就是四幅画的全貌，每幅下方一行已经说清它管什么。
+  return `<section class="ov" aria-label="画卷 · 四卷总览">
+    <div class="ov-grid">${cards}</div>
+  </section>`;
 }

@@ -131,9 +131,9 @@ test('xieyiBoardMarkup renders the full-width week (行云卷 is page 3), unifie
   const html = xieyiBoardMarkup({ state, result: fixture.result, start: MONDAY, now: MONDAY + DAY, snapshot: snap, openLogDate: '2026-11-11', openDurTaskId: dayTask.id });
   assert.doesNotMatch(html, /xy-colophon/);
   assert.doesNotMatch(html, /xy-slot-cap/);
-  // 待定 (no day yet) is listed on 行云卷, page 3, not in the week grid
+  // 待定 (no day yet) is not in the week grid, and since .124 not on 青云之志 either: it lives in 草堂拾遗 (page 4)
   assert.doesNotMatch(html, /待定文献整理/);
-  assert.match(xingyunBoardMarkup({ state, start: MONDAY, now: MONDAY + DAY, snapshot: snap }), /class="ys-pending"[\s\S]*待定文献整理/);
+  assert.doesNotMatch(xingyunBoardMarkup({ state, start: MONDAY, now: MONDAY + DAY, snapshot: snap }), /ys-pending|待定文献整理/);
   assert.match(html, /整理摄影社报名资料/);
   // Scheduled personal task stays visible in 待办卷 with a compact duration pill instead of vanishing!
   assert.match(html, /午间背单词/);
@@ -234,9 +234,9 @@ test('手札烟水 paints exactly the items the 手札卷 grid lists (dayNotes),
   assert.equal((scene.match(/class="yun-seal"/g) || []).length, 1);
   assert.match(scene, /class="yun-title is-week is-done">读完一篇论文</);
   assert.doesNotMatch(scene, /ys-peak|远山|北辰|bc-star/);
-  assert.match(scene, /href="\.\/assets\/xingyun-sky\.webp"/);
+  assert.match(scene, /href="\.\/assets\/xingyun-scene\.webp"/);
   assert.match(scene, /href="\.\/assets\/yun-done-1\.webp"/);
-  for (const f of ['xingyun-sky', 'xingyun-sea', 'yun-open-1', 'yun-open-2', 'yun-done-1']) assert.ok(readFileSync(new URL(`../assets/${f}.webp`, import.meta.url)).length > 10000, f);
+  for (const f of ['xingyun-scene', 'yun-open-1', 'yun-open-2', 'yun-done-1']) assert.ok(readFileSync(new URL(`../assets/${f}.webp`, import.meta.url)).length > 10000, f);
   // clouds of one layer spread across the sky instead of crowding the left
   let wide = normalizeXieyiState({});
   for (const t of ['一', '二', '三', '四']) wide = addGoal(wide, { horizon: 'week', periodKey: periodKeyFor('week', MON), title: t });
@@ -250,5 +250,5 @@ test('手札烟水 paints exactly the items the 手札卷 grid lists (dayNotes),
   assert.equal(normalizeXieyiState({ mode: 'beichen' }).mode, 'xingyun');
   const page = xingyunBoardMarkup({ state: ys, start: MON, now: MON + DAY, snapshot: { tasks: [] } });
   assert.deepEqual([...page.matchAll(/class="ys-col is-(\w+)"/g)].map(m => m[1]), ['week', 'month', 'term']);
-  assert.match(page, /待定 · 未落哪天/);
+  assert.doesNotMatch(page, /待定 · 未落哪天/);
 });

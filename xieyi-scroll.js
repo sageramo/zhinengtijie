@@ -889,7 +889,7 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
   const dayLabels = daily.map((d, i) => `<g class="gl-day${i === todayIdx ? ' is-today' : ''}"><text x="${(x0 + i * step).toFixed(1)}" y="${GL_H - 40}" class="gl-day-name">${d.weekday.replace('周', '')}</text><text x="${(x0 + i * step).toFixed(1)}" y="${GL_H - 16}" class="gl-day-val">${dayVal(d)}</text></g>`).join('');
   const summary = `本周七日砚耕：${daily.map(d => `${d.weekday}${minutesLabel(d.study)}`).join('，')}；闲暇共${minutesLabel(leisureTotal)}。`;
 
-  const hero = `<svg class="gl-panorama" viewBox="0 0 ${GL_W} ${GL_H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHTML(summary)}">
+  const hero = `<svg class="gl-panorama" viewBox="0 40 ${GL_W} ${GL_H - 40}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHTML(summary)}">
     <defs>
       <linearGradient id="glSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4eee2"/><stop offset="1" stop-color="#ece9df"/></linearGradient>
       <linearGradient id="glWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe7e3"/><stop offset=".55" stop-color="#ebece3"/><stop offset="1" stop-color="#f3ecdd"/></linearGradient>
@@ -951,15 +951,16 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
   const presets = [25, 45, 60].map(min => `<button type="button" class="gl-preset" data-open-companion="${min}">${min} 分</button>`).join('');
   const todayLine = todayIdx >= 0 ? `今日砚耕 ${minutesLabel(daily[todayIdx].study)} · 闲暇 ${minutesLabel(daily[todayIdx].leisure)}` : '';
   const incense = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21c-3.3 0-5-2-5-4.4 0-2.7 2.4-3.7 2.4-6.4 2 1.1 2.7 2.6 2.6 4.1 1-.8 1.5-2.2 1.3-4.1 2.4 1.6 3.7 3.8 3.7 6.4 0 2.4-1.7 4.4-5 4.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+  // 案头伴读是这一页唯一要「做」的事，放在最前；书房画面缩成一扇窗，点开才进去。
   const desk = `<section class="gl-desk is-${escapeHTML(scene)}" aria-label="案头伴读">
-    ${sceneSrc ? `<img class="gl-desk-art" src="${escapeHTML(sceneSrc)}" alt="" loading="lazy">` : ''}
     <div class="gl-desk-body">
-      <p class="gl-eyebrow is-light">案 头 伴 读</p>
-      <h3>焚一炷香，入西湖书房</h3>
-      <p class="gl-desk-note">番茄专注与休歇交替 · 檐雨、松风、炉火声景 · 窗外天色随真实时辰流转</p>
+      <p class="gl-eyebrow">案 头 伴 读</p>
+      <h3>焚一炷香</h3>
+      <p class="gl-desk-note">专注与休歇交替，檐雨、松风、炉火作伴；香燃尽，这一段自动记进学休手记。</p>
       <div class="gl-desk-actions"><button type="button" class="gl-desk-open" data-open-companion>${incense}开一炷香</button>${presets}</div>
       ${todayLine ? `<p class="gl-desk-today">${todayLine}</p>` : ''}
     </div>
+    ${sceneSrc ? `<button type="button" class="gl-desk-window" data-open-companion aria-label="进入西湖书房"><img class="gl-desk-art" src="${escapeHTML(sceneSrc)}" alt="" loading="lazy"><span>西湖书房</span></button>` : ''}
   </section>`;
 
   const kpis = `<ul class="gl-kpis" aria-label="本周学休要点">
@@ -978,8 +979,8 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
     ? `<select name="taskId" class="xy-log-task" aria-label="关联落笔事项（可选）"><option value="">不关联特定落笔</option>${activeTasks.map(t => `<option value="${escapeHTML(t.id)}">${escapeHTML(t.title)}</option>`).join('')}</select>`
     : '';
   const defaultDate = todayIdx >= 0 ? todayYmd : daily[0].date;
-  const journal = `<section class="gl-journal" aria-label="学休手记">
-    <header><p class="gl-eyebrow">学 休 手 记</p><h3>这一周的每一炷香</h3></header>
+  const journal = `<section class="gx-card gl-journal" aria-label="学休手记">
+    <header class="gx-card-head"><div><p class="gl-eyebrow">学 休 手 记</p><h3>这一周的每一炷香</h3></div></header>
     ${logList}
     <form class="xy-log-form gl-log-form" data-xy-log-form>
       <div class="xy-log-row">
@@ -996,22 +997,27 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
     </form>
   </section>`;
 
-  return `<div class="guanlan${empty ? ' is-empty' : ''}">
-    <section class="gl-hero" aria-labelledby="glHeading">
-      <header class="gl-head"><div><p class="gl-eyebrow">观 澜 · 七 日 学 休</p><div id="glHeading" class="gl-headline">${headline}</div></div>
-        <ul class="gl-legend" aria-label="图例"><li class="is-peak">涟漪 · 每日砚耕（圈越阔越久）</li><li class="is-refl">暖光 · 每日闲暇</li>${lastTotal ? '<li class="is-ghost">虚线圈 · 上周同日</li>' : ''}</ul>
-      </header>
-      <div class="gl-stage">${hero}</div>
-    </section>
-    <div class="gl-grid">
+  // .124 版式：一行页头（一句话 + 四个数），下面两行各两张纸——先「做」（焚香）再「看」（七日之澜），先「记」（手记）再「回看」（四周墨痕）。
+  return `<div class="guanlan gx${empty ? ' is-empty' : ''}">
+    <header class="gl-hero gx-head" aria-labelledby="glHeading">
+      <div><p class="gl-eyebrow">观 澜 · 专 注 与 学 休</p><div id="glHeading" class="gl-headline">${headline}</div></div>
+      ${empty ? '' : kpis}
+    </header>
+    <div class="gx-row is-act">
       ${desk}
-      <section class="gl-trend" aria-label="四周墨痕">
-        <header><p class="gl-eyebrow">四 周 墨 痕</p><h3>${lastTotal || studyTotal ? '近四周哪天动了笔' : '近四周尚无记录'}</h3></header>
-        ${ridgeline}
-        ${kpis}
+      <section class="gx-card gx-week" aria-label="七日之澜">
+        <header class="gx-card-head"><div><p class="gl-eyebrow">七 日 之 澜</p><h3>每天的专注，荡成一圈澜</h3></div>
+          <ul class="gl-legend" aria-label="图例"><li class="is-peak">圈越阔，砚耕越久</li><li class="is-refl">暖晕 · 闲暇</li>${lastTotal ? '<li class="is-ghost">虚圈 · 上周同日</li>' : ''}</ul></header>
+        <div class="gl-stage">${hero}</div>
       </section>
     </div>
-    ${journal}
+    <div class="gx-row is-look">
+      ${journal}
+      <section class="gx-card gl-trend" aria-label="四周墨痕">
+        <header class="gx-card-head"><div><p class="gl-eyebrow">四 周 墨 痕</p><h3>${lastTotal || studyTotal ? '近四周哪天动了笔' : '近四周还没有记录'}</h3></div></header>
+        ${ridgeline}
+      </section>
+    </div>
   </div>`;
 }
 
@@ -1023,9 +1029,10 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
 const YUN_W = 1000;
 const YUN_H = 420;
 const YUN_LAYERS = [
-  { key: 'week', name: '周志', label: '低云', y: 306, scale: 1.24, max: 6, center: 0.3, spread: 0.5 },
-  { key: 'month', name: '月志', label: '中云', y: 200, scale: 1, max: 5, center: 0.52, spread: 0.46 },
-  { key: 'term', name: '学期志', label: '高云', y: 104, scale: 0.8, max: 4, center: 0.72, spread: 0.36 },
+  // .125 起铺在一幅画上：左边是崖与松亭，三层云都让到右侧的天里（中心仍自左下而右上）
+  { key: 'week', name: '周志', label: '低云', y: 300, scale: 1.18, max: 6, center: 0.5, spread: 0.46 },
+  { key: 'month', name: '月志', label: '中云', y: 196, scale: 0.96, max: 5, center: 0.62, spread: 0.42 },
+  { key: 'term', name: '学期志', label: '高云', y: 100, scale: 0.78, max: 4, center: 0.76, spread: 0.32 },
 ];
 
 function goalsFor(state, horizon, start) {
@@ -1036,9 +1043,9 @@ function goalsFor(state, horizon, start) {
 /** 一层云的横向落点：以本层中心铺开（三层中心自左下而右上，「青云直上」），云多则铺得更宽，始终留在画内。 */
 function yunXs(layer, n) {
   if (n <= 1) return [layer.center * YUN_W];
-  const width = Math.min(0.73, Math.max(layer.spread, n * 0.19 * layer.scale)); // 0.15–0.88 之间
+  const width = Math.min(0.58, Math.max(layer.spread, n * 0.19 * layer.scale)); // 0.30–0.88 之间，不压左边的崖
   let lo = layer.center - width / 2;
-  lo = Math.min(Math.max(lo, 0.15), 0.88 - width);
+  lo = Math.min(Math.max(lo, 0.3), 0.88 - width);
   return Array.from({ length: n }, (_, i) => (lo + (width * i) / (n - 1)) * YUN_W);
 }
 
@@ -1089,10 +1096,9 @@ export function xingyunSceneMarkup({ state, start, now = Date.now(), id = 'yun',
       <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c6c0"/><stop offset=".5" stop-color="#e6dcc4"/><stop offset="1" stop-color="#f0d3a0"/></linearGradient>
       <filter id="${id}-soft" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="6"/></filter>
     </defs>
-    <rect x="${-YUN_W}" y="-60" width="${YUN_W * 3}" height="${YUN_H + 120}" fill="url(#${id}-sky)"/>
-    <image class="yun-sky" href="./assets/xingyun-sky.webp" x="-250" y="-50" width="1500" height="500" preserveAspectRatio="none"/>
+    <rect x="${-YUN_W}" y="-60" width="${YUN_W * 3}" height="${YUN_H + 120}" fill="#f3ecdd"/>
+    <image class="yun-scene" href="./assets/xingyun-scene.webp" width="${YUN_W}" height="${YUN_H}" preserveAspectRatio="xMidYMid slice"/>
     <g class="yun-clouds">${clouds.join('')}</g>
-    <image class="yun-sea" href="./assets/xingyun-sea.webp" x="-250" y="150" width="1500" height="500" preserveAspectRatio="none"/>
     ${labels.join('')}
     <g class="ss-seal is-xingyun" transform="translate(${YUN_W - 58} 26)"><rect width="30" height="44" rx="3"/><text x="15" y="19">行</text><text x="15" y="37">云</text></g>
   </svg>`;
@@ -1131,15 +1137,10 @@ export function xingyunBoardMarkup({ state, start, now = Date.now(), snapshot = 
       </form>
     </section>`;
   }).join('');
-  const pendingTasks = weekDayItems(snapshot, state, start).pendingTasks;
-  const pending = `<section class="ys-pending" aria-label="待定 · 未落哪天">
-    <header><p class="ys-col-name">待定 · 未落哪天</p><small>还没定哪一天的事，点「落今日」放进今天的晡（下午）</small></header>
-    ${pendingTasks.length ? `<ul>${pendingTasks.slice(0, 12).map(t => `<li><span>${escapeHTML(t.title)}</span><button type="button" class="xy-goal-drop" data-xy-pending-drop="${escapeHTML(t.id)}">落今日</button></li>`).join('')}</ul>` : '<p class="xy-empty-hint">没有待定的事。</p>'}
-  </section>`;
+  // 「待定 · 未落哪天」已搬到草堂拾遗（.124）：没定哪天的事是备忘，不是目标。
   return `<div class="ys-board">
     <section class="ys-hero" aria-label="行云 · 三层云">${xingyunSceneMarkup({ state, start, now, id: 'yun-board-hero', titles: true })}</section>
     <div class="ys-columns">${columns}</div>
     ${planHtml}
-    ${pending}
   </div>`;
 }

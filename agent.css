@@ -5026,7 +5026,7 @@ html:not([data-current="calendar"]) .side-nav .tab-scroll-switch button[aria-pre
 .side-nav .tab-scroll-switch .tab-scroll-long { display: inline; }
 .side-nav .tab-scroll-switch button::after { content: attr(data-sub); margin-left: auto; font-family: var(--font-kai); font-size: .74rem; font-weight: 400; letter-spacing: .04em; color: #998e7e; }
 .side-nav:not(.is-open) .tab-scroll-switch button::after, .side-nav:not(.is-open) .tab-scroll-switch .tab-scroll-label { display: none; }
-.site-header .tab-scroll-switch button[data-nav-scroll="woyou"] .tab-scroll-tail { display: inline; }
+/* .124：第四卷与前三卷一样，窄顶栏只写前两字（草堂） */
 /* 卧游封面换上自己的画：临水草堂、卧榻上半卷山水、远山与小舟（assets/woyou-bg.webp，纸色已调成绢色）*/
 .wy-scene { aspect-ratio: 16 / 8; background: #f2ede2; }
 .wy-scene-art { background: url("./assets/woyou-bg.webp") 0% 50% / cover no-repeat; opacity: 1; }
@@ -5100,3 +5100,121 @@ html.has-side-nav.side-nav-open { --side-w: 236px; }
 
 /* .124 截止线穿过色块：标签缩成「截止 12:00」，靠右，不盖色块的标题 */
 .cal .cal-deadline.is-over span { right: 3px; padding: 0 5px; background: rgba(251, 249, 245, .92); }
+
+/* ==== UI .124 · 画卷：导航里的「画卷」领起四卷；点它先看四卷总览 ========================================== */
+.side-nav .page-tabs a[data-tab="calendar"] { display: flex; }
+.side-nav.is-open .tab-calendar-wrap > a { margin-left: 0; }
+.side-nav.is-open .tab-calendar-wrap > a::before { display: none; }
+.side-nav .page-tabs .tab-huajuan .tab-glyph { background: rgba(29, 70, 96, .1); color: var(--qing, #1d4660); }
+html[data-current="calendar"] .side-nav .page-tabs .tab-huajuan .tab-glyph { background: var(--qing, #1d4660); color: #f6f1e6; }
+html[data-current="calendar"] .side-nav .tab-calendar-wrap:not(.is-overview) > a[aria-current="page"] { background: none; }
+.side-nav .tab-scroll-switch, .side-nav:not(.is-open) .tab-scroll-switch { margin: 1px 0 0; padding: 0; border-top: 0; }
+.side-nav.is-open .tab-scroll-switch { position: relative; margin-left: 14px; }
+.side-nav.is-open .tab-scroll-switch::before { content: ""; position: absolute; left: -8px; top: 2px; bottom: 2px; width: 1px; background: rgba(29, 70, 96, .22); }
+.site-header .page-tabs .tab-huajuan .tab-sub { display: none; }
+.site-header .page-tabs .tab-huajuan .tab-glyph { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(29, 70, 96, .1); color: var(--qing, #1d4660); }
+.wy-card.is-todo, .wy-slip.is-todo { --wy: #8a5a2b; }
+.wy-chip.is-todo b { color: #8a5a2b; }
+
+.ov { display: grid; gap: 22px; padding: 6px 2px 18px; font-family: var(--font-serif); color: var(--mo, #1e2a35); }
+.ov-head { padding: 0 4px 16px; border-bottom: 1px solid rgba(29, 70, 96, .12); }
+.ov-eyebrow { margin: 0 0 6px; font-family: var(--font-kai); font-size: .86rem; letter-spacing: .4em; color: var(--zhu, #a8372c); }
+.ov-head h2 { margin: 0; font-size: clamp(1.5rem, 2.4vw, 2.1rem); font-weight: 700; letter-spacing: .04em; }
+.ov-sub { margin: 8px 0 0; max-width: 52em; font-size: .94rem; line-height: 1.8; color: #4d5a64; }
+.ov-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.ov-card { position: relative; display: grid; grid-template-rows: auto 1fr; padding: 0; overflow: hidden; border: 0; border-radius: 16px; background: var(--juan, #f3ecdd); color: inherit; font: inherit; text-align: left; cursor: pointer; box-shadow: 0 0 0 1px rgba(29, 70, 96, .1), 0 24px 50px -40px rgba(29, 70, 96, .55); transition: transform .25s ease, box-shadow .25s ease; }
+.ov-card:hover, .ov-card:focus-visible { transform: translateY(-3px); box-shadow: 0 0 0 1px rgba(29, 70, 96, .22), 0 30px 60px -38px rgba(29, 70, 96, .6); }
+.ov-card:focus-visible { outline: 2px solid var(--qing, #1d4660); outline-offset: 3px; }
+.ov-art { position: relative; display: block; aspect-ratio: 16 / 7; overflow: hidden; background: #ece6da; }
+.ov-art > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ov-art:empty::after { content: "正在铺开本周…"; position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-kai); letter-spacing: .3em; color: #8a7f6e; }
+.ov-art .wy-scene { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; }
+.ov-art .wy-slip-text { font-size: .74rem; }
+.ov-art .wy-slip-paper { padding: 5px 4px 7px; gap: 4px; }
+.ov-art .wy-slip-kind { width: 14px; height: 14px; font-size: .6rem; }
+.ov-art .wy-slip-seal, .ov-art .wy-slips-more, .ov-art .wy-scene-empty { display: none; }
+.ov-plate { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "no title meta" "no what what"; align-items: center; gap: 4px 14px; padding: 14px 18px 16px; border-top: 1px solid rgba(110, 86, 60, .14); }
+.ov-no { grid-area: no; display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1.5px solid var(--zhu, #a8372c); border-radius: 4px; color: var(--zhu, #a8372c); font-family: var(--font-kai); font-style: normal; font-size: 1.05rem; transform: rotate(-3deg); }
+.ov-title { grid-area: title; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.ov-title strong { font-size: 1.15rem; font-weight: 700; letter-spacing: .08em; }
+.ov-title em { font-family: var(--font-kai); font-style: normal; font-size: .86rem; letter-spacing: .12em; color: #8a7f6e; }
+.ov-what { grid-area: what; font-size: .86rem; line-height: 1.6; color: #5d6873; }
+.ov-meta { grid-area: meta; font-size: .84rem; color: var(--qing, #1d4660); white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.ov-card.is-last .ov-no { background: var(--zhu, #a8372c); color: #f6f1e6; }
+@media (max-width: 760px) {
+  .ov-grid { grid-template-columns: minmax(0, 1fr); }
+  .ov-plate { grid-template-areas: "no title" "no meta" "what what"; grid-template-columns: auto minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .ov-card { transition: none; } .ov-card:hover { transform: none; } }
+
+/* ==== UI .124 · 观澜重排：与题跋同一套纸——一行页头，下面两行各两张纸；书房画面缩成一扇窗 ================ */
+.guanlan.gx { gap: 20px; }
+.gx .gx-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 32px; overflow: visible; padding: 4px 4px 18px; border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid rgba(29, 70, 96, .12); }
+.gx .gl-title { font-size: clamp(1.5rem, 2.4vw, 2.1rem); }
+.gx .gl-sub { font-size: .96rem; }
+.gx .gx-head .gl-kpis { grid-template-columns: repeat(4, auto); gap: 0 26px; margin: 0; padding: 0; border: 0; }
+.gx .gx-head .gl-kpis li { padding-left: 12px; border-left: 1px solid rgba(29, 70, 96, .14); }
+.gx .gx-row { display: grid; gap: 20px; align-items: stretch; }
+.gx .gx-row.is-act { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.gx .gx-row.is-look { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; }
+.gx .gx-card, .gx .gl-desk { position: relative; border-radius: 18px; background: var(--juan, #f3ecdd); color: var(--mo, #1e2a35); box-shadow: 0 0 0 1px rgba(29, 70, 96, .08), 0 30px 60px -48px rgba(29, 70, 96, .5); padding: 22px 24px; }
+.gx .gx-card-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
+.gx .gx-card-head h3 { margin: 0; font-family: var(--font-serif); font-size: 1.18rem; font-weight: 700; letter-spacing: .04em; color: var(--mo, #1e2a35); }
+.gx .gl-legend { font-size: .76rem; }
+/* 焚香：浅纸，主按钮青墨；书房是右侧一扇窗 */
+.gx .gl-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 34%); gap: 18px; align-items: stretch; min-height: 0; overflow: hidden; }
+.gx .gl-desk::after { display: none; }
+.gx .gl-desk-body { display: flex; flex-direction: column; justify-content: center; min-height: 0; height: auto; padding: 0; max-width: none; }
+.gx .gl-desk h3 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.2vw, 1.9rem); font-weight: 700; letter-spacing: .14em; text-shadow: none; color: var(--mo, #1e2a35); }
+.gx .gl-desk-note { color: #4d5a64; font-size: .9rem; line-height: 1.75; }
+.gx .gl-desk-actions { margin-top: 18px; }
+.gx .gl-desk-open { background: var(--qing, #1d4660); color: #f6f1e6; border-radius: 6px; box-shadow: 0 10px 24px -14px rgba(29, 70, 96, .9); }
+.gx .gl-desk-open:hover { background: #163a51; }
+.gx .gl-preset { border: 1px solid rgba(29, 70, 96, .22); border-radius: 6px; background: rgba(255, 255, 255, .55); color: var(--qing, #1d4660); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.gx .gl-preset:hover { background: #fff; border-color: var(--qing, #1d4660); }
+.gx .gl-desk-today { color: #6b7781; }
+.gx .gl-desk-window { position: relative; display: block; padding: 0; overflow: hidden; border: 0; border-radius: 12px; background: #1b222a; cursor: pointer; box-shadow: inset 0 0 0 6px rgba(243, 236, 221, .9), 0 0 0 1px rgba(110, 86, 60, .25); }
+.gx .gl-desk-window .gl-desk-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% center; transform: none; transition: transform 4s ease; opacity: .92; }
+.gx .gl-desk-window:hover .gl-desk-art { transform: scale(1.05); }
+.gx .gl-desk-window span { position: absolute; left: 12px; bottom: 10px; padding: 2px 8px; border-radius: 3px; background: rgba(243, 236, 221, .88); font-family: var(--font-kai); font-size: .78rem; letter-spacing: .2em; color: var(--mo, #1e2a35); }
+/* 七日之澜：裁去上方空天，字按缩小后的宽度放大 */
+.gx .gx-week { display: flex; flex-direction: column; }
+.gx .gx-week .gl-stage { flex: 1; display: flex; align-items: center; margin: 0 -10px -8px; }
+.gx .gl-panorama .gl-day-name { font-size: 30px; }
+.gx .gl-panorama .gl-day-val { font-size: 21px; }
+.gx .gl-panorama .gl-empty-note { font-size: 34px; }
+/* 手记与墨痕 */
+.gx .gl-journal, .gx .gl-trend { padding: 22px 24px; }
+.gx .gl-log-form { margin-top: 14px; padding-top: 14px; border-top: 1px dashed rgba(29, 70, 96, .16); }
+.gx .gl-log-form select, .gx .gl-log-form input { box-sizing: border-box; min-height: 36px; padding: 6px 4px; border: 0; border-bottom: 1px solid rgba(29, 70, 96, .28); border-radius: 0; background: transparent; font-family: var(--font-serif); font-size: .94rem; color: var(--mo, #1e2a35); }
+.gx .gl-log-form select:focus, .gx .gl-log-form input:focus { outline: none; border-bottom-color: var(--qing, #1d4660); }
+.gx .gl-log-form .xy-min-input input { width: 64px; text-align: right; }
+.gx .gl-log-form .xy-presets button { min-height: 30px; padding: 0 10px; border: 1px solid rgba(29, 70, 96, .2); border-radius: 5px; background: rgba(255, 255, 255, .55); color: var(--qing, #1d4660); font-family: var(--font-serif); font-size: .84rem; cursor: pointer; }
+.gx .gl-log-form .xy-log-submit { margin-left: auto; min-height: 36px; padding: 0 20px; border-radius: 6px; background: var(--qing, #1d4660); border-color: var(--qing, #1d4660); color: #f6f1e6; font-family: var(--font-serif); letter-spacing: .14em; }
+.gx .gl-ridgeline { margin-top: 4px; }
+@media (max-width: 1100px) {
+  .gx .gx-row.is-act, .gx .gx-row.is-look { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .gx .gx-head .gl-kpis { grid-template-columns: repeat(2, auto); gap: 10px 20px; }
+  .gx .gl-desk { grid-template-columns: minmax(0, 1fr); }
+  .gx .gl-desk-window { min-height: 140px; }
+}
+.gx .gl-desk-actions { gap: 6px; }
+.gx .gl-preset { min-height: 34px; padding: 0 10px; }
+.gx .gl-desk-open { padding: 0 18px; }
+.wy-grid { align-items: start; }
+.site-header .tab-calendar-wrap:not(.is-overview) > a[aria-current="page"]::after { display: none; }
+
+/* ==== UI .125 · 时序与行云铺在画上：时序的近山只在亭子右侧的江面上起伏，淡墨一层；总览去掉页头、四幅一屏看全 ==== */
+.shanshui .ss-near.is-painted { opacity: .9; }
+.shanshui .ss-line.is-painted { stroke: #2c4a63; stroke-width: 1.6; opacity: .55; }
+.shanshui .ss-foot.is-painted { opacity: .55; }
+.shanshui .ss-art { pointer-events: none; }
+.ov { gap: 0; padding-top: 0; }
+.ov-grid { gap: 16px; }
+.ov-card.is-last .ov-no { background: none; color: var(--zhu, #a8372c); }
+.ov-art { aspect-ratio: 1000 / 420; } /* 与画同比例：四幅都看全，不裁边 */
+.ov-grid { max-width: calc((100vh - 210px) / 2 * 1000 / 420 * 2 + 16px); margin: 0 auto; width: 100%; }
+.cover-painting { position: relative; }
+.cover-painting > svg + .cover-wait { position: absolute; left: 50%; bottom: 16%; height: auto; transform: translateX(-50%); padding: 6px 16px; border-radius: 6px; background: rgba(243, 236, 221, .9); box-shadow: 0 0 0 1px rgba(110, 86, 60, .15); }

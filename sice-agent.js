@@ -419,6 +419,21 @@ export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, 
   </div>`;
 }
 
+/** 截止 / 临近提醒里，时刻已经过去的那些（.124）：过了就不再占信箱和角标——提醒一件做不了的事只会让人麻木。
+ * 后端的提醒带 payload.deadline_at / payload.at；本机扫出来的用 source_key 找回那件事，事情删了、完成了也算过去。 */
+export function isStaleAlert(item, now = Date.now(), tasks = []) {
+  if (!item || !['deadline_alert', 'reminder'].includes(item.kind)) return false;
+  if (/^已过截止/.test(item.title || '')) return true;
+  const at = Date.parse(item.payload?.deadline_at || item.payload?.at || '');
+  if (Number.isFinite(at)) return at < now;
+  const local = /^local-dl:(.+)$/.exec(item.source_key || '');
+  if (local) {
+    const task = (tasks || []).find(t => t.id === local[1]);
+    return !task || task.status !== 'active' || !(Date.parse(task.deadline_at) >= now);
+  }
+  return false;
+}
+
 function inboxItemMarkup(item) {
   const kindLabel = { weekly_report: '复盘周报', deadline_alert: '截止将至', daily_digest: '今日安排', reminder: '临近提醒' }[item.kind] || '校园机会';
   const statusCls = item.status === 'unread' ? 'is-unread' : `is-${item.status}`;

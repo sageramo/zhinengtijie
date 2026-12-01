@@ -184,3 +184,17 @@ test('省 · 校准 turns estimate-vs-actual pairs into a per-kind factor and a 
   assert.match(html, /<b>写作<\/b>下次建议约 1 小时/);
   assert.match(html, /\+42%/);
 });
+
+test('alerts whose moment has passed drop out of the inbox (.124)', async () => {
+  const { isStaleAlert } = await import('../sice-agent.js');
+  const now = Date.parse('2026-12-01T12:00:00+08:00');
+  assert.equal(isStaleAlert({ kind: 'deadline_alert', title: '已过截止：实验报告' }, now), true);
+  assert.equal(isStaleAlert({ kind: 'deadline_alert', title: '48小时内截止：报名', payload: { deadline_at: '2026-12-01T10:00:00+08:00' } }, now), true);
+  assert.equal(isStaleAlert({ kind: 'deadline_alert', title: '48小时内截止：报名', payload: { deadline_at: '2026-12-02T10:00:00+08:00' } }, now), false);
+  assert.equal(isStaleAlert({ kind: 'reminder', title: '3 小时后开始', payload: { at: '2026-12-01T11:00:00+08:00' } }, now), true);
+  const tasks = [{ id: 't1', status: 'active', deadline_at: '2026-12-02T18:00:00+08:00' }, { id: 't2', status: 'completed', deadline_at: '2026-12-02T18:00:00+08:00' }];
+  assert.equal(isStaleAlert({ kind: 'deadline_alert', title: '48 小时内截止 · a', source_key: 'local-dl:t1' }, now, tasks), false);
+  assert.equal(isStaleAlert({ kind: 'deadline_alert', title: '48 小时内截止 · b', source_key: 'local-dl:t2' }, now, tasks), true, 'done already');
+  assert.equal(isStaleAlert({ kind: 'deadline_alert', title: '48 小时内截止 · c', source_key: 'local-dl:gone' }, now, tasks), true, 'deleted');
+  assert.equal(isStaleAlert({ kind: 'weekly_report', title: '周报' }, now), false);
+});
