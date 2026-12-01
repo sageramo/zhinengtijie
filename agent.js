@@ -696,10 +696,10 @@ function renderBadges() {
   const summaryNote = $('itemsSummaryNote');
   if (summaryNote) {
     // 与笔墨两卷同一口径：落笔 = 定了时间的（约定、突发、截止之事、填了用时的个人任务）；点墨 = 没填用时的个人待办 + 未成的目标。
-    const live = snapshot.tasks.filter(t => t.status === 'active');
+    const live = snapshot.tasks.filter(t => t.status === 'active' && !inMemo(t));
     const todos = live.filter(t => isPersonal(t) && t.estimate_minutes === null).length;
     const luobi = live.length - todos + snapshot.events.filter(e => e.status === 'active').length;
-    const dianmo = todos + (xieyiState.goals || []).filter(g => !g.done).length;
+    const dianmo = todos + currentGoals().length;
     summaryNote.textContent = luobi + dianmo > 0 ? `落笔 ${luobi} 件 · 点墨 ${dianmo} 件` : '查看与管理导入事项';
   }
   const weekClashCount = calendarResult ? visibleConflicts(conflictsInWeek(calendarResult.conflicts, shownWeek()), lightDeadlineIds()).length : 0;
@@ -809,16 +809,22 @@ function eventMarkup(event) {
   </article>`;
 }
 // 点墨（.116）：不定时的待办（手札烟水里没填预计用时的个人事项）与目标（青云之志）。只读列表，编辑回到各自的画卷页。
+// 笔墨的口径（.135）：落笔 = 定时之事（约定、个人任务、截止之事、突发）；点墨 = 定天之事（定了哪天、没定几点的待办）与当期的志向。
+// 草堂拾遗里的一切（还没定哪天的待办、导入时没给时间的事、随手记）都不进笔墨——它们在第三卷里，定了日子才出来。
+function inMemo(task) { return itemTier(task, 'task') === 'pending'; }
+function dayTodos() { return snapshot.tasks.filter(task => task.status === 'active' && isPersonal(task) && task.estimate_minutes === null && !inMemo(task)); }
+/** 当期的志向：本周的周志、本月的月志、本学期的学期志，与青云之志卷上看到的一致（往期的不再出现）。 */
+function currentGoals(now = Date.now()) { return (xieyiState.goals || []).filter(goal => !goal.done && goal.periodKey === periodKeyFor(goal.horizon, now)); }
 function renderDianmo() {
   if (!$('todoList')) return;
-  const todos = snapshot.tasks.filter(task => task.status === 'active' && isPersonal(task) && task.estimate_minutes === null);
-  const goals = (xieyiState.goals || []).filter(goal => !goal.done);
+  const todos = dayTodos().sort((a, b) => personalDay(a).localeCompare(personalDay(b)));
+  const goals = currentGoals();
   const HORIZON = { week: '周志', month: '月志', term: '学期志' };
   $('todoCount').textContent = String(todos.length);
   $('goalCount').textContent = String(goals.length);
   $('todoList').innerHTML = todos.length
-    ? todos.slice(0, 30).map(task => `<li><span>${escapeHTML(task.title || '未命名的事')}</span><em>${escapeHTML(SLOT_NAMES[xieyiState.slots?.[task.id]] || '未定时段')}</em></li>`).join('')
-    : '<li class="empty-note">没有待办。还没定哪天的先放进草堂拾遗，定了哪天哪个时段就写进手札烟水。</li>';
+    ? todos.slice(0, 30).map(task => { const [, m, d] = personalDay(task).split('-').map(Number); return `<li><span>${escapeHTML(task.title || '未命名的事')}</span><em>${m}月${d}日 · ${escapeHTML(SLOT_NAMES[xieyiState.slots?.[task.id]] || '未定时段')}</em></li>`; }).join('')
+    : '<li class="empty-note">没有定了哪天的待办。还没定哪天的在草堂拾遗，定了日子才会出现在这里。</li>';
   $('goalList').innerHTML = goals.length
     ? goals.slice(0, 30).map(goal => `<li><span>${escapeHTML(goal.title)}</span><em>${HORIZON[goal.horizon] || '目标'}</em></li>`).join('')
     : '<li class="empty-note">还没有目标。去青云之志立一朵云。</li>';
@@ -838,8 +844,8 @@ function renderItems() {
   $('appointmentList').innerHTML = appointments.length ? appointments.map(eventMarkup).join('') : '<p class="empty-note">还没有约定。和别人约好的事可以加在这里。</p>';
   renderDianmo();
   // 落笔只收定了时间的个人任务（填了预计用时）；没填用时的是点墨里的待办，在点墨卷与手札烟水里。
-  const personal = snapshot.tasks.filter(task => isPersonal(task) && task.estimate_minutes !== null);
-  const deadlines = snapshot.tasks.filter(task => !isPersonal(task));
+  const personal = snapshot.tasks.filter(task => isPersonal(task) && task.estimate_minutes !== null && !inMemo(task));
+  const deadlines = snapshot.tasks.filter(task => !isPersonal(task) && !inMemo(task));
   $('personalList').innerHTML = personal.length ? personal.map(taskMarkup).join('') : '<p class="empty-note">还没有定了时间的个人任务。点“添加个人任务”，或在手札烟水里给一件事补上预计用时。</p>';
   $('taskList').innerHTML = deadlines.length ? deadlines.map(taskMarkup).join('') : '<p class="empty-note">还没有截止之事。导入通知或手动添加。</p>';
   for (const [id, list] of [['eventCount', points], ['appointmentCount', appointments], ['personalCount', personal], ['deadlineCount', deadlines]]) $(id).textContent = String(list.length);

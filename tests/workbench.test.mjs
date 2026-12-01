@@ -114,7 +114,8 @@ test('a fresh list shows free time as undefined and asks the v3 calendar for the
 });
 
 test('the task starter uses only the supplied excerpt, never writes back, and clears when the text changes', async t => {
-  const snapshot = addTask(createTimeSnapshot({ referenceTime: '2026-11-22T09:00:00+08:00' }), { title: '写摄影分析报告' });
+  // 有截止才是落笔，才出现在笔墨里（没定日子的事在草堂拾遗，.135）
+  const snapshot = addTask(createTimeSnapshot({ referenceTime: '2026-11-22T09:00:00+08:00' }), { title: '写摄影分析报告', deadline_at: '2026-11-25T18:00:00+08:00' });
   const material = '至少选两张照片。<em>提交 PDF</em>';
   const app = await boot(t, {
     health: { capabilities: [...CAPABILITIES, 'starter_material_v1'] },
@@ -1698,7 +1699,7 @@ test('研墨 default mode: a goal sentence lands in 青云之志 and a 记一下
   assert.ok(todo, 'saved as a task');
   assert.equal(todo.deadline_at, null);
   assert.equal(todo.estimate_minutes, null);
-  assert.match(app.find('#todoList').textContent, /买牙膏/, 'listed under 点墨 · 待办');
+  assert.doesNotMatch(app.find('#todoList').textContent, /买牙膏/, 'undated: it waits in 草堂拾遗, not in 笔墨 (.135)');
   assert.equal(app.find(`#personalList #item-${todo.id}`), null, 'not a 落笔 card');
 });
 
@@ -1850,4 +1851,22 @@ test('in the sidebar 画卷 folds like 作画: first click opens the four scroll
   await settle(40);
   assert.equal(nav.classList.contains('is-huajuan-open'), false, 'a second click on the overview folds the four');
   assert.equal(tab.getAttribute('aria-expanded'), 'false');
+});
+
+test('笔墨 keeps 草堂拾遗 out: 点墨 lists only dated 待办 and this period\'s 志向; an old week\'s goal is gone (.135)', async t => {
+  const app = await boot(t);
+  app.window.location.hash = '#/import';
+  await settle(60);
+  app.find('#noticeText').value = '记一下买牙膏';
+  app.submit('#noticeForm');
+  await settle(120);
+  const old = { id: 'g-old', horizon: 'week', periodKey: '2025-W01', title: '旧的周志', done: false };
+  const x = JSON.parse(app.data.get('sixu.xieyi.v1') || '{}');
+  x.goals = [...(x.goals || []), old];
+  app.data.set('sixu.xieyi.v1', JSON.stringify(x));
+  app.window.dispatchEvent(new app.window.StorageEvent('storage', { key: 'sixu.xieyi.v1' }));
+  await settle(40);
+  assert.doesNotMatch(app.find('#todoList').textContent, /牙膏/, 'an undated 待办 stays in 草堂拾遗');
+  assert.doesNotMatch(app.find('#goalList').textContent, /旧的周志/, 'a past week is not this week');
+  assert.match(app.find('#todoList').textContent, /没有定了哪天的待办/);
 });

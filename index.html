@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="把校园通知整理成可核对的事项，用真实空闲生成经过校验的个人安排。">
-  <meta name="sixu-ui-version" content="2026.12.01.134">
+  <meta name="sixu-ui-version" content="2026.12.01.135">
   <title>司序 Marshal · 知所先后</title>
   <link rel="icon" href="./assets/sixu-mark.svg" type="image/svg+xml">
   <link rel="manifest" href="./manifest.webmanifest">
@@ -12,9 +12,9 @@
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <script>{ const h = location.hash; document.documentElement.dataset.current = h.startsWith('#/') && ['import', 'items', 'time', 'calendar', 'focus', 'agent', 'review', 'plan'].includes(h.slice(2).split('?')[0]) ? ({ review: 'items', plan: 'calendar' }[h.slice(2).split('?')[0]] || h.slice(2).split('?')[0]) : 'home'; if (document.documentElement.dataset.current === 'home' && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('intro'); }</script>
   <link rel="preload" as="image" href="./assets/hero-poster.webp">
-  <link rel="stylesheet" href="./agent.css?v=2026.12.01.134">
+  <link rel="stylesheet" href="./agent.css?v=2026.12.01.135">
   <!-- The workbench's whole module graph at once: without this the browser finds it four imports deep, one round trip per level. -->
-  <link rel="modulepreload" href="./agent.js?v=2026.12.01.134"><link rel="modulepreload" href="./task-state.js?v=2026.12.01.134"><link rel="modulepreload" href="./snapshot-store.js?v=2026.12.01.134"><link rel="modulepreload" href="./vault.js?v=2026.12.01.134"><link rel="modulepreload" href="./xieyi-scroll.js?v=2026.12.01.134"><link rel="modulepreload" href="./sice-agent.js?v=2026.12.01.134"><link rel="modulepreload" href="./governance.js?v=2026.12.01.134"><link rel="modulepreload" href="./cloud-merge.js?v=2026.12.01.134"><link rel="modulepreload" href="./woyou.js?v=2026.12.01.134"><link rel="modulepreload" href="./companion.js?v=2026.12.01.134"><link rel="modulepreload" href="./agenda.js?v=2026.12.01.134"><link rel="modulepreload" href="./calendar.js?v=2026.12.01.134"><link rel="modulepreload" href="./shanshui.js?v=2026.12.01.134"><link rel="modulepreload" href="./reminders.js?v=2026.12.01.134"><link rel="modulepreload" href="./bell-toggle.js?v=2026.12.01.134"><link rel="modulepreload" href="./estimate-memory.js?v=2026.12.01.134"><link rel="modulepreload" href="./screenshot-ocr.js?v=2026.12.01.134"><link rel="modulepreload" href="./chat-actions.js?v=2026.12.01.134"><link rel="modulepreload" href="./focus.js?v=2026.12.01.134"><link rel="modulepreload" href="./jw-timetable.js?v=2026.12.01.134"><link rel="modulepreload" href="./time-state.js?v=2026.12.01.134">
+  <link rel="modulepreload" href="./agent.js?v=2026.12.01.135"><link rel="modulepreload" href="./task-state.js?v=2026.12.01.135"><link rel="modulepreload" href="./snapshot-store.js?v=2026.12.01.135"><link rel="modulepreload" href="./vault.js?v=2026.12.01.135"><link rel="modulepreload" href="./xieyi-scroll.js?v=2026.12.01.135"><link rel="modulepreload" href="./sice-agent.js?v=2026.12.01.135"><link rel="modulepreload" href="./governance.js?v=2026.12.01.135"><link rel="modulepreload" href="./cloud-merge.js?v=2026.12.01.135"><link rel="modulepreload" href="./woyou.js?v=2026.12.01.135"><link rel="modulepreload" href="./companion.js?v=2026.12.01.135"><link rel="modulepreload" href="./agenda.js?v=2026.12.01.135"><link rel="modulepreload" href="./calendar.js?v=2026.12.01.135"><link rel="modulepreload" href="./shanshui.js?v=2026.12.01.135"><link rel="modulepreload" href="./reminders.js?v=2026.12.01.135"><link rel="modulepreload" href="./bell-toggle.js?v=2026.12.01.135"><link rel="modulepreload" href="./estimate-memory.js?v=2026.12.01.135"><link rel="modulepreload" href="./screenshot-ocr.js?v=2026.12.01.135"><link rel="modulepreload" href="./chat-actions.js?v=2026.12.01.135"><link rel="modulepreload" href="./focus.js?v=2026.12.01.135"><link rel="modulepreload" href="./jw-timetable.js?v=2026.12.01.135"><link rel="modulepreload" href="./time-state.js?v=2026.12.01.135">
 </head>
 <body>
   <div class="intro" id="intro" aria-hidden="true">
@@ -49,7 +49,7 @@
         <canvas class="about-sky" id="aboutSky" aria-hidden="true"></canvas>
         <p class="about-label">出自《大学》</p>
         <h2 class="about-title" id="aboutTitle" data-pull><span class="brush-lettering"><span class="brush-text"><span class="serif">物有本末，事有终始。</span><br><span class="kai">知所先后，</span><span class="serif">则近道矣。</span></span><img class="brush-art w" style="--i:0" src="./assets/landing-lettering/university.webp" alt="" width="1600" height="453" decoding="async" fetchpriority="low"></span></h2>
-        <p class="about-body" data-reveal>司序不替你做决定。它把一周看作一张纸：每周照例的课程与例会是底色，自己能支配的时间是留白，定了时间的约定、个人任务、截止之事与突发事项是落笔，排在时序山水；还没定几点的待办与长远的目标是点墨，记在手札烟水、草堂拾遗与青云之志。两件事落在同一处叫叠墨，还没写清楚的先记作待书。每一项都能回看原文依据，取舍留给你。</p>
+        <p class="about-body" data-reveal>司序不替你做决定。它把一周看作一张纸：每周照例的课程与例会是底色，自己能支配的时间是留白，定了时间的约定、个人任务、截止之事与突发事项是落笔，排在时序山水；定了哪天、没定几点的事与长远的志向是点墨，记在手札烟水与青云之志；还没定哪天的先放进草堂拾遗。两件事落在同一处叫叠墨，还没写清楚的先记作待书。每一项都能回看原文依据，取舍留给你。</p>
       </div>
     </section>
     <section class="features" id="features" aria-labelledby="featuresTitle">
@@ -167,7 +167,7 @@
               </section>
               <section class="item-group is-personal" data-group="personal" aria-labelledby="personalHeading">
                 <button type="button" class="group-expand" data-group-open="personal" aria-label="展开个人任务"><span class="group-expand-name">个人任务</span><span class="group-expand-count" data-group-count="personal">0</span><span class="group-expand-hint">展开</span></button>
-                <div class="group-head"><i class="group-glyph" aria-hidden="true"></i><div class="group-text"><h3 id="personalHeading">个人任务 <span class="group-count" id="personalCount">0</span></h3><p class="section-note">定了时间的个人任务：填了预计用时，排进时序山水。还没填用时的个人事项是点墨里的待办：定了哪天在手札烟水，没定的在草堂拾遗。</p></div><button type="button" id="addPersonal">添加个人任务</button></div>
+                <div class="group-head"><i class="group-glyph" aria-hidden="true"></i><div class="group-text"><h3 id="personalHeading">个人任务 <span class="group-count" id="personalCount">0</span></h3><p class="section-note">定了时间的个人任务：填了预计用时，排进时序山水。定了哪天、没填用时的个人事项是点墨里的待办，在手札烟水；还没定哪天的留在草堂拾遗。</p></div><button type="button" id="addPersonal">添加个人任务</button></div>
                 <div class="item-list" id="personalList"></div>
               </section>
               <section class="item-group is-deadline" data-group="deadline" aria-labelledby="deadlineHeading">
@@ -187,7 +187,7 @@
           <button type="button" class="roll-face" data-roll-open="event" aria-controls="roll-event" aria-expanded="false" aria-labelledby="rollName-event" aria-describedby="rollGloss-event rollSummary-event">
             <span class="roll-intro">
               <span class="roll-name" id="rollName-event">点墨</span>
-              <span class="roll-gloss" id="rollGloss-event">待办与目标 · 手札烟水、草堂拾遗与青云之志，另附原文记录</span>
+              <span class="roll-gloss" id="rollGloss-event">定天之事与志向 · 手札烟水与青云之志，另附原文记录</span>
               <span class="roll-summary" id="rollSummary-event"></span>
               <span class="roll-hint" aria-hidden="true">进入<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
             </span>
@@ -196,11 +196,11 @@
             <section class="surface" id="eventSection" aria-labelledby="eventHeading">
               <h2 id="eventHeading">点墨 <span class="layer-gloss">不定时的待办与目标</span></h2>
               <section class="item-group is-dianmo" aria-labelledby="todoHeading">
-                <div class="group-head"><i class="group-glyph" aria-hidden="true"></i><div class="group-text"><h3 id="todoHeading">待办 <span class="group-count" id="todoCount">0</span></h3><p class="section-note">想做、还没定几点的事。定了哪天哪个时段的在手札烟水，还没定哪天的在草堂拾遗；补上预计用时，就会变成落笔、排进时序山水。</p></div><a class="group-link" href="#/calendar" data-goto-scroll="woyou">去草堂拾遗</a></div>
+                <div class="group-head"><i class="group-glyph" aria-hidden="true"></i><div class="group-text"><h3 id="todoHeading">待办 <span class="group-count" id="todoCount">0</span></h3><p class="section-note">定了哪天、还没定几点的事，排在手札烟水的某天某时段；补上预计用时，就会变成落笔、排进时序山水。还没定哪天的留在草堂拾遗，不进笔墨。</p></div><a class="group-link" href="#/calendar" data-goto-scroll="xieyi">去手札烟水</a></div>
                 <ul class="dianmo-list" id="todoList"></ul>
               </section>
               <section class="item-group is-dianmo is-goal" aria-labelledby="goalHeading">
-                <div class="group-head"><i class="group-glyph" aria-hidden="true"></i><div class="group-text"><h3 id="goalHeading">目标 <span class="group-count" id="goalCount">0</span></h3><p class="section-note">周志、月志、学期志。立在青云之志里，量力核过本周放不放得下，再拆成待办与落笔。</p></div><a class="group-link" href="#/calendar" data-goto-scroll="xingyun">去青云之志</a></div>
+                <div class="group-head"><i class="group-glyph" aria-hidden="true"></i><div class="group-text"><h3 id="goalHeading">目标 <span class="group-count" id="goalCount">0</span></h3><p class="section-note">本周的周志、本月的月志、本学期的学期志。立在青云之志里，量力核过本周放不放得下，再拆成待办与落笔。</p></div><a class="group-link" href="#/calendar" data-goto-scroll="xingyun">去青云之志</a></div>
                 <ul class="dianmo-list" id="goalList"></ul>
               </section>
             </section>
@@ -320,7 +320,7 @@
         <p class="field-help" id="persistStatus" role="status">浏览器防清理保护：检查中…</p>
       </section>
       <p class="field-help">导出文件包含原文与个人安排，请妥善保存。</p>
-      <p class="field-help" id="uiVersion">界面版本 2026.12.01.134</p>
+      <p class="field-help" id="uiVersion">界面版本 2026.12.01.135</p>
     </details>
     <footer class="page-footer"><span>以确认后的信息计算，把取舍留给你。</span></footer>
   </main>
@@ -331,7 +331,7 @@
   <div class="route-veil" id="routeVeil" aria-hidden="true"><i class="ink ink-1"></i><i class="ink ink-2"></i><i class="ink ink-3"></i><svg class="veil-mark" viewBox="0 0 100 100"><path class="mark-ring" d="M22 86V28H30.56L50 63.64L69.44 28H78V86H70V43.69L54.56 72H45.44L30 43.69V86Z" fill="currentColor"/><g class="veil-needle"><path d="M50 14L53.2 40.4H46.8Z" fill="currentColor"/><path d="M46.8 40.4L50 62L53.2 40.4" fill="none" stroke="currentColor" stroke-width="1.8"/></g></svg><p class="veil-word"><span>司序</span><span>知所先后</span></p></div>
   <noscript>此页面需要启用JavaScript才能编辑和计算任务。</noscript>
   <div id="accountLayer" class="account-layer"></div>
-  <script type="importmap">{"imports":{"./task-state.js":"./task-state.js?v=2026.12.01.134","./snapshot-store.js":"./snapshot-store.js?v=2026.12.01.134","./vault.js":"./vault.js?v=2026.12.01.134","./xieyi-scroll.js":"./xieyi-scroll.js?v=2026.12.01.134","./sice-agent.js":"./sice-agent.js?v=2026.12.01.134","./governance.js":"./governance.js?v=2026.12.01.134","./cloud-merge.js":"./cloud-merge.js?v=2026.12.01.134","./woyou.js":"./woyou.js?v=2026.12.01.134","./companion.js":"./companion.js?v=2026.12.01.134","./model-candidates.js":"./model-candidates.js?v=2026.12.01.134","./time-review.js":"./time-review.js?v=2026.12.01.134","./planning-result.js":"./planning-result.js?v=2026.12.01.134","./agenda.js":"./agenda.js?v=2026.12.01.134","./calendar.js":"./calendar.js?v=2026.12.01.134","./shanshui.js":"./shanshui.js?v=2026.12.01.134","./reminders.js":"./reminders.js?v=2026.12.01.134","./bell-toggle.js":"./bell-toggle.js?v=2026.12.01.134","./estimate-memory.js":"./estimate-memory.js?v=2026.12.01.134","./time-state.js":"./time-state.js?v=2026.12.01.134","./scenario.js":"./scenario.js?v=2026.12.01.134","./screenshot-ocr.js":"./screenshot-ocr.js?v=2026.12.01.134","./jw-timetable.js":"./jw-timetable.js?v=2026.12.01.134","./focus.js":"./focus.js?v=2026.12.01.134","./chat-actions.js":"./chat-actions.js?v=2026.12.01.134"}}</script>
-  <script src="./koi.js?v=2026.12.01.134"></script><script src="./router.js?v=2026.12.01.134"></script><script src="./about-sky.js?v=2026.12.01.134"></script><script src="./landing.js?v=2026.12.01.134"></script><script src="./api-config.js?v=2026.12.01.134"></script><script type="module" src="./agent.js?v=2026.12.01.134"></script>
+  <script type="importmap">{"imports":{"./task-state.js":"./task-state.js?v=2026.12.01.135","./snapshot-store.js":"./snapshot-store.js?v=2026.12.01.135","./vault.js":"./vault.js?v=2026.12.01.135","./xieyi-scroll.js":"./xieyi-scroll.js?v=2026.12.01.135","./sice-agent.js":"./sice-agent.js?v=2026.12.01.135","./governance.js":"./governance.js?v=2026.12.01.135","./cloud-merge.js":"./cloud-merge.js?v=2026.12.01.135","./woyou.js":"./woyou.js?v=2026.12.01.135","./companion.js":"./companion.js?v=2026.12.01.135","./model-candidates.js":"./model-candidates.js?v=2026.12.01.135","./time-review.js":"./time-review.js?v=2026.12.01.135","./planning-result.js":"./planning-result.js?v=2026.12.01.135","./agenda.js":"./agenda.js?v=2026.12.01.135","./calendar.js":"./calendar.js?v=2026.12.01.135","./shanshui.js":"./shanshui.js?v=2026.12.01.135","./reminders.js":"./reminders.js?v=2026.12.01.135","./bell-toggle.js":"./bell-toggle.js?v=2026.12.01.135","./estimate-memory.js":"./estimate-memory.js?v=2026.12.01.135","./time-state.js":"./time-state.js?v=2026.12.01.135","./scenario.js":"./scenario.js?v=2026.12.01.135","./screenshot-ocr.js":"./screenshot-ocr.js?v=2026.12.01.135","./jw-timetable.js":"./jw-timetable.js?v=2026.12.01.135","./focus.js":"./focus.js?v=2026.12.01.135","./chat-actions.js":"./chat-actions.js?v=2026.12.01.135"}}</script>
+  <script src="./koi.js?v=2026.12.01.135"></script><script src="./router.js?v=2026.12.01.135"></script><script src="./about-sky.js?v=2026.12.01.135"></script><script src="./landing.js?v=2026.12.01.135"></script><script src="./api-config.js?v=2026.12.01.135"></script><script type="module" src="./agent.js?v=2026.12.01.135"></script>
 </body>
 </html>
