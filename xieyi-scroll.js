@@ -911,7 +911,7 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
 
   const x0 = 150;
   const step = (GL_W - 300) / 6;
-  const HORIZON = 112;  // 远水与天的交界
+  const HORIZON = 112;  // 远水与天的交界（画里远岸约在此）；水面、远山与芦苇柳梢是绢本画 assets/guanlan-lake.webp，代码只画澜、晕与字（.140）
   const WATER = 258;    // 涟漪的圆心所在
   // 圈的大小只看砚耕时长（开方，免得一天独大）；圈数随时长增多，像一炷香落进水里荡开的澜。
   const R = v => (v > 0 ? 24 + Math.sqrt(v / max) * 74 : 0);
@@ -936,16 +936,6 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
     const rx = 16 + Math.sqrt(v / leisureMax) * 52;
     return `<ellipse cx="${(x0 + i * step).toFixed(1)}" cy="${WATER + 4}" rx="${rx.toFixed(1)}" ry="${(rx * 0.32).toFixed(1)}" class="gl-warm"/>`;
   }).join('');
-  // 水纹：越近水越疏、越远越密的细横线，微有起伏（马远《水图》的平水画法）。
-  const waterLines = Array.from({ length: 20 }, (_, j) => {
-    const t = j / 19;
-    const y = HORIZON + 4 + Math.pow(t, 1.5) * (GL_H - 92 - HORIZON);
-    const amp = 0.6 + t * 1.8;
-    let d = '';
-    for (let x = 30; x <= GL_W - 30; x += 12) d += `${d ? 'L' : 'M'}${x} ${(y + Math.sin(x * (0.018 + j * 0.0011) + j * 1.3) * amp).toFixed(1)}`;
-    return `<path d="${d}" class="gl-water-line" style="opacity:${(0.35 + t * 0.4).toFixed(2)}"/>`;
-  }).join('');
-
   const peakIdx = study.reduce((best, v, i) => (v > study[best] ? i : best), 0);
   const peakX = x0 + peakIdx * step;
   const peakSeal = !empty && study[peakIdx] > 0
@@ -957,22 +947,16 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
 
   const hero = `<svg class="gl-panorama" viewBox="0 40 ${GL_W} ${GL_H - 40}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHTML(summary)}">
     <defs>
-      <linearGradient id="glSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4eee2"/><stop offset="1" stop-color="#ece9df"/></linearGradient>
-      <linearGradient id="glWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe7e3"/><stop offset=".55" stop-color="#ebece3"/><stop offset="1" stop-color="#f3ecdd"/></linearGradient>
       <filter id="glSoft" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="9"/></filter>
-      <filter id="glPaper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="5"/><feColorMatrix values="0 0 0 0 .4  0 0 0 0 .36  0 0 0 0 .28  0 0 0 .05 0"/></filter>
     </defs>
-    <rect width="${GL_W}" height="${GL_H}" fill="url(#glSky)"/>
-    <rect y="${HORIZON}" width="${GL_W}" height="${GL_H - HORIZON - 64}" fill="url(#glWater)" class="gl-front${empty ? ' is-empty' : ''}"/>
-    <ellipse cx="${GL_W / 2}" cy="${HORIZON + 2}" rx="${GL_W * 0.46}" ry="10" class="gl-haze" filter="url(#glSoft)"/>
-    ${waterLines}
+    <rect width="${GL_W}" height="${GL_H}" fill="#f3ecdd"/>
+    <image class="gl-lake" href="./assets/guanlan-lake.webp" x="0" y="40" width="${GL_W}" height="${GL_H - 40}" preserveAspectRatio="xMidYMid slice"/>
     <g filter="url(#glSoft)">${warmth}</g>
     ${ghosts}
     ${ripples}
     ${peakSeal}
     ${dayLabels}
     ${empty ? `<text x="${GL_W / 2}" y="${HORIZON - 34}" class="gl-empty-note">开一炷香，水面自起微澜</text>` : ''}
-    <rect width="${GL_W}" height="${GL_H}" filter="url(#glPaper)" pointer-events="none"/>
   </svg>`;
 
   // 四周墨痕：近二十八天每天一突发，墨越大越浓砚耕越久；看的是「哪些天动了笔」，与上面的七日涟漪不重复。

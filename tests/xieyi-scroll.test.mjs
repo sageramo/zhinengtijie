@@ -198,9 +198,9 @@ test('xieyiBoardMarkup renders the full-width week (行云卷 is page 3), unifie
   // 观澜: the week's 砚耕 as ripples on calm water, 闲暇 as warm light, last week as dashed rings, four weeks as an ink grid
   const gl = guanlanMarkup({ state, now: MONDAY + DAY, weekStart: MONDAY, scene: 'dusk', sceneSrc: './assets/study-desk-dusk.webp', snapshot: fixture.snapshot });
   assert.match(gl, /class="gl-panorama"/);
-  assert.match(gl, /class="gl-front"/);
+  assert.match(gl, /<image class="gl-lake" href="\.\/assets\/guanlan-lake\.webp"/, 'the water is a painting (.140)');
   assert.ok((gl.match(/class="gl-ripple/g) || []).length >= 1, 'a ripple for each day with 砚耕');
-  assert.equal((gl.match(/class="gl-water-line"/g) || []).length, 20);
+  assert.equal((gl.match(/class="gl-water-line"/g) || []).length, 0, 'no code-drawn water lines over the painting');
   assert.equal((gl.match(/class="gl-ink[ "]/g) || []).length, 28, '二十八天墨痕');
   assert.match(gl, /class="gl-ridgeline gl-inkgrid"/);
   assert.match(gl, /本周砚耕 <b>/);
