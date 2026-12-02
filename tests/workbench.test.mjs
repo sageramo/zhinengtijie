@@ -1991,4 +1991,25 @@ test('四卷总览与时序山水封面同源、无多余「去题跋调整」�
   assert.equal((ovCardHtml.match(/class="ss-star"/g) || []).length, (coverHtml.match(/class="ss-star"/g) || []).length, '总览与真实封面的金星截止一致');
   assert.equal((ovCardHtml.match(/class="ss-glow"/g) || []).length > 0, (coverHtml.match(/class="ss-glow"/g) || []).length > 0, '总览与真实封面的暖光焦点一致');
   assert.doesNotMatch(app.find('#calendarView .cal-rhythm-strip').textContent, /去题跋调整/);
+
+  // Clearing rhythm resets daily_window, focus windows, constraints, and hides glow/haze & #inkRhythmBar.
+  app.click('[data-tab="agent"]');
+  await settle(60);
+  app.click('[data-sice-rhythm-clear]');
+  await settle(80);
+  assert.equal(app.stored().daily_window, null);
+  const clearedFocus = JSON.parse(app.data.get('sixu.focus.v1'));
+  assert.deepEqual(clearedFocus.windows, []);
+  assert.deepEqual(clearedFocus.lowWindows || [], []);
+  const clearedProfile = JSON.parse(app.data.get('sixu.profile.v1'));
+  assert.deepEqual(clearedProfile.preferred_focus_slots, []);
+  assert.equal(clearedProfile.rhythm_customized, false);
+  assert.equal(app.find('#inkRhythmBar').hidden, true);
+  app.click('[data-tab="calendar"]');
+  await settle(80);
+  app.click('#calendarView [data-ov-open="gongbi"]');
+  await settle(80);
+  const cleanCover = app.find('#calendarView .scroll-cover').innerHTML;
+  assert.equal((cleanCover.match(/class="ss-glow"/g) || []).length, 0);
+  assert.equal((cleanCover.match(/class="ss-haze"/g) || []).length, 0);
 });

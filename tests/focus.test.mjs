@@ -167,9 +167,12 @@ test('effectiveRhythm is strictly opt-in: unconfigured defaults or daily_window 
     focus: normalizeFocus(null),
     profile: { preferred_focus_slots: ['chen', 'bu'], rhythm_customized: false, constraints: '' },
     snapshot: { daily_window: dailyWindow },
-    logs: [],
+    logs: [
+      { id: 'f1', kind: 'study', source: 'focus', at: Date.parse('2026-11-25T10:30:00+08:00'), minutes: 90 },
+    ],
     now: NOW,
   });
+  assert.ok(bare.learned, 'learned focus window is still computed as an optional suggestion');
   assert.deepEqual(bare.focusWindows, []);
   assert.deepEqual(bare.lowWindows, []);
   assert.equal(bare.hasPersonalRhythm, false);

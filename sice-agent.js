@@ -627,7 +627,7 @@ export function sicePageMarkup({
   const weWin = focus?.windows?.find(w => w.id === 'w-weekend') || null;
   const lwWin = focus?.lowWindows?.[0] || null;
   const prefSlots = new Set(profile.rhythm_customized ? (profile.preferred_focus_slots || []) : []);
-  const hasSavedRhythm = Boolean(wdWin || weWin || lwWin || prefSlots.size || profile.constraints);
+  const hasSavedRhythm = Boolean(wdWin || weWin || lwWin || prefSlots.size || profile.constraints || r.wakeSleepText || (focus?.states?.length));
   const rhythmCard = `<section class="sc-card sc-rhythm" aria-label="作息与节律记忆">
     <div class="sc-rhythm-head">
       <div><p class="sc-sec-name">作 息</p><h3>记住你的作息与节律</h3></div>

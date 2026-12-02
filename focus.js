@@ -142,22 +142,16 @@ export function effectiveRhythm({ focus = emptyFocus(), profile = null, snapshot
   let focusInferred = false;
   if (focus?.windows?.length) {
     focusWindows = focus.windows.map(w => ({ ...w, source: '常用专注时段', inferred: false }));
-  } else if (learned) {
-    focusWindows = [{ id: 'w-learned', weekdays: [1, 2, 3, 4, 5, 6, 7], start: learned.start, end: learned.end, source: `观澜实测宜静${learned.shichen}时`, inferred: true }];
-    focusInferred = true;
-  } else {
-    focusWindows = [];
-    if (profile?.rhythm_customized && Array.isArray(profile?.preferred_focus_slots) && profile.preferred_focus_slots.length) {
-      focusWindows = profile.preferred_focus_slots.filter(s => SLOT_CLOCKS[s]).slice(0, 2).map(s => ({
-        id: `w-slot-${s}`,
-        weekdays: [1, 2, 3, 4, 5, 6, 7],
-        start: SLOT_CLOCKS[s].start,
-        end: SLOT_CLOCKS[s].end,
-        source: `作息偏好（${SLOT_CLOCKS[s].name}）`,
-        inferred: true,
-      }));
-      focusInferred = focusWindows.length > 0;
-    }
+  } else if (profile?.rhythm_customized && Array.isArray(profile?.preferred_focus_slots) && profile.preferred_focus_slots.length) {
+    focusWindows = profile.preferred_focus_slots.filter(s => SLOT_CLOCKS[s]).slice(0, 2).map(s => ({
+      id: `w-slot-${s}`,
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      start: SLOT_CLOCKS[s].start,
+      end: SLOT_CLOCKS[s].end,
+      source: `作息偏好（${SLOT_CLOCKS[s].name}）`,
+      inferred: true,
+    }));
+    focusInferred = focusWindows.length > 0;
   }
 
   let lowWindows = [];

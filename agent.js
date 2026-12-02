@@ -1966,7 +1966,12 @@ $('presetWindow').addEventListener('click', () => {
   commit(setDailyWindow(snapshot, DEFAULT_WINDOW));
   tell('已填入常用作息：工作日 8:00–23:00，周末 9:00–23:00，可以按自己的情况修改后再保存。');
 });
-$('clearWindow').addEventListener('click', () => { commit(setDailyWindow(snapshot, null)); });
+$('clearWindow').addEventListener('click', () => {
+  commit(setDailyWindow(snapshot, null));
+  renderInkRhythmBar();
+  renderSicePage();
+  tell('已清除起居作息，自由时间已恢复未定义。');
+});
 $('referenceTime').addEventListener('change', event => {
   const value = fromLocalInput(event.target.value);
   if (!value) return tell('请填写完整的开始安排时刻。', 'warning');
@@ -2737,6 +2742,16 @@ $('focusForm')?.addEventListener('submit', event => {
     $('focusError').textContent = '';
     tell((focusSettings.windows.length || (focusSettings.lowWindows || []).length) ? '作息节律已保存。画卷山水、观澜今日一线和题跋都会跟着记下。' : '已清除自定义专注与易倦时段。');
   } catch (error) { $('focusError').textContent = error.message; }
+});
+$('clearFocusBtn')?.addEventListener('click', () => {
+  const nextFocus = { ...setCommonWindows(focusSettings, { weekday: null, weekend: null, low: null }), states: [] };
+  userProfile = normalizeProfile({ ...userProfile, preferred_focus_slots: [], rhythm_customized: false });
+  writeProfile(storage, userProfile);
+  saveFocus(nextFocus);
+  renderSicePage();
+  if (authSession?.token) request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
+  if ($('focusError')) $('focusError').textContent = '';
+  tell('已清空自定义专注与易倦时段。');
 });
 $('focusStates')?.addEventListener('click', event => {
   const button = event.target.closest('[data-focus-state]');
@@ -5263,17 +5278,19 @@ $('siceView')?.addEventListener('click', async event => {
     }
   }
   if (event.target.closest('[data-sice-rhythm-clear]')) {
-    const nextFocus = setCommonWindows(focusSettings, { weekday: null, weekend: null, low: null });
+    const nextFocus = { ...setCommonWindows(focusSettings, { weekday: null, weekend: null, low: null }), states: [] };
     userProfile = normalizeProfile({ ...userProfile, preferred_focus_slots: [], rhythm_customized: false, constraints: '' });
     writeProfile(storage, userProfile);
+    if (snapshot.daily_window) commit(setDailyWindow(snapshot, null), { render: 'none' });
     saveFocus(nextFocus);
-    renderInkRhythmBar();
+    renderDayGrid();
+    renderFocusPage();
     renderSicePage();
     if (authSession?.token) {
       request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
       syncWorkspaceToCloud({ strategy: 'strict', silent: true }).catch(() => {});
     }
-    tell('已清空个人作息记忆，不设也不影响排期与画卷。');
+    tell('已清空全部作息与节律记忆，不设也不影响排期与画卷。');
   }
 });
 
