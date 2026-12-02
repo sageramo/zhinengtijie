@@ -383,7 +383,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
     const blocks = lanes(inWeek.filter(item => ['routine', 'temporary', 'appointment', 'work'].includes(item.type) && item.end > dayStart && item.start < dayEnd).map(segment));
     if (blocks.some(block => block.lanes > 1)) crowded.add(index);
     const marks = inWeek.filter(item => isLine(item) && item.start >= dayStart && item.start < dayEnd && !(item.type === 'deadline' && hiddenDeadlineIds?.has(item.id)));
-    const bands = free.map(item => `<button type="button" class="cal-free" data-cal-goto="time" style="top:${pct(item.start - top)};height:${pct(item.end - item.start)}" aria-label="留白 ${clock(item.start)} 至 ${item.end === dayEnd ? '24:00' : clock(item.end)}"><span>留白</span></button>`).join('');
+    const bands = free.map(item => `<button type="button" class="cal-free" data-cal-pen data-free-start="${item.start}" data-free-end="${item.end}" style="top:${pct(item.start - top)};height:${pct(item.end - item.start)}" aria-label="在留白 ${clock(item.start)} 至 ${item.end === dayEnd ? '24:00' : clock(item.end)} 落一笔"><span>留白</span></button>`).join('');
     const body = blocks.map(item => {
       const finish = item.end === dayEnd ? '24:00' : clock(item.end);
       const label = `${LAYER_LABEL[item.type]} ${item.title} ${clock(item.start)} 至 ${finish}${item.conflict ? '，有冲突' : ''}`;
@@ -405,7 +405,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
       .map(({ conflict, from, to }) => `<div class="cal-overlap" style="top:${pct(from - top)};height:${pct(to - from)}" aria-hidden="true"><span>叠 ${minutesText(conflict.minutes || Math.round((to - from) / MINUTE))}</span></div>`).join('');
     const needle = index === today && now >= top && now <= top + span ? `<div class="cal-now" style="top:${pct(now - top)}" aria-hidden="true"><span>${clock(now)}</span></div>` : '';
     const state = index === today ? ' is-today' : dayEnd <= now ? ' is-past' : '';
-    return `<div class="cal-day${state}" role="group" aria-label="${monthDay(dayStart)} ${WEEKDAYS[index]}">${ribbon ? ribbon(dayStart, first, last) : ''}${bands}${body}${overlaps}${lines}${needle}</div>`;
+    return `<div class="cal-day${state}" role="group" data-day-top="${top}" data-day-span="${span}" aria-label="${monthDay(dayStart)} ${WEEKDAYS[index]}">${ribbon ? ribbon(dayStart, first, last) : ''}${bands}${body}${overlaps}${lines}${needle}</div>`;
   }).join('');
 
   const heads = days.map((dayStart, index) => {
@@ -464,7 +464,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
       <i class="cr-bar" aria-hidden="true"><b style="width:${share.toFixed(1)}%"></b></i>
     </div>` : '';
   const refBtn = futureRef ? `<button type="button" class="cal-ref-btn" data-use-now>自 ${escape(futureRef)} 起排 · 改用现在</button>` : '';
-  const viewBtn = result && !rolled && !isPaper ? `<button type="button" class="cal-view-btn" data-cal-view aria-pressed="${listView}">${listView ? '周网格' : '列表'}</button>` : '';
+  const viewBtn = ''; // 列表视图的开关撤了（.139）：周网格就够
   const rollUpBtn = !rolled && !analyzed && (result || isPaper) ? '<button type="button" class="text-button cal-roll-up" data-scroll-roll>卷起画卷</button>' : '';
   const coverEyebrow = isWy ? (woyouCoverMeta ? `草堂拾遗 · ${escape(woyouCoverMeta)}` : '草堂拾遗') : isYun ? (xingyunCoverMeta ? `青云之志 · ${escape(xingyunCoverMeta)}` : '青云之志') : isXieyi ? (xieyiCoverMeta ? `手札烟水 · ${escape(xieyiCoverMeta)}` : '手札烟水') : '时序山水';
   const coverTitle = isWy ? '草堂一榻，拾遗补阙' : isYun ? '行云舒卷，一志一云' : isXieyi ? '竹影随心，烟波留白' : '峰高是忙，云白是留白';
@@ -497,7 +497,6 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
       ${coverLegend}
       <div class="cover-actions">
         <button type="button" class="primary-button cover-open" data-scroll-open${!isPaper && !result ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5v14M20 5v14M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>${isWy ? '展开拾遗卷' : isYun ? '展开行云卷' : isXieyi ? '展开手札卷' : '展开时序卷'}</button>
-        <button type="button" class="cover-analyze" data-cal-analyze aria-expanded="${analyzed}">${analyzed ? '收起本周解析' : `解析画卷${weekConflicts.length ? `（${weekConflicts.length} 处叠墨）` : ''}`}</button>
       </div>
       ${folio}
     </section>`;
@@ -514,7 +513,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
         ${refBtn}
         ${viewBtn}
         ${rollUpBtn}
-        ${analyzeBtn}
+        ${analyzed ? analyzeBtn : ''}
       </div>
     </header>`;
   return `<div class="scroll${rolled ? ' is-rolled' : ''}${rolled && fresh ? ' is-fresh' : ''}${unrolling ? ' is-unrolling' : ''}${analyzed ? ' is-analyzed' : ' is-solo'}${listView ? ' is-list' : ''}${scrollMode === 'xieyi' ? ' is-xieyi' : ''}${isYun ? ' is-xingyun' : ''}${isWy ? ' is-woyou' : ''}">
@@ -559,7 +558,7 @@ export const SCROLL_INFO = [
   { mode: 'woyou', no: '三', name: '草堂拾遗', gloss: '备忘随记', what: '还没定哪天的待办、想做想学想去的、一闪的灵感。' },
   { mode: 'xingyun', no: '四', name: '青云之志', gloss: '周月学期', what: '这周、这个月、这学期想成的事。' },
 ];
-export function scrollsOverviewMarkup({ arts = {}, metas = {} } = {}) {
+export function scrollsOverviewMarkup({ arts = {}, metas = {}, conflicts = 0 } = {}) {
   const cards = SCROLL_INFO.map(info => `<button type="button" class="ov-card is-${info.mode}" data-ov-open="${info.mode}" aria-label="展开${info.name}（${info.gloss}）">
       <span class="ov-art" aria-hidden="true">${arts[info.mode] || ''}</span>
       <span class="ov-plate">
@@ -570,7 +569,10 @@ export function scrollsOverviewMarkup({ arts = {}, metas = {} } = {}) {
       </span>
     </button>`).join('');
   // 不加页头（.125）：一进来就是四幅画的全貌，每幅下方一行已经说清它管什么。
+  // 解析画卷只此一处（.139）：四卷共用一份本周解析。
+  const analyze = `<button type="button" class="cal-analyze-btn ov-analyze${conflicts ? ' has-alert' : ''}" data-cal-analyze aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7M17 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>解析画卷</span>${conflicts ? `<em class="cal-analyze-badge">${conflicts} 处叠墨</em>` : ''}</button>`;
   return `<section class="ov" aria-label="画卷 · 四卷总览">
+    ${analyze}
     <div class="ov-grid">${cards}</div>
   </section>`;
 }

@@ -409,7 +409,7 @@ export function weeklyLedgerStats(state, result, weekStartMs) {
 }
 
 /**
- * 渲染「本周学休账卷」（嵌于解析画卷侧栏与案头伴读抽屉的宋元账帖卡片）。
+ * 渲染「本周学休账卷」（嵌于解析画卷侧栏与焚香抽屉的宋元账帖卡片）。
  */
 export function ledgerMarkup({ state, result, start, now = Date.now(), snapshot = null, compact = false } = {}) {
   const stats = weeklyLedgerStats(state, result, start);
@@ -567,7 +567,7 @@ export function focusCurveMarkup({ state, result, start, now = Date.now(), snaps
   const recentLogs = stats.recentLogs.slice(0, 6);
   const logList = recentLogs.length
     ? `<ul class="xy-log-list">${recentLogs.map(log => `<li class="xy-log-item is-${log.kind}"><i class="xy-log-dot" aria-hidden="true"></i><span class="xy-log-title">${escapeHTML(log.title)}</span><b>${minutesLabel(log.minutes)} · ${shortDate(log.date)}</b><button type="button" class="xy-del" data-xy-log-del="${escapeHTML(log.id)}" aria-label="删去此笔记录">×</button></li>`).join('')}</ul>`
-    : '<p class="xy-empty-hint">开启「案头伴读」满 1 分钟记账或下方手记，七日专注曲线会随之起伏。</p>';
+    : '<p class="xy-empty-hint">焚香满 1 分钟记账或下方手记，七日专注曲线会随之起伏。</p>';
   const activeTasks = (snapshot?.tasks || []).filter(t => t.status === 'active');
   const taskOptions = activeTasks.length
     ? `<select name="taskId" class="xy-log-task" aria-label="关联事项（可选）"><option value="">不关联特定事项</option>${activeTasks.map(taskSelectOption).join('')}</select>`
@@ -655,41 +655,6 @@ export function weekDayItems(snapshot, state, weekStartMs) {
   return { byDay, pendingTasks };
 }
 
-
-function weekWaveMarkup(byDay, days, todayYmd) {
-  const W = 700;
-  const H = 76;
-  const base = H - 14;
-  const col = W / 7;
-  const pts = [];
-  const dots = [];
-  days.forEach((ms, d) => {
-    const ymd = dateStr(ms);
-    SLOTS.forEach((slot, k) => {
-      const entries = byDay.get(ymd)?.get(slot.key) || [];
-      const x = col * d + col * (0.14 + k * 0.24);
-      const y = base - Math.min(4, entries.length) * 11 - (entries.length ? 4 : 0);
-      pts.push({ x, y });
-      entries.filter(e => e.done).slice(0, 3).forEach((_, j) => dots.push(`<circle cx="${x.toFixed(1)}" cy="${(y - 6 - j * 7).toFixed(1)}" r="3" class="xy-wave-done"/>`));
-    });
-  });
-  const all = [{ x: 0, y: base }, ...pts, { x: W, y: base }];
-  const line = smoothCurvePath(all, base);
-  const todayIdx = days.findIndex(ms => dateStr(ms) === todayYmd);
-  const today = todayIdx >= 0 ? `<rect x="${(col * todayIdx + 2).toFixed(1)}" y="2" width="${(col - 4).toFixed(1)}" height="${H - 4}" rx="10" class="xy-wave-today"/>` : '';
-  const seps = Array.from({ length: 6 }, (_, i) => `<line x1="${(col * (i + 1)).toFixed(1)}" y1="10" x2="${(col * (i + 1)).toFixed(1)}" y2="${base}" class="xy-wave-sep"/>`).join('');
-  const count = pts.filter(p => p.y < base).length;
-  return `<div class="xy-wave" aria-label="七日烟波：本周 ${count} 个时段有记">
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id="xyWaveFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d7f73" stop-opacity=".34"/><stop offset="1" stop-color="#3d7f73" stop-opacity="0"/></linearGradient></defs>
-      ${today}${seps}
-      <path d="${line} L${W} ${base} L0 ${base} Z" fill="url(#xyWaveFill)"/>
-      <path d="${line}" class="xy-wave-line"/>
-      <line x1="0" y1="${base}" x2="${W}" y2="${base}" class="xy-wave-ground"/>
-      ${dots.join('')}
-    </svg>
-  </div>`;
-}
 
 const DUR_PRESETS = [
   [15, '15分'],
@@ -809,7 +774,6 @@ export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snaps
 
   return `<div class="xy-layout is-solo">
     <div class="xy-main">
-      ${weekWaveMarkup(byDay, days, todayYmd)}
       <div class="xy-grid" aria-label="手札卷 · 四时轻记">${dayColumns}</div>
     </div>
   </div>`;
@@ -927,7 +891,7 @@ function hoursMarkup(state, now) {
   return `<section class="gx-card gl-hours" aria-label="宜静时辰">
     <header class="gx-card-head"><div><p class="gl-eyebrow">宜 静 时 辰</p><h3>${total >= 60 ? `你在${SHICHEN[best]}时（${range(best)}）最容易入定` : '焚满一小时，便看得出你的时辰'}</h3></div></header>
     <ol class="gl-hours-bars">${bars}</ol>
-    <p class="gl-hours-note">按近四周案头伴读收的香统计${total ? `，共 ${minutesLabel(total)}` : ''}；手记的学休没有时刻，不计入。${total >= 60 ? `排要紧的事时，尽量放进${SHICHEN[best]}时。` : ''}</p>
+    <p class="gl-hours-note">按近四周收的香统计${total ? `，共 ${minutesLabel(total)}` : ''}；手记的学休没有时刻，不计入。${total >= 60 ? `排要紧的事时，尽量放进${SHICHEN[best]}时。` : ''}</p>
   </section>`;
 }
 
@@ -1068,9 +1032,9 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
     ? `<label class="gl-now-task"><span>这一炷做</span><select data-gl-task aria-label="这一炷香做什么">${['<option value="">随心，不关联事项</option>', ...taskChoices.map(c => `<option value="${escapeHTML(c.value)}"${c.value === selectedTask ? ' selected' : ''}>${escapeHTML(c.label)}</option>`)].join('')}</select></label>`
     : '';
   const durs = [...new Set([rec, 25, 45, 60])].slice(0, 4).map(min => `<button type="button" class="gl-preset${min === rec ? ' is-rec' : ''}" data-open-companion="${min}">${min} 分${min === rec ? '<small>宜</small>' : ''}</button>`).join('');
-  const desk = `<section class="gl-desk is-${escapeHTML(scene)} gl-now" aria-label="此刻 · 案头伴读">
+  const desk = `<section class="gl-desk is-${escapeHTML(scene)} gl-now"${sceneSrc ? ` style="--gl-art:url('${escapeHTML(sceneSrc)}')"` : ''} aria-label="此刻 · 焚香">
     <div class="gl-desk-body">
-      <p class="gl-eyebrow">此 刻 · 案 头 伴 读</p>
+      <p class="gl-eyebrow">此 刻 · 焚 香</p>
       <h3 class="gl-now-line">${nowLine}</h3>
       <p class="gl-desk-note">${nowSub}</p>
       ${choices}
@@ -1090,7 +1054,7 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
   const recent = weeklyLedgerStats(state, null, start).recentLogs.slice(0, 8);
   const logList = recent.length
     ? `<ul class="xy-log-list gl-log-list">${recent.map(log => `<li class="xy-log-item is-${log.kind}"><i class="xy-log-dot" aria-hidden="true"></i><span class="xy-log-title">${escapeHTML(log.title)}</span><b>${minutesLabel(log.minutes)} · ${shortDate(log.date)}</b><button type="button" class="xy-del" data-xy-log-del="${escapeHTML(log.id)}" aria-label="删去此笔记录">×</button></li>`).join('')}</ul>`
-    : '<p class="xy-empty-hint">本周尚未落账。案头伴读满 1 分钟可收香记账，也可在下方手记一笔。</p>';
+    : '<p class="xy-empty-hint">本周尚未落账。焚香满 1 分钟可收香记账，也可在下方手记一笔。</p>';
   const activeTasks = (snapshot?.tasks || []).filter(t => t.status === 'active');
   const taskOptions = activeTasks.length
     ? `<select name="taskId" class="xy-log-task" aria-label="关联事项（可选）"><option value="">不关联特定事项</option>${activeTasks.map(taskSelectOption).join('')}</select>`
@@ -1114,23 +1078,23 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
     </form>
   </section>`;
 
-  // .124 版式：一行页头（一句话 + 四个数），下面两行各两张纸——先「做」（焚香）再「看」（七日之澜），先「记」（手记）再「回看」（四周墨痕）。
+  // .139 版式：页头 → 七日之澜（整幅）→ 此刻 · 焚香（书房实景作底）→ 今日一线 | 宜静时辰 → 四周墨痕 → 手记。
   return `<div class="guanlan gx${empty ? ' is-empty' : ''}">
     <header class="gl-hero gx-head" aria-labelledby="glHeading">
       <div><p class="gl-eyebrow">观 澜 · 专 注 与 学 休</p><div id="glHeading" class="gl-headline">${headline}</div></div>
       ${empty ? '' : kpis}
     </header>
+    <section class="gx-card gx-week" aria-label="七日之澜">
+      <header class="gx-card-head"><div><p class="gl-eyebrow">七 日 之 澜</p><h3>每天的专注，荡成一圈澜</h3></div>
+        <ul class="gl-legend" aria-label="图例"><li class="is-peak">圈越阔，砚耕越久</li><li class="is-refl">暖晕 · 闲暇</li>${lastTotal ? '<li class="is-ghost">虚圈 · 上周同日</li>' : ''}</ul></header>
+      <div class="gl-stage">${hero}</div>
+    </section>
     ${desk}
     <div class="gx-row is-day">
       ${todayLineMarkup(state, dayItems, now)}
       ${hoursMarkup(state, now)}
     </div>
     <div class="gx-row is-act">
-      <section class="gx-card gx-week" aria-label="七日之澜">
-        <header class="gx-card-head"><div><p class="gl-eyebrow">七 日 之 澜</p><h3>每天的专注，荡成一圈澜</h3></div>
-          <ul class="gl-legend" aria-label="图例"><li class="is-peak">圈越阔，砚耕越久</li><li class="is-refl">暖晕 · 闲暇</li>${lastTotal ? '<li class="is-ghost">虚圈 · 上周同日</li>' : ''}</ul></header>
-        <div class="gl-stage">${hero}</div>
-      </section>
       <section class="gx-card gl-trend" aria-label="四周墨痕">
         <header class="gx-card-head"><div><p class="gl-eyebrow">四 周 墨 痕</p><h3>${lastTotal || studyTotal ? '近四周哪天动了笔' : '近四周还没有记录'}</h3></div></header>
         ${ridgeline}

@@ -4779,8 +4779,8 @@ html[data-current="import"] [data-page="import"] {
 /* ==== UI .116 · 导航：「作画」领起研墨、铺纸、画卷三步，与观澜、司策同一种写法；顶栏去掉「项目介绍」（左上字标仍回到介绍页） === */
 .page-tabs .tab-zuohua { color: #6b4a2e; }
 .page-tabs .tab-zuohua .tab-glyph { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(184, 116, 63, .14); color: var(--zhe, #b8743f); }
-html:is([data-current="import"], [data-current="time"], [data-current="calendar"], [data-current="items"]) .page-tabs .tab-zuohua .tab-glyph { background: var(--zhe, #b8743f); color: #f6f1e6; }
-html:is([data-current="import"], [data-current="time"], [data-current="calendar"], [data-current="items"]) .page-tabs .tab-zuohua .tab-name { color: var(--mo, #1e2a35); }
+html:is([data-current="import"], [data-current="time"], [data-current="items"]) .page-tabs .tab-zuohua .tab-glyph { background: var(--zhe, #b8743f); color: #f6f1e6; }
+html:is([data-current="import"], [data-current="time"], [data-current="items"]) .page-tabs .tab-zuohua .tab-name { color: var(--mo, #1e2a35); }
 .page-tabs .tab-zuohua + a[data-tab="import"] { margin-left: -6px; }
 [data-app] .site-header .page-tabs .tab-zuohua .tab-sub { margin-right: 4px; }
 @media (max-width: 1240px) { [data-app] .site-header .page-tabs .tab-zuohua .tab-sub { display: none; } }
@@ -5410,3 +5410,27 @@ html[data-current="calendar"] .side-nav .tab-calendar-wrap:not(.is-overview) > a
 .wy-card.is-struck { opacity: .65; }
 .wy-card.is-struck strong { text-decoration: line-through; text-decoration-color: rgba(168, 55, 44, .5); }
 .wy-done .wy-grid { margin-top: 10px; }
+
+/* ==== UI .139 · 观澜：七日之澜在上；「此刻 · 焚香」以书房实景作底（同焚香台的三时画，按卡片比例截窗、湖与案头） ==== */
+.gx .gx-row.is-act { grid-template-columns: minmax(0, 1fr); }
+.gx .gl-now { background:
+    linear-gradient(90deg, rgba(14, 28, 38, .9) 0%, rgba(14, 28, 38, .78) 34%, rgba(14, 28, 38, .32) 62%, rgba(14, 28, 38, .05) 100%),
+    var(--gl-art, none) 50% 62% / cover no-repeat, #1d3442; }
+.gx .gl-now.is-day { background:
+    linear-gradient(90deg, rgba(14, 28, 38, .86) 0%, rgba(14, 28, 38, .7) 34%, rgba(14, 28, 38, .22) 62%, rgba(14, 28, 38, 0) 100%),
+    var(--gl-art, none) 50% 62% / cover no-repeat, #1d3442; }
+.gx .gl-now .gl-censer svg { display: none; }
+.gx .gl-now .gl-censer { align-self: end; justify-self: end; }
+.gx .gl-now .gl-censer figcaption { padding: 4px 12px; border-radius: 999px; background: rgba(14, 28, 38, .55); backdrop-filter: blur(4px); }
+/* 落笔弹窗（.139）：点时序山水的留白即开 */
+#penStage .pen-modal { width: min(480px, calc(100vw - 32px)); }
+#penStage .pen-title input { box-sizing: border-box; width: 100%; padding: 8px 2px; border: 0; border-bottom: 1px solid rgba(29, 70, 96, .3); background: transparent; font-family: var(--font-serif); font-size: 1.04rem; color: var(--mo, #1e2a35); }
+#penStage .pen-title input:focus { outline: none; border-color: var(--qing, #1d4660); }
+#penStage .pen-kinds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#penStage .pen-times [hidden] { display: none; }
+#penStage footer .primary-button { border-radius: 4px; background: var(--qing, #1d4660); border-color: var(--qing, #1d4660); color: #f6f1e6; padding: 7px 16px; font-family: var(--font-serif); letter-spacing: .08em; }
+.cal-free, .cal-day { cursor: copy; }
+.cal-free:hover span::after { content: " · 落一笔"; }
+.ov { position: relative; }
+.ov .ov-analyze { position: absolute; top: 6px; right: 4px; z-index: 2; }
+@media (max-width: 760px) { .ov .ov-analyze { position: static; justify-self: end; } }

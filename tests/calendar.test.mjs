@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { weekStart, weekRange, calendarItems, calendarMarkup, conflictsInWeek, digestChanges, resultDigest, visibleConflicts } from '../calendar.js';
+import { weekStart, weekRange, calendarItems, calendarMarkup, conflictsInWeek, digestChanges, resultDigest, visibleConflicts, scrollsOverviewMarkup } from '../calendar.js';
 
 const { result } = JSON.parse(readFileSync(new URL('./fixtures/calendar-v3.json', import.meta.url), 'utf8'));
 const monday = Date.parse('2026-11-09T00:00:00+08:00');
@@ -31,7 +31,7 @@ test('markup draws each layer, links blocks to their entries and lists conflicts
   assert.match(html, /class="cal-block cal-work[^"]*" data-cal-item="t1" data-cal-layer="task"/);
   assert.match(html, /class="cal-deadline[^"]*" data-cal-item="t2"/);
   assert.match(html, /class="cal-deadline is-start" data-cal-item="e2"/);
-  assert.match(html, /class="cal-free" data-cal-goto="time"/);
+  assert.match(html, /class="cal-free" data-cal-pen data-free-start="\d+" data-free-end="\d+"/, '留白 opens 落笔 right there (.139)');
   assert.match(html, /class="cal-now"/);
   assert.match(html, /class="cal-block cal-appointment[^"]*" data-cal-item="a1" data-cal-layer="event"/);
   assert.match(html, /叠墨 · 对策 <span>1<\/span>/);
@@ -141,7 +141,8 @@ test('weekly scoping excludes conflicts from other weeks and solo view hides the
   const soloHtml = calendarMarkup({ result, start: monday, now: monday, analyzed: false });
   assert.match(soloHtml, /class="scroll[^"]*is-solo"/);
   assert.match(soloHtml, /class="scroll-side" aria-label="本周解析" hidden>/);
-  assert.match(soloHtml, /data-cal-analyze aria-expanded="false"[^>]*>.*解析画卷.*1 处叠墨/);
+  assert.doesNotMatch(soloHtml, /data-cal-analyze/, 'no 解析画卷 on a scroll page: its one entry is on the overview (.139)');
+  assert.match(scrollsOverviewMarkup({ conflicts: 1 }), /data-cal-analyze aria-expanded="false"[^>]*>.*解析画卷.*1 处叠墨/);
 });
 
 test('the 山水 cover shows exactly the 截止 the grid shows: a hidden light to-do deadline is no 金星 (.101)', () => {

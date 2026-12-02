@@ -350,9 +350,9 @@ export function companionMarkup({
   return `<div class="cmp-card${sceneClass}${running ? ' is-running' : ''}${raining ? ' is-raining' : ''}" data-active-mode="${mode}" style="--night:${m.night};--dusk:${m.dusk}">
     <div class="cmp-backdrop" aria-hidden="true">
       <div class="cmp-scene">
-        <img class="cmp-art cmp-art-day" src="./assets/study-desk-day.webp?v=2026.12.01.138" alt="" width="1024" height="576">
-        <img class="cmp-art cmp-art-dusk" src="./assets/study-desk-dusk.webp?v=2026.12.01.138" alt="" width="1024" height="576">
-        <img class="cmp-art cmp-art-night" src="./assets/study-desk-night.webp?v=2026.12.01.138" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-day" src="./assets/study-desk-day.webp?v=2026.12.02.139" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-dusk" src="./assets/study-desk-dusk.webp?v=2026.12.02.139" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-night" src="./assets/study-desk-night.webp?v=2026.12.02.139" alt="" width="1024" height="576">
         <div class="cmp-live-slot" data-cmp-live></div>
       </div>
       <div class="cmp-light"></div>
@@ -373,7 +373,7 @@ export function companionMarkup({
         </div>
         <button type="button" class="cmp-icon" data-cmp-settings aria-expanded="${settingsOpen}" title="事项与声景">设置</button>
         <button type="button" class="cmp-icon" data-cmp-fullscreen title="全屏沉浸">全屏</button>
-        <button type="button" class="cmp-icon" data-cmp-close aria-label="关闭案头伴读">收起</button>
+        <button type="button" class="cmp-icon" data-cmp-close aria-label="关闭焚香">收起</button>
       </div>
     </header>
 

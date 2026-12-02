@@ -541,6 +541,7 @@ function overviewArts(nowMs) {
       xingyun: xingyunCoverMeta(xieyiState, startMs) || '还没立志',
       woyou: memo ? `${memo} 条待定` : '还空着',
     },
+    conflicts: calendarResult ? conflictsInWeek(calendarResult.conflicts || [], startMs).length : 0,
   };
 }
 function openScrollOverview() {
@@ -2087,7 +2088,7 @@ window.SixuCalendarFlip = {
     const next = SCROLL_PAGES[at + 1];
     return {
       prev: prev ? { label: PAGE_LABEL[prev], flip: prev, route: 'calendar' } : { label: '铺纸 · 底色与留白', route: 'time' },
-      next: next ? { label: PAGE_LABEL[next], flip: next, route: 'calendar' } : null,
+      next: next ? { label: PAGE_LABEL[next], flip: next, route: 'calendar' } : { label: '观澜 · 专注与学休', route: 'focus' },
     };
   },
   step(step) {
@@ -2224,11 +2225,14 @@ $('calendarView').addEventListener('click', event => {
     return;
   }
   if (event.target.closest('[data-cal-analyze]')) {
-    // 画卷 and 本周解析 are two full pages side by side: the analysis turns in from the right, the
-    // painting comes back from the left. The class lives only on this render, so a later refresh
-    // of the same page does not play the turn again.
+    // 解析画卷只有一个入口（.139）：在画卷总览上。进去是本周解析（与时序山水并排）；「回到画卷」回总览。
     calendarAnalyzed = !calendarAnalyzed;
+    if (calendarAnalyzed) {
+      scrollOverview = false;
+      if (xieyiState.mode !== 'gongbi') { commitXieyi(setScrollMode(xieyiState, 'gongbi')); }
+    } else scrollOverview = true;
     renderCalendar();
+    if (calendarAnalyzed) (window.requestAnimationFrame || window.setTimeout)(fitCalendar);
     $('calendarView').querySelector('.scroll')?.classList.add(calendarAnalyzed ? 'turn-in-right' : 'turn-in-left');
     const top = $('calendarView').getBoundingClientRect().top;
     if (top < 0) window.scrollBy({ top: top - 90, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -2238,6 +2242,18 @@ $('calendarView').addEventListener('click', event => {
     calendarWeek = null;
     commit(setReferenceTime(snapshot, currentMinuteISO()));
     tell('已恢复按当前时间安排。');
+    return;
+  }
+  // 点留白、或这一天里还没定义的空处，就在那个时刻落一笔（.139）。
+  const day = event.target.closest('.cal-day');
+  const freeBand = event.target.closest('[data-cal-pen]');
+  if (day && (freeBand || event.target === day)) {
+    const rect = day.getBoundingClientRect();
+    const top = Number(day.dataset.dayTop);
+    const span = Number(day.dataset.daySpan);
+    const ratio = rect.height ? Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)) : 0;
+    const at = Math.floor((top + ratio * span) / (15 * 60000)) * 15 * 60000;
+    openPen(at, freeBand ? Number(freeBand.dataset.freeEnd) : null);
     return;
   }
   const goto = event.target.closest('[data-cal-goto="time"]');
@@ -3233,6 +3249,80 @@ $('calendarView').addEventListener('click', event => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && woyouUi.open && document.querySelector('#calendarView .wy-modal')) { woyouUi.open = ''; renderCalendar(); }
 });
+// ---- 落笔 · 在时序山水的留白里直接记一件定时之事（.139）---------------------------------------
+// 约定、突发是一段时间；个人任务钉在这一段里做完；截止是一个时刻。和在研墨里说一句、或在笔墨里改，落进的是同一份数据。
+const PEN_KINDS = [['appointment', '约定'], ['task', '个人任务'], ['deadline', '截止'], ['temporary', '突发']];
+function penClock(ms) { return isoAt(ms).slice(11, 16); }
+function openPen(at, freeEnd = null) {
+  closePen();
+  const end = Math.min(at + 60 * 60000, freeEnd && freeEnd > at + 15 * 60000 ? freeEnd : at + 60 * 60000);
+  const ymd = isoAt(at).slice(0, 10);
+  const stage = document.createElement('div');
+  stage.id = 'penStage';
+  stage.innerHTML = `<div class="wy-veil" data-pen-close></div>
+    <form class="wy-modal pen-modal" role="dialog" aria-modal="true" aria-label="落笔" data-pen-form>
+      <header><i class="wy-seal" aria-hidden="true">笔</i><strong>落笔 · ${Number(ymd.slice(5, 7))}月${Number(ymd.slice(8))}日 ${penClock(at)}</strong><button type="button" class="xy-del" data-pen-close aria-label="关上">×</button></header>
+      <label class="pen-title"><span class="sr-only">什么事</span><input name="title" type="text" maxlength="80" required placeholder="什么事？如：和导师面谈 / 写实验报告"></label>
+      <div class="wy-ways pen-kinds" role="radiogroup" aria-label="这件事是">${PEN_KINDS.map(([k, n], i) => `<button type="button" data-pen-kind="${k}" aria-pressed="${i === 0}">${n}</button>`).join('')}</div>
+      <input type="hidden" name="kind" value="appointment">
+      <div class="wy-act-form pen-times">
+        <label>日期<input name="day" type="date" value="${ymd}" required></label>
+        <label><span data-pen-start-label>开始</span><input name="start" type="time" step="900" value="${penClock(at)}" required></label>
+        <label data-pen-end>结束<input name="end" type="time" step="900" value="${penClock(end)}"></label>
+        <label data-pen-est hidden>预计用时<select name="estimate"><option value="">先不填</option><option value="30">30 分钟</option><option value="60">1 小时</option><option value="120">2 小时</option><option value="180">3 小时</option></select></label>
+      </div>
+      <footer><button type="button" class="text-button" data-pen-close>算了</button><button type="submit" class="primary-button">落进时序山水</button></footer>
+    </form>`;
+  document.body.append(stage);
+  stage.querySelector('input[name="title"]').focus();
+}
+function closePen() { document.getElementById('penStage')?.remove(); }
+document.addEventListener('click', event => {
+  const stage = event.target.closest('#penStage');
+  if (!stage) return;
+  if (event.target.closest('[data-pen-close]')) { closePen(); return; }
+  const kindBtn = event.target.closest('[data-pen-kind]');
+  if (kindBtn) {
+    const kind = kindBtn.dataset.penKind;
+    stage.querySelector('input[name="kind"]').value = kind;
+    for (const b of stage.querySelectorAll('[data-pen-kind]')) b.setAttribute('aria-pressed', String(b === kindBtn));
+    stage.querySelector('[data-pen-end]').hidden = kind === 'deadline';
+    stage.querySelector('[data-pen-est]').hidden = kind !== 'deadline';
+    stage.querySelector('[data-pen-start-label]').textContent = kind === 'deadline' ? '截止' : '开始';
+  }
+});
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && document.getElementById('penStage')) closePen(); });
+document.addEventListener('submit', event => {
+  const form = event.target.closest('[data-pen-form]');
+  if (!form) return;
+  event.preventDefault();
+  const data = { get: name => form.elements.namedItem(name)?.value ?? '' };
+  const title = String(data.get('title') || '').trim();
+  const kind = String(data.get('kind') || 'appointment');
+  const day = String(data.get('day') || '');
+  const startAt = `${day}T${data.get('start')}:00+08:00`;
+  const endAt = `${day}T${data.get('end') || data.get('start')}:00+08:00`;
+  try {
+    if (!title) throw new Error('先写是什么事。');
+    if (!isTimestamp(startAt)) throw new Error('时间没填对。');
+    if (kind !== 'deadline' && !(Date.parse(endAt) > Date.parse(startAt))) throw new Error('结束要晚于开始。');
+    let next;
+    if (kind === 'appointment' || kind === 'temporary') next = addEvent(snapshot, { kind, title, start_at: startAt, end_at: endAt });
+    else if (kind === 'deadline') {
+      const est = Number(data.get('estimate')) || null;
+      next = addTask(snapshot, { title, deadline_at: startAt, estimate_minutes: est });
+    } else {
+      const minutes = Math.round((Date.parse(endAt) - Date.parse(startAt)) / 60000);
+      const made = addPersonalTask(snapshot, { title, estimate_minutes: minutes });
+      const created = made.tasks[made.tasks.length - 1];
+      next = updateTask(made, created.id, { earliest_start_at: startAt, deadline_at: endAt });
+    }
+    closePen();
+    commit(next);
+    tell(`「${title}」已落进时序山水。`);
+  } catch (error) { tell(error.message, 'warning'); }
+});
+
 function syncNavScrollSwitch() {
   const mode = SCROLL_PAGES.includes(xieyiState.mode) ? xieyiState.mode : 'gongbi';
   const wrap = document.querySelector('[data-tab-wrap="calendar"]');

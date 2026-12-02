@@ -286,6 +286,8 @@ test('1.26 exact solver: 画卷 offers 多方案对比 on demand and applies a w
   assert.equal(app.find('#calendarView .scroll-side').hidden, true);
   app.find('#calendarView [data-scroll-open]')?.click();
   await settle(1500);
+  app.find('.page-tabs a[data-tab="calendar"]').click();
+  await settle(80);
   app.find('#calendarView [data-cal-analyze]').click();
   assert.ok(app.find('#calendarView .scroll').classList.contains('is-analyzed'));
   assert.equal(app.find('#calendarView .scroll-side').hidden, false);
@@ -901,6 +903,9 @@ test('画卷 opens full-width by default, toggles 解析画卷, and scopes confl
   assert.equal(app.find('#conflictCount').textContent, '');
   assert.ok(app.find('#calendarView .scroll').classList.contains('is-solo'));
   assert.equal(app.find('#calendarView .scroll-side').hidden, true);
+  assert.equal(app.find('#calendarView .scroll [data-cal-analyze]'), null, 'no 解析画卷 on the scroll itself (.139)');
+  app.find('.page-tabs a[data-tab="calendar"]').click();
+  await settle(80);
   app.find('#calendarView [data-cal-analyze]').click();
   assert.equal(app.find('#calendarView .scroll-side').hidden, false);
   assert.match(app.find('#calendarView .scroll-side').textContent, /这一卷是干净的/);
@@ -909,9 +914,9 @@ test('画卷 opens full-width by default, toggles 解析画卷, and scopes confl
   await settle();
   assert.equal(app.find('#conflictCount').textContent, '1');
   assert.match(app.find('#calendarView .scroll-side').textContent, /突发压在底色上/);
-  // Toggle close returns to full-width solo mode
+  // 回到画卷 returns to the four-scroll overview, the one place 解析画卷 lives
   app.find('#calendarView [data-cal-analyze]').click();
-  assert.equal(app.find('#calendarView .scroll-side').hidden, true);
+  assert.ok(app.find('#calendarView .ov [data-cal-analyze]'));
 });
 
 test('submitting a notice clears hidden #noticeDate so subsequent relative reminders use real today', async t => {
@@ -1210,7 +1215,7 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   assert.equal(app.find('.xy-layout .xy-colophon'), null, '手札卷 has no left goal column any more');
   assert.equal(app.find('.xy-slot-cap'), null, 'no 有底色 · 余… badge on slot heads');
   assert.ok(app.find('.xy-layout .xy-grid'), 'xieyi grid rendered');
-  assert.ok(app.find('.xy-layout .xy-wave svg'), '七日烟波 drawn over the grid');
+  assert.equal(app.find('.xy-layout .xy-wave'), null, 'no 七日烟波 curve over the grid (.139)');
   assert.ok(app.window.localStorage.getItem('sixu.cover.seenDay'), 'saved once-per-day cover marker');
   assert.doesNotMatch(app.find('.xy-layout').textContent, /未定作息/);
 
@@ -1223,12 +1228,20 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   app.click('[data-scroll-open]');
   await settle(60);
 
-  // Reviewing the cover manually works anytime, and disappears when 解析画卷 is open
+  // Reviewing the cover manually works anytime, and disappears when 解析画卷 is open (entered from the overview)
+  assert.equal(app.find('.scroll [data-cal-analyze]'), null, 'no per-scroll 解析画卷 (.139)');
+  app.find('.page-tabs a[data-tab="calendar"]').click();
+  await settle(80);
   app.click('[data-cal-analyze]');
   await settle(40);
   assert.equal(app.find('[data-scroll-roll]'), null, '卷起画卷 hidden while 解析画卷 is open');
   app.click('[data-cal-analyze]');
   await settle(40);
+  assert.ok(app.find('#calendarView .ov'), '回到画卷 → the overview');
+  app.click('[data-ov-open="xieyi"]');
+  await settle(60);
+  app.find('[data-scroll-open]')?.click();
+  await settle(60);
   app.click('[data-scroll-roll]');
   await settle(60);
   assert.ok(app.find('.scroll.is-rolled.is-xieyi'), 'manual 卷起画卷 rolls back into cover');
@@ -1241,7 +1254,7 @@ test('book-flip 画卷 (时序 → 手札 → 行云), cover on every entry, 七
   assert.ok(app.find('.scroll.is-rolled.is-xingyun svg.xingyun'), '行云卷 has its own rolled cover');
   assert.match(app.find('.cover-head .cal-eyebrow').textContent, /^青云之志/);
   assert.match(app.find('.cal-folio-index').textContent, /第 4 \/ 4 页/);
-  assert.equal(app.window.SixuCalendarFlip.arrows().next, null, '行云卷 is the last page');
+  assert.equal(app.window.SixuCalendarFlip.arrows().next.route, 'focus', '行云卷 is the last scroll; its 下一页 leads on to 观澜 (.139)');
   assert.equal(app.window.SixuCalendarFlip.arrows().prev.label, '拾遗卷 · 备忘随记', '拾遗卷 is page 3');
   app.click('[data-scroll-open]');
   await settle(60);
@@ -1898,4 +1911,42 @@ test('案头伴读 classifies 落笔 / 点墨 / 拾遗 in task select with zero 
   assert.ok(options.includes('拾遗 · 去买胶卷'));
   assert.equal(options.filter(o => o.includes('健身')).length, 1, 'no duplicate todayNotes entry');
   assert.equal(options.some(o => o.startsWith('手卷 ·')), false, 'no legacy 手卷 label');
+});
+
+test('a click on 留白 in 时序山水 opens 落笔 at that time; an 约定 written there lands as an event (.139)', async t => {
+  const app = await boot(t);
+  app.click('[data-nav-scroll="gongbi"]');
+  await settle(80);
+  app.find('#calendarView [data-scroll-open]')?.click();
+  await settle(1500);
+  // the fixture's 留白 lies in the week of 2026-11-09; step back to it
+  for (let i = 0; i < 8 && !app.find('#calendarView .cal-free'); i += 1) { app.click('#calendarView [data-cal-week="-1"]'); await settle(120); }
+  const free = app.find('#calendarView .cal-free');
+  assert.ok(free, 'the week shows 留白');
+  free.dispatchEvent(new app.window.MouseEvent('click', { bubbles: true, clientY: 0 }));
+  await settle(20);
+  const form = app.find('#penStage [data-pen-form]');
+  assert.ok(form, '落笔 window opened');
+  assert.equal(form.querySelector('input[name="start"]').value.length, 5);
+  form.querySelector('input[name="title"]').value = '和导师面谈';
+  app.find('#penStage [data-pen-kind="appointment"]').click();
+  form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(80);
+  assert.equal(app.find('#penStage'), null, 'the window closes');
+  const event = app.stored().events.find(e => e.title === '和导师面谈');
+  assert.ok(event && event.kind === 'appointment' && Date.parse(event.end_at) - Date.parse(event.start_at) > 0, '约定 written with a start and an end');
+
+  for (const [kind, title] of [['task', '写实验报告'], ['deadline', '交作业']]) {
+    for (let i = 0; i < 20 && !app.find('#calendarView .cal-free'); i += 1) await settle(60);
+    app.find('#calendarView .cal-free').dispatchEvent(new app.window.MouseEvent('click', { bubbles: true, clientY: 0 }));
+    await settle(20);
+    app.find('#penStage input[name="title"]').value = title;
+    app.find(`#penStage [data-pen-kind="${kind}"]`).click();
+    app.find('#penStage [data-pen-form]').dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+    await settle(80);
+  }
+  const task = app.stored().tasks.find(x => x.title === '写实验报告');
+  assert.ok(task.estimate_minutes > 0 && task.earliest_start_at && task.deadline_at, '个人任务 is pinned into that span');
+  const due = app.stored().tasks.find(x => x.title === '交作业');
+  assert.ok(due.deadline_at && !due.earliest_start_at, '截止 is a moment');
 });

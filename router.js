@@ -105,9 +105,10 @@
   }
   window.SixuVeil = { intro: done => (veil && !calm.matches ? playIntro(done) : (done(), () => {})) };
 
-  // 作画 in painting order (研墨 → 铺纸 → 画卷); inside 画卷, arrows also flip 时序 ↔ 手札. 观澜 stands apart:
-  // it is reached from the header and has no side arrows.
-  const ORDER = ['import', 'time', 'calendar'];
+  // 作画 in painting order (研墨 → 铺纸 → 画卷 → 观澜); inside 画卷, arrows also flip the four scrolls, and the last
+  // scroll's 下一页 leads on to 观澜 (.139). Only 研墨 / 铺纸 / 画卷 turn like pages; 观澜 and 题跋 just appear.
+  const ORDER = ['import', 'time', 'calendar', 'focus'];
+  const TURNING = ['import', 'time', 'calendar'];
   const WORKBENCH = ['import', 'time', 'calendar', 'focus', 'agent'];
   const NAMES = { time: '铺纸', import: '研墨', calendar: '画卷', focus: '观澜', agent: '题跋' };
 
@@ -126,7 +127,7 @@
     } else if (ready && veil && !calm.matches && WORKBENCH.includes(from) && route === 'home') {
       pending = route;
       playRecede(() => { pending = null; show(route, options); });
-    } else if (ready && !calm.matches && from !== route && WORKBENCH.includes(from) && WORKBENCH.includes(route) && document.startViewTransition) {
+    } else if (ready && !calm.matches && from !== route && TURNING.includes(from) && TURNING.includes(route) && document.startViewTransition) {
       // 下一页: the page leaves to the left and the next comes in from the right; 上一页 mirrors it.
       // Only the latest turn may clear the direction, so a quick second turn keeps its own.
       const ticket = ++turn;
