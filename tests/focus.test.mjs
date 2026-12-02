@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   parseStateSentence, draftLabel, previewRequest, confirmRequest, replanRange, normalizeFocus, setMark, setCommonWindows, addStates,
-  pruneStates, daySegments, bandMarkup, bandUsed, replanMarkup, lockedRests, dayStartOf,
+  pruneStates, daySegments, bandMarkup, bandUsed, replanMarkup, lockedRests, dayStartOf, effectiveRhythm,
 } from '../focus.js';
 
 const fixtures = JSON.parse(readFileSync(new URL('../../campus-action-agent-back/examples/replan-fixtures.v1.json', import.meta.url), 'utf8')).fixtures;
@@ -159,4 +159,37 @@ test('compact hyphen ranges and 后天 work for disruptions and states without m
     assert.equal(parseStateSentence(text, NOW), null, text);
   }
   assert.equal(parseStateSentence('临时帮辅导员搬2-4箱东西', NOW)?.missing, '什么时候到什么时候');
+});
+
+test('effectiveRhythm is strictly opt-in: unconfigured defaults or daily_window never fabricate focus/low bands', () => {
+  const dailyWindow = Array.from({ length: 7 }, () => ({ start: '08:00', end: '23:00' }));
+  const bare = effectiveRhythm({
+    focus: normalizeFocus(null),
+    profile: { preferred_focus_slots: ['chen', 'bu'], rhythm_customized: false, constraints: '' },
+    snapshot: { daily_window: dailyWindow },
+    logs: [],
+    now: NOW,
+  });
+  assert.deepEqual(bare.focusWindows, []);
+  assert.deepEqual(bare.lowWindows, []);
+  assert.equal(bare.hasPersonalRhythm, false);
+
+  const customFocus = setCommonWindows(normalizeFocus(null), {
+    weekday: { start: '19:00', end: '21:00' },
+    low: { start: '13:30', end: '14:30' },
+  });
+  const optedIn = effectiveRhythm({ focus: customFocus, profile: { rhythm_customized: false, constraints: '' }, snapshot: { daily_window: dailyWindow }, logs: [], now: NOW });
+  assert.equal(optedIn.focusWindows.length, 1);
+  assert.equal(optedIn.lowWindows.length, 1);
+  assert.equal(optedIn.hasPersonalRhythm, true);
+
+  const slotOptedIn = effectiveRhythm({
+    focus: normalizeFocus(null),
+    profile: { preferred_focus_slots: ['mu'], rhythm_customized: true, constraints: '' },
+    snapshot: null,
+    logs: [],
+    now: NOW,
+  });
+  assert.equal(slotOptedIn.focusWindows.length, 1);
+  assert.equal(slotOptedIn.hasPersonalRhythm, true);
 });

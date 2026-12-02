@@ -33,7 +33,8 @@ export function createProfile() {
     primary_goals: [],
     interests: [],
     constraints: '',
-    preferred_focus_slots: ['chen', 'bu'],
+    preferred_focus_slots: [],
+    rhythm_customized: false,
     memory_facts: [],
     push_channel: { webhook_url: '', email_enabled: false },
     governance: defaultGovernance(),
@@ -53,9 +54,10 @@ export function normalizeProfile(raw) {
     base.interests = [...new Set(raw.interests.map(s => String(s || '').trim().slice(0, 40)).filter(Boolean))].slice(0, 12);
   }
   base.constraints = String(raw.constraints || '').trim().slice(0, 240);
+  base.rhythm_customized = Boolean(raw.rhythm_customized);
   if (Array.isArray(raw.preferred_focus_slots)) {
     const clean = raw.preferred_focus_slots.map(s => String(s)).filter(s => VALID_SLOTS.has(s));
-    if (clean.length) base.preferred_focus_slots = [...new Set(clean)];
+    base.preferred_focus_slots = [...new Set(clean)];
   }
   if (Array.isArray(raw.memory_facts)) {
     base.memory_facts = raw.memory_facts.slice(0, 40).map((f, idx) => {
@@ -624,17 +626,18 @@ export function sicePageMarkup({
   const wdWin = focus?.windows?.find(w => w.id === 'w-weekday') || null;
   const weWin = focus?.windows?.find(w => w.id === 'w-weekend') || null;
   const lwWin = focus?.lowWindows?.[0] || null;
-  const prefSlots = new Set(profile.preferred_focus_slots || ['chen', 'bu']);
+  const prefSlots = new Set(profile.rhythm_customized ? (profile.preferred_focus_slots || []) : []);
+  const hasSavedRhythm = Boolean(wdWin || weWin || lwWin || prefSlots.size || profile.constraints);
   const rhythmCard = `<section class="sc-card sc-rhythm" aria-label="作息与节律记忆">
     <div class="sc-rhythm-head">
       <div><p class="sc-sec-name">作 息</p><h3>记住你的作息与节律</h3></div>
       ${r.learned ? `<span class="sc-rhythm-pill">观澜实测 · ${escapeHTML(r.learned.shichen)}时（${escapeHTML(r.learned.start)}–${escapeHTML(r.learned.end)}）最入定</span>` : ''}
     </div>
-    <p class="sc-muted">这些节奏会自动同步给研墨建议、时序山水的暖光/灰雾、观澜的今日一线和题跋周报。</p>
+    <p class="sc-muted">选填，不设也完全不影响排期与画卷；若设置了，会同步给研墨建议、时序山水的暖光/灰雾、观澜的今日一线和题跋周报。</p>
     <ul class="sc-rhythm-summary">
-      <li><em>起居留白</em><strong>${escapeHTML(r.wakeSleepText || '尚未设固定起居（使用默认作息）')}</strong></li>
-      <li><em>常用专注</em><strong>${escapeHTML(r.focusSummary || '按偏好推算')}</strong>${r.focusInferred ? '<small>推断</small>' : '<small>自定</small>'}</li>
-      <li><em>易倦时段</em><strong>${escapeHTML(r.lowSummary || '13:15–14:15 参考')}</strong>${r.lowInferred ? '<small>参考</small>' : '<small>自定</small>'}</li>
+      <li><em>起居留白</em><strong>${escapeHTML(r.wakeSleepText || '未设（不影响使用）')}</strong></li>
+      <li><em>常用专注</em><strong>${escapeHTML(r.focusSummary || '未设')}</strong>${r.focusSummary ? (r.focusInferred ? '<small>推断</small>' : '<small>自定</small>') : ''}</li>
+      <li><em>易倦时段</em><strong>${escapeHTML(r.lowSummary || '未设')}</strong>${r.lowSummary ? '<small>自定</small>' : ''}</li>
     </ul>
     <form class="sc-rhythm-form" data-sice-rhythm-form>
       <div class="sc-rhythm-slots" role="group" aria-label="偏好的黄金时段">
@@ -647,7 +650,7 @@ export function sicePageMarkup({
         <label class="sc-rhythm-row"><span><input type="checkbox" name="low_on"${lwWin ? ' checked' : ''}>易倦时段</span><input type="time" name="low_start" value="${escapeHTML(lwWin?.start || '13:30')}"><i>–</i><input type="time" name="low_end" value="${escapeHTML(lwWin?.end || '14:30')}"></label>
       </div>
       <label class="sc-rhythm-constraints">作息底线与避开时段<input name="constraints" type="text" maxlength="240" value="${escapeHTML(profile.constraints)}" placeholder="如：23:30 必睡，周三晚不开新坑"></label>
-      <div class="sc-form-foot"><a class="text-button" href="#/time">去铺纸改课表与起居</a><button type="submit" class="primary-button">记住作息</button></div>
+      <div class="sc-form-foot"><a class="text-button" href="#/time">去铺纸改课表与起居</a>${hasSavedRhythm ? '<button type="button" class="text-button" data-sice-rhythm-clear>清空作息记忆</button>' : ''}<button type="submit" class="primary-button">记住作息</button></div>
     </form>
   </section>`;
 

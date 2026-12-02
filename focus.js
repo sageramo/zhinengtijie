@@ -146,25 +146,24 @@ export function effectiveRhythm({ focus = emptyFocus(), profile = null, snapshot
     focusWindows = [{ id: 'w-learned', weekdays: [1, 2, 3, 4, 5, 6, 7], start: learned.start, end: learned.end, source: `观澜实测宜静${learned.shichen}时`, inferred: true }];
     focusInferred = true;
   } else {
-    const slots = Array.isArray(profile?.preferred_focus_slots) && profile.preferred_focus_slots.length ? profile.preferred_focus_slots : [];
-    focusWindows = slots.filter(s => SLOT_CLOCKS[s]).slice(0, 2).map(s => ({
-      id: `w-slot-${s}`,
-      weekdays: [1, 2, 3, 4, 5, 6, 7],
-      start: SLOT_CLOCKS[s].start,
-      end: SLOT_CLOCKS[s].end,
-      source: `作息偏好（${SLOT_CLOCKS[s].name}）`,
-      inferred: true,
-    }));
-    focusInferred = focusWindows.length > 0;
+    focusWindows = [];
+    if (profile?.rhythm_customized && Array.isArray(profile?.preferred_focus_slots) && profile.preferred_focus_slots.length) {
+      focusWindows = profile.preferred_focus_slots.filter(s => SLOT_CLOCKS[s]).slice(0, 2).map(s => ({
+        id: `w-slot-${s}`,
+        weekdays: [1, 2, 3, 4, 5, 6, 7],
+        start: SLOT_CLOCKS[s].start,
+        end: SLOT_CLOCKS[s].end,
+        source: `作息偏好（${SLOT_CLOCKS[s].name}）`,
+        inferred: true,
+      }));
+      focusInferred = focusWindows.length > 0;
+    }
   }
 
   let lowWindows = [];
-  let lowInferred = false;
+  const lowInferred = false;
   if (focus?.lowWindows?.length) {
     lowWindows = focus.lowWindows.map(w => ({ ...w, source: w.label || '常易疲惫时段', inferred: false }));
-  } else if (snapshot?.daily_window || profile?.constraints || focusWindows.length) {
-    lowWindows = [{ id: 'lw-noon', weekdays: [1, 2, 3, 4, 5, 6, 7], start: '13:15', end: '14:15', source: '午后轻倦参考（可在题跋调整）', inferred: true }];
-    lowInferred = true;
   }
 
   let wakeSleepText = '';
@@ -184,6 +183,7 @@ export function effectiveRhythm({ focus = emptyFocus(), profile = null, snapshot
   const lowSummary = lowWindows.length
     ? lowWindows.map(w => `${w.start}–${w.end}`).join(' / ')
     : '';
+  const constraints = String(profile?.constraints || '').trim();
   return {
     focusWindows,
     lowWindows,
@@ -193,7 +193,8 @@ export function effectiveRhythm({ focus = emptyFocus(), profile = null, snapshot
     wakeSleepText,
     focusSummary,
     lowSummary,
-    constraints: String(profile?.constraints || '').trim(),
+    constraints,
+    hasPersonalRhythm: Boolean(focusWindows.length || lowWindows.length || constraints),
   };
 }
 export function addStates(focus, states) {

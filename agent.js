@@ -390,6 +390,7 @@ function renderInkRhythmBar() {
   const box = $('inkRhythmBar');
   if (!box) return;
   const r = currentRhythm();
+  if (!r.hasPersonalRhythm) { box.hidden = true; box.innerHTML = ''; return; }
   const parts = [];
   if (r.wakeSleepText) parts.push(`<span><b>起居</b>${escapeHTML(r.wakeSleepText)}</span>`);
   if (r.focusSummary) parts.push(`<span><b>专注</b>${escapeHTML(r.focusSummary)}</span>`);
@@ -397,7 +398,7 @@ function renderInkRhythmBar() {
   if (r.constraints) parts.push(`<span><b>约束</b>${escapeHTML(r.constraints)}</span>`);
   if (!parts.length) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
-  box.innerHTML = `<em class="ink-rhythm-tag">记住的作息</em><div class="ink-rhythm-items">${parts.join('')}</div><a class="ink-rhythm-edit" href="#/agent">去题跋调整</a>`;
+  box.innerHTML = `<em class="ink-rhythm-tag">记住的作息</em><div class="ink-rhythm-items">${parts.join('')}</div>`;
 }
 function renderFocusPage() {
   const view = $('focusView');
@@ -616,7 +617,19 @@ async function computeCalendar() {
 let scrollOverview = false;
 function overviewArts(nowMs) {
   const startMs = shownWeek();
-  const weekItems = calendarResult ? calendarItems(calendarResult).filter(item => item.end >= startMs && item.start < startMs + 7 * DAY) : [];
+  const endMs = startMs + 7 * DAY;
+  const hiddenDeadlineIds = lightDeadlineIds();
+  const isLine = item => item.type === 'deadline' || item.type === 'marker';
+  const weekItems = calendarResult
+    ? calendarItems(calendarResult, startMs)
+        .filter(item => (isLine(item) ? item.start >= startMs && item.start < endMs : item.end > startMs && item.start < endMs))
+        .filter(item => !(item.type === 'deadline' && hiddenDeadlineIds.has(item.id)))
+    : [];
+  const weekConflicts = calendarResult ? visibleConflicts(conflictsInWeek(calendarResult.conflicts || [], startMs), hiddenDeadlineIds) : [];
+  const pending = replanState && !replanState.applied ? replanState.draft : null;
+  const rhythm = currentRhythm(nowMs);
+  const showBand = bandUsed(focusSettings, snapshot, pending, rhythm);
+  const energy = showBand ? Array.from({ length: 7 }, (_, index) => daySegments(focusSettings, snapshot, startMs + index * DAY, pending, rhythm)).flat() : [];
   const week = weekDayItems(snapshot, xieyiState, startMs);
   const dayNotes = Array.from(week.byDay.values()).map(map => Array.from(map.entries()).flatMap(([slot, list]) => list.map(entry => ({ slot, done: entry.done }))));
   const notesCount = dayNotes.reduce((sum, list) => sum + list.length, 0);
@@ -626,7 +639,7 @@ function overviewArts(nowMs) {
   const memo = (xieyiState.wishes || []).filter(w => w.status === 'open').length + week.pendingTasks.length;
   return {
     arts: {
-      gongbi: shanshuiMarkup({ items: weekItems, start: startMs, now: nowMs, id: 'ov-ss' }), // 没算出本周也画远山，不留白板
+      gongbi: shanshuiMarkup({ items: weekItems, start: startMs, now: nowMs, conflicts: calendarResult ? weekConflicts : [], energy, id: 'ov-ss' }), // 与时序山水封面同源过滤，连焦点与隐去待办都一致
       xieyi: xieyiShanshuiMarkup({ state: xieyiState, snapshot, start: startMs, now: nowMs, id: 'ov-xy', weekGoals, dayNotes }),
       xingyun: xingyunSceneMarkup({ state: xieyiState, start: startMs, now: nowMs, id: 'ov-yun' }),
       woyou: woyouSceneMarkup({ state: xieyiState, max: 8, todos: week.pendingTasks }),
@@ -637,7 +650,7 @@ function overviewArts(nowMs) {
       xingyun: xingyunCoverMeta(xieyiState, startMs) || '还没立志',
       woyou: memo ? `${memo} 条待定` : '还空着',
     },
-    conflicts: calendarResult ? conflictsInWeek(calendarResult.conflicts || [], startMs).length : 0,
+    conflicts: weekConflicts.length,
   };
 }
 function openScrollOverview() {
@@ -686,7 +699,7 @@ function renderCalendar() {
   const xieyiCoverMeta = xieyiCount ? `${xieyiCount} 笔手札` : '';
   const hiddenDeadlineIds = lightDeadlineIds();
   const rhythmStrip = (rhythm.focusSummary || rhythm.lowSummary)
-    ? `<div class="cal-rhythm-strip"><span>已记住作息：${[rhythm.focusSummary ? `专注 ${escapeHTML(rhythm.focusSummary)}` : '', rhythm.lowSummary ? `易倦 ${escapeHTML(rhythm.lowSummary)}` : ''].filter(Boolean).join(' · ')}</span><a href="#/agent">去题跋调整</a></div>`
+    ? `<div class="cal-rhythm-strip"><span>已记住作息：${[rhythm.focusSummary ? `专注 ${escapeHTML(rhythm.focusSummary)}` : '', rhythm.lowSummary ? `易倦 ${escapeHTML(rhythm.lowSummary)}` : ''].filter(Boolean).join(' · ')}</span></div>`
     : '';
   $('calendarView').innerHTML = calendarMarkup({ result: calendarResult, start: startMs, now: nowMs, loading: calendarLoading && !calendarResult, error: calendarError, undo: strategyUndo?.replan ? '' : strategyUndo?.label || '', note: strategyUndo?.note || '', changes: strategyUndo?.changes || [], focus: calendarFocus, plans: solveState, weighs, rolled, unrolling: Boolean(unrollTimer), fresh: !coverPaintedByMode[xieyiState.mode], analyzed: calendarAnalyzed, curveOpen: false, futureRef, listView: calendarListView,
     scrollMode: xieyiState.mode,
@@ -5249,6 +5262,19 @@ $('siceView')?.addEventListener('click', async event => {
       tell('已忽略这条待收机会。');
     }
   }
+  if (event.target.closest('[data-sice-rhythm-clear]')) {
+    const nextFocus = setCommonWindows(focusSettings, { weekday: null, weekend: null, low: null });
+    userProfile = normalizeProfile({ ...userProfile, preferred_focus_slots: [], rhythm_customized: false, constraints: '' });
+    writeProfile(storage, userProfile);
+    saveFocus(nextFocus);
+    renderInkRhythmBar();
+    renderSicePage();
+    if (authSession?.token) {
+      request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
+      syncWorkspaceToCloud({ strategy: 'strict', silent: true }).catch(() => {});
+    }
+    tell('已清空个人作息记忆，不设也不影响排期与画卷。');
+  }
 });
 
 $('siceView')?.addEventListener('submit', async event => {
@@ -5269,7 +5295,8 @@ $('siceView')?.addEventListener('submit', async event => {
       const constraints = String(data.get('constraints') || '').trim();
       userProfile = normalizeProfile({
         ...userProfile,
-        ...(slots.length ? { preferred_focus_slots: slots } : {}),
+        preferred_focus_slots: slots,
+        rhythm_customized: slots.length > 0,
         constraints,
       });
       writeProfile(storage, userProfile);
@@ -5280,7 +5307,8 @@ $('siceView')?.addEventListener('submit', async event => {
         request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
         syncWorkspaceToCloud({ strategy: 'strict', silent: true }).catch(() => {});
       }
-      tell('已记住你的作息与节律，研墨、画卷、观澜与题跋已同步更新。');
+      const keptAny = Boolean(nextFocus.windows.length || (nextFocus.lowWindows || []).length || slots.length || constraints);
+      tell(keptAny ? '已记住你的作息与节律，研墨、画卷、观澜与题跋已同步更新。' : '已清空作息节律记忆，不设也不影响排期与画卷。');
     } catch (err) {
       tell(err.message || '作息时间范围填写有误，结束需晚于开始。', 'warning');
     }

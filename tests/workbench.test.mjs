@@ -1960,3 +1960,35 @@ test('a click on 留白 in 时序山水 opens 落笔 at that time; an 约定 wri
   const due = app.stored().tasks.find(x => x.title === '交作业');
   assert.ok(due.deadline_at && !due.earliest_start_at, '截止 is a moment');
 });
+
+test('四卷总览与时序山水封面同源、无多余「去题跋调整」且作息选填默认隐藏', async t => {
+  const hiddenSnap = addTask(createTimeSnapshot({ referenceTime: new Date().toISOString() }), {
+    title: '轻待办隐星',
+    layer: 'personal',
+    deadline_at: `${new Date().toISOString().slice(0, 10)}T20:00:00+08:00`,
+  });
+  const app = await boot(t, { initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(hiddenSnap) } });
+  // By default without saving focus/constraints, 研墨 hides the rhythm bar.
+  assert.equal(app.find('#inkRhythmBar').hidden, true);
+
+  // Set custom focus window + constraint on 题跋 -> appears in 研墨 & 时序山水 without 去题跋调整 links.
+  app.click('[data-tab="agent"]');
+  await settle(60);
+  const form = app.find('[data-sice-rhythm-form]');
+  form.querySelector('input[name="wd_on"]').checked = true;
+  form.querySelector('input[name="constraints"]').value = '23:30 必睡';
+  form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(80);
+  assert.equal(app.find('#inkRhythmBar').hidden, false);
+  assert.doesNotMatch(app.find('#inkRhythmBar').textContent, /去题跋调整/);
+
+  app.click('[data-tab="calendar"]');
+  await settle(80);
+  const ovCardHtml = app.find('#calendarView .ov-card.is-gongbi').innerHTML;
+  app.click('#calendarView [data-ov-open="gongbi"]');
+  await settle(80);
+  const coverHtml = app.find('#calendarView .scroll-cover').innerHTML;
+  assert.equal((ovCardHtml.match(/class="ss-star"/g) || []).length, (coverHtml.match(/class="ss-star"/g) || []).length, '总览与真实封面的金星截止一致');
+  assert.equal((ovCardHtml.match(/class="ss-glow"/g) || []).length > 0, (coverHtml.match(/class="ss-glow"/g) || []).length > 0, '总览与真实封面的暖光焦点一致');
+  assert.doesNotMatch(app.find('#calendarView .cal-rhythm-strip').textContent, /去题跋调整/);
+});
