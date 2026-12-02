@@ -33,6 +33,9 @@ function mergeRecord(local, server) {
       out[key] = merged;
     } else if (key === 'slots' && localValue && serverValue && typeof localValue === 'object' && typeof serverValue === 'object' && !Array.isArray(localValue)) {
       out[key] = { ...serverValue, ...localValue };
+    } else if (key === 'wishOrder' && Array.isArray(localValue) && Array.isArray(serverValue)) {
+      const seen = new Set(localValue);
+      out[key] = [...localValue, ...serverValue.filter(id => id && !seen.has(id))];
     }
   }
   return { value: out, added };

@@ -95,8 +95,8 @@ function energyMarks(energy, start, near) {
     const x = G.left + index * G.step;
     const ridge = near(x);
     let out = '';
-    if (day.focus > 0) out += `<ellipse class="ss-glow" cx="${fixed(x)}" cy="${fixed(ridge - 18)}" rx="${fixed(46 + Math.min(day.focus, 6) * 9)}" ry="${fixed(30 + Math.min(day.focus, 6) * 4)}"/>`;
-    if (day.low > 0) out += `<ellipse class="ss-haze" cx="${fixed(x)}" cy="${fixed(ridge + 10)}" rx="${fixed(60 + Math.min(day.low, 6) * 8)}" ry="34"/>`;
+    if (day.focus > 0) out += `<ellipse class="ss-glow" cx="${fixed(x)}" cy="${fixed(ridge - 22)}" rx="${fixed(54 + Math.min(day.focus, 6) * 10)}" ry="${fixed(36 + Math.min(day.focus, 6) * 5)}"/>`;
+    if (day.low > 0) out += `<ellipse class="ss-haze" cx="${fixed(x)}" cy="${fixed(ridge + 6)}" rx="${fixed(64 + Math.min(day.low, 6) * 8)}" ry="38"/>`;
     if (day.rest > 0) out += `<ellipse class="ss-rest" cx="${fixed(x)}" cy="${fixed(Math.min(H - 70, ridge + 70))}" rx="${fixed(40 + Math.min(day.rest, 4) * 10)}" ry="14"/>`;
     return out;
   }).join('');
@@ -149,8 +149,8 @@ export function shanshuiMarkup({ items, start, now, conflicts = [], energy = [],
       <filter id="${id}-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .42  0 0 0 0 .38  0 0 0 0 .32  0 0 0 .05 0"/></filter>
       <filter id="${id}-brush" x="-5%" y="-10%" width="110%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".018 .06" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter>
       <filter id="${id}-haze" x="-5%" y="-10%" width="110%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".014 .05" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="12"/><feGaussianBlur stdDeviation="1.6"/></filter>
-      <radialGradient id="${id}-sun"><stop offset="0" stop-color="#f6dfa8" stop-opacity=".75"/><stop offset=".55" stop-color="#f3d699" stop-opacity=".28"/><stop offset="1" stop-color="#f3d699" stop-opacity="0"/></radialGradient>
-      <radialGradient id="${id}-grey"><stop offset="0" stop-color="#8e969c" stop-opacity=".55"/><stop offset="1" stop-color="#8e969c" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${id}-sun"><stop offset="0" stop-color="#f5c66c" stop-opacity=".92"/><stop offset=".5" stop-color="#f2c46d" stop-opacity=".5"/><stop offset="1" stop-color="#f3d699" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${id}-grey"><stop offset="0" stop-color="#607182" stop-opacity=".75"/><stop offset=".6" stop-color="#7c8b99" stop-opacity=".4"/><stop offset="1" stop-color="#8e969c" stop-opacity="0"/></radialGradient>
       <filter id="${id}-mist" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="9"/></filter>
       <filter id="${id}-bleed" x="-60%" y="-60%" width="220%" height="220%"><feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="18"/><feGaussianBlur stdDeviation="2.5"/></filter>
     </defs>
@@ -309,9 +309,6 @@ export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = '
     : '';
 
   // 手札烟水 speaks only of the week's 手札; goals live on their own page.
-  const noteCount = days.reduce((sum, d) => sum + d.notes.length, 0);
-  const goalText = noteCount ? `四时轻记 · 本周 ${noteCount} 笔` : '四时清闲 · 随意落笔';
-  const inscription = `<text x="${XL - 20}" y="54" class="xy-inscribe">${escapeXML(goalText.slice(0, 38))}</text>`;
   const labels = NAMES.map((name, index) => `<text x="${fixed(XL + index * XS)}" y="${H - 12}" class="ss-day xy-day-lbl${index === today ? ' is-today' : ''}">${name}</text>`).join('');
   const summary = `手札烟水：${days.map((d, index) => `周${NAMES[index]}${d.notes.length}笔`).join('，')}。`;
 
@@ -331,7 +328,6 @@ export function xieyiShanshuiMarkup({ state, snapshot = null, start, now, id = '
     ${moon}
     ${groves}
     ${skiff}
-    ${inscription}
     <g class="ss-seal is-xieyi" transform="translate(${W - 58} 26)"><rect width="30" height="44" rx="3"/><text x="15" y="19">手</text><text x="15" y="37">札</text></g>
     ${labels}
   </svg>`;

@@ -153,6 +153,7 @@ test('parseRoughSchedule turns 研墨 natural-language slot requests into slotte
 test('研墨 default mode knows 点墨: goals go to 青云之志, untimed 待办 to 手札烟水, anything dated stays 落笔 (.118)', async () => {
   const { parseGoalIntent, parseTodoIntent, parseChatAction } = await import('../chat-actions.js');
   assert.deepEqual(parseGoalIntent('这学期要把六级过了'), { kind: 'goal', horizon: 'term', title: '过六级' });
+  assert.deepEqual(parseGoalIntent('这学期把六级过了'), { kind: 'goal', horizon: 'term', title: '过六级' });
   assert.deepEqual(parseGoalIntent('本月目标：读完三篇具身智能论文'), { kind: 'goal', horizon: 'month', title: '读完三篇具身智能论文' });
   assert.equal(parseGoalIntent('这周要把实验报告写完').horizon, 'week');
   assert.equal(parseGoalIntent('我的目标是保研').horizon, 'term');

@@ -106,14 +106,14 @@ export function itemTier(item, kind = 'task') {
   if (kind === 'event' || item.deadline_at === undefined) {
     return item.start_at && item.end_at ? 'timed' : 'pending';
   }
-  if (!item.deadline_at && !item.earliest_start_at) return 'pending';
+  if (!item.deadline_at && !item.earliest_start_at) return isPersonalTask(item) ? 'pending' : 'deadline';
   if (hasTaskClock(item)) return 'timed';
   if (isPersonalTask(item) && item.estimate_minutes === null) return 'day';
   return 'deadline';
 }
 
 export function createXieyiState() {
-  return { version: 2, mode: 'gongbi', goalTab: 'week', goals: [], slots: {}, notes: [], logs: [], wishes: [] };
+  return { version: 2, mode: 'gongbi', goalTab: 'week', goals: [], slots: {}, notes: [], logs: [], wishes: [], wishOrder: [] };
 }
 
 export function normalizeXieyiState(raw) {
@@ -156,6 +156,13 @@ export function normalizeXieyiState(raw) {
       }));
   }
   base.wishes = normalizeWishes(raw.wishes); // 卧游 · 心向往之（.122）
+  if (Array.isArray(raw.wishOrder)) {
+    const seenIds = new Set();
+    base.wishOrder = raw.wishOrder
+      .map(id => String(id || '').trim())
+      .filter(id => id && !seenIds.has(id) && (seenIds.add(id), true))
+      .slice(0, 400);
+  }
   if (Array.isArray(raw.logs)) {
     base.logs = raw.logs
       .filter(l => l && (l.kind === 'study' || l.kind === 'leisure') && Number.isFinite(Number(l.minutes)) && Number(l.minutes) >= 1 && DATE_RE.test(l.date || ''))
@@ -846,13 +853,23 @@ function censerMarkup(state, start, now) {
   </figure>`;
 }
 
-/** 今日一线：06:00–24:00，灰是课与约定，青是排好的落笔，朱是今天焚过的香，一道细线是此刻。 */
-function todayLineMarkup(state, dayItems, now) {
+/** 今日一线：06:00–24:00，灰是课与约定，青是排好的落笔，暖金/灰雾底带是记住的专注/易倦作息，朱是今天焚过的香，一道细线是此刻。 */
+function todayLineMarkup(state, dayItems, now, rhythm = null) {
   const dayStart = Date.parse(`${dateStr(now)}T00:00:00+08:00`);
   const from = dayStart + 6 * 3600000;
   const to = dayStart + DAY;
   const pct = ms => `${(((Math.min(to, Math.max(from, ms)) - from) / (to - from)) * 100).toFixed(2)}%`;
   const width = (a, b) => `${(((Math.min(to, b) - Math.max(from, a)) / (to - from)) * 100).toFixed(2)}%`;
+  const clockMs = hhmm => {
+    const [hh, mm] = String(hhmm || '').split(':').map(Number);
+    return Number.isFinite(hh) && Number.isFinite(mm) ? dayStart + (hh * 60 + mm) * 60000 : NaN;
+  };
+  const wd = ((new Date(dayStart + BEIJING).getUTCDay() + 6) % 7) + 1;
+  const rhythmBands = [
+    ...(rhythm?.focusWindows || []).filter(w => !w.weekdays || w.weekdays.includes(wd)).map(w => ({ kind: 'focus', s: clockMs(w.start), e: clockMs(w.end), label: `专注 ${w.start}–${w.end}（${w.source || '已记住的作息'}）` })),
+    ...(rhythm?.lowWindows || []).filter(w => !w.weekdays || w.weekdays.includes(wd)).map(w => ({ kind: 'low', s: clockMs(w.start), e: clockMs(w.end), label: `易倦 ${w.start}–${w.end}（${w.source || '已记住的作息'}）` })),
+  ].filter(seg => Number.isFinite(seg.s) && Number.isFinite(seg.e) && seg.e > from && seg.s < to)
+    .map(seg => `<i class="gl-line-rhythm is-${seg.kind}" style="left:${pct(seg.s)};width:${width(seg.s, seg.e)}" title="${escapeHTML(seg.label)}"></i>`).join('');
   const blocks = (dayItems || []).filter(it => ['routine', 'appointment', 'temporary', 'work'].includes(it.type) && it.end > from && it.start < to)
     .map(it => `<i class="gl-line-block is-${it.type === 'work' ? 'work' : 'fixed'}" style="left:${pct(it.start)};width:${width(it.start, it.end)}" title="${escapeHTML(`${it.title} ${clockOf(it.start)}–${clockOf(it.end)}`)}"></i>`).join('');
   const todayYmd = dateStr(now);
@@ -862,16 +879,17 @@ function todayLineMarkup(state, dayItems, now) {
   const ticks = [6, 9, 12, 15, 18, 21, 24].map(h => `<span style="left:${(((h - 6) / 18) * 100).toFixed(2)}%">${h === 24 ? '24' : String(h).padStart(2, '0')}</span>`).join('');
   const nowMark = now >= from && now < to ? `<i class="gl-line-now" style="left:${pct(now)}"><b>${clockOf(now)}</b></i>` : '';
   const focused = spans.reduce((a, sp) => a + sp.minutes, 0);
+  const hasRhythm = Boolean(rhythmBands);
   return `<section class="gx-card gl-today" aria-label="今日一线">
     <header class="gx-card-head"><div><p class="gl-eyebrow">今 日 一 线</p><h3>${focused ? `今天已专注 ${minutesLabel(focused)}` : '今天还没焚香'}</h3></div>
-      <ul class="gl-legend"><li class="is-fixed">课与约定</li><li class="is-work">排好的落笔</li><li class="is-incense">焚过的香</li></ul></header>
-    <div class="gl-line"><div class="gl-line-track">${blocks}${incense}${nowMark}</div><div class="gl-line-ticks">${ticks}</div></div>
+      <ul class="gl-legend"><li class="is-fixed">课与约定</li><li class="is-work">排好的落笔</li><li class="is-incense">焚过的香</li>${hasRhythm ? '<li class="is-rfocus">记住的专注</li><li class="is-rlow">易倦参考</li>' : ''}</ul></header>
+    <div class="gl-line"><div class="gl-line-track">${rhythmBands}${blocks}${incense}${nowMark}</div><div class="gl-line-ticks">${ticks}</div></div>
     ${dayItems ? '' : '<p class="gl-line-note">连上计算服务后，这里会把今天的课与落笔一并画出。</p>'}
   </section>`;
 }
 
-/** 宜静时辰：近 28 天伴读收的香，按十二时辰累计；最长的那一格就是你最容易入定的时辰。 */
-function hoursMarkup(state, now) {
+/** 宜静时辰：近 28 天伴读收的香，按十二时辰累计；最长的那一格就是你最容易入定的时辰，支持一键同步为常用专注时段。 */
+function hoursMarkup(state, now, rhythm = null) {
   const since = now - 28 * DAY;
   const bins = Array(12).fill(0);
   let total = 0;
@@ -887,15 +905,21 @@ function hoursMarkup(state, now) {
   const max = Math.max(1, ...order.map(i => bins[i]));
   const best = order.reduce((b, i) => (bins[i] > bins[b] ? i : b), order[0]);
   const range = i => { const s = (i * 2 + 23) % 24; return `${s}–${(s + 2) % 24 || 24} 时`; };
+  const sH = (best * 2 + 23) % 24;
+  const eH = (sH + 2) % 24 || 24;
+  const adoptSpan = `${String(sH).padStart(2, '0')}:00-${eH === 24 ? '23:59' : `${String(eH).padStart(2, '0')}:00`}`;
+  const rememberLine = rhythm?.focusSummary
+    ? `当前记住的专注：${rhythm.focusSummary}${rhythm.lowSummary ? ` · 易倦：${rhythm.lowSummary}` : ''}`
+    : '';
   const bars = order.map(i => `<li class="${i === best && total ? 'is-best' : ''}" title="${SHICHEN[i]}时（${range(i)}）· ${minutesLabel(bins[i])}"><i style="height:${Math.max(4, (bins[i] / max) * 100).toFixed(0)}%"></i><span>${SHICHEN[i]}</span></li>`).join('');
   return `<section class="gx-card gl-hours" aria-label="宜静时辰">
-    <header class="gx-card-head"><div><p class="gl-eyebrow">宜 静 时 辰</p><h3>${total >= 60 ? `你在${SHICHEN[best]}时（${range(best)}）最容易入定` : '焚满一小时，便看得出你的时辰'}</h3></div></header>
+    <header class="gx-card-head"><div><p class="gl-eyebrow">宜 静 时 辰</p><h3>${total >= 60 ? `你在${SHICHEN[best]}时（${range(best)}）最容易入定` : '焚满一小时，便看得出你的时辰'}</h3></div>${total >= 60 ? `<button type="button" class="gl-adopt-rhythm" data-gl-adopt-rhythm="${adoptSpan}">将${SHICHEN[best]}时记住为常用专注</button>` : ''}</header>
     <ol class="gl-hours-bars">${bars}</ol>
-    <p class="gl-hours-note">按近四周收的香统计${total ? `，共 ${minutesLabel(total)}` : ''}；手记的学休没有时刻，不计入。${total >= 60 ? `排要紧的事时，尽量放进${SHICHEN[best]}时。` : ''}</p>
+    <p class="gl-hours-note">按近四周收的香统计${total ? `，共 ${minutesLabel(total)}` : ''}；手记的学休没有时刻，不计入。${total >= 60 ? `排要紧的事时，尽量放进${SHICHEN[best]}时。` : ''}${rememberLine ? ` ${escapeHTML(rememberLine)}。` : ''}</p>
   </section>`;
 }
 
-export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day', sceneSrc = '', snapshot = null, suggestion = null, dayItems = null, taskChoices = [], selectedTask = '' } = {}) {
+export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day', sceneSrc = '', snapshot = null, suggestion = null, dayItems = null, taskChoices = [], selectedTask = '', rhythm = null } = {}) {
   const start = weekStart;
   const daily = weekDaily(state, start);
   const last = weekDaily(state, start - 7 * DAY);
@@ -1075,8 +1099,8 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
     </section>
     ${desk}
     <div class="gx-row is-day">
-      ${todayLineMarkup(state, dayItems, now)}
-      ${hoursMarkup(state, now)}
+      ${todayLineMarkup(state, dayItems, now, rhythm)}
+      ${hoursMarkup(state, now, rhythm)}
     </div>
     <div class="gx-row is-act">
       <section class="gx-card gl-trend" aria-label="四周墨痕">
@@ -1085,6 +1109,10 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
       </section>
     </div>
     ${journal}
+    <a class="gl-next-tiba" href="#/agent">
+      <span class="gl-next-tiba-main"><strong>题跋 · 复盘与提醒</strong><span>查看近四周预估校准、记住的作息节律与周报复盘</span></span>
+      <span class="gl-next-tiba-go" aria-hidden="true">前往题跋 →</span>
+    </a>
   </div>`;
 }
 

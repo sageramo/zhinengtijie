@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addWish, inferWishKind, normalizeWishes, relatedWishes, relatedTurnMarkup, woyouBoardMarkup } from '../woyou.js';
+import { addWish, inferWishKind, normalizeWishes, relatedWishes, relatedTurnMarkup, reorderWishes, woyouBoardMarkup } from '../woyou.js';
 
 test('卧游 sorts a line into a kind by itself (灵感 before 作业, 比赛, 课程, 项目, 去处)', () => {
   assert.equal(inferWishKind('论文灵感：用图神经网络做群体协同'), 'note');
@@ -60,4 +60,23 @@ test('the 卧游 cover hangs one vertical slip per wish, seals the settled ones,
   const many = Array.from({ length: 20 }, (_, i) => ({ id: `w${i}`, title: `心愿${i}`, kind: 'other' }));
   assert.match(woyouSceneMarkup({ state: { wishes: many } }), /另有 6 纸/);
   assert.match(woyouSceneMarkup({ state: { wishes: [] } }), /没定哪天的事先挂在这里/);
+});
+
+test('reorderWishes updates wishOrder and woyouBoardMarkup preserves dragged order', () => {
+  const wishes = normalizeWishes([
+    { id: 'w1', title: '第一件', kind: 'homework', status: 'open' },
+    { id: 'w2', title: '第二件', kind: 'project', status: 'open' },
+    { id: 'w3', title: '第三件', kind: 'contest', status: 'open' },
+  ]);
+  // Visual render order puts newest first (w3, w2, w1). Moving w1 onto w3 places w1 first.
+  const reordered = reorderWishes({ wishes, goals: [], wishOrder: [] }, 'w1', 'w3');
+  assert.deepEqual(reordered.wishOrder, ['w1', 'w3', 'w2']);
+  const movedSecondFirst = reorderWishes(reordered, 'w2', 'w1');
+  assert.deepEqual(movedSecondFirst.wishOrder, ['w2', 'w1', 'w3']);
+  const html = woyouBoardMarkup({ state: movedSecondFirst, snapshot: { tasks: [] } });
+  assert.match(html, /draggable="true" data-wy-drag-id="w2"/);
+  const idxW2 = html.indexOf('data-wy-drag-id="w2"');
+  const idxW1 = html.indexOf('data-wy-drag-id="w1"');
+  const idxW3 = html.indexOf('data-wy-drag-id="w3"');
+  assert.ok(idxW2 < idxW1 && idxW1 < idxW3, 'cards render in custom dragged order');
 });

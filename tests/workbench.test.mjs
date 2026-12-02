@@ -163,7 +163,7 @@ test('tabs run 研墨 → 铺纸 → 画卷 → 观澜 → 题跋 (笔墨 entry 
   assert.equal(app.find('.brand-lockup').getAttribute('href'), '#/');
   assert.ok(app.find('.page-tabs #zuohuaTab'), '作画 heads the three steps like 观澜 and 题跋');
   assert.deepEqual(app.all('.next-step').map(link => link.getAttribute('href')).sort(), ['#/calendar', '#/calendar', '#/time']);
-  assert.deepEqual(app.all('.feature-card').map(card => card.getAttribute('href')), ['#/import', '#/time', '#/calendar']);
+  assert.deepEqual(app.all('.feature-card').map(card => card.getAttribute('href')), ['#/import', '#/calendar', '#/focus', '#/agent']);
   assert.equal(app.find('.hero-actions .cta').getAttribute('href'), '#/import');
 });
 
@@ -1710,9 +1710,10 @@ test('研墨 default mode: a goal sentence lands in 青云之志 and a 记一下
   await settle(120);
   const todo = app.stored().tasks.find(task => task.title === '买牙膏');
   assert.ok(todo, 'saved as a task');
-  assert.equal(todo.deadline_at, null);
+  assert.ok(todo.earliest_start_at && todo.deadline_at, 'routed to 手札烟水 today rather than 草堂拾遗');
   assert.equal(todo.estimate_minutes, null);
-  assert.doesNotMatch(app.find('#todoList').textContent, /买牙膏/, 'undated: it waits in 草堂拾遗, not in 笔墨 (.135)');
+  assert.match(app.find('#inkThread').textContent, /已记进手札烟水/);
+  assert.match(app.find('#todoList').textContent, /买牙膏/, 'dated today as 点墨待办, shown in 手札烟水 / 笔墨');
   assert.equal(app.find(`#personalList #item-${todo.id}`), null, 'not a 落笔 card');
 });
 
@@ -1786,15 +1787,19 @@ test('nav: the 毛笔 holds 研墨 and 铺纸; 1–4 are the four 画卷 pages (
   assert.deepEqual(app.all('[data-nav-scroll]').map(b => [b.dataset.navScroll, b.dataset.no]), [['gongbi', '1'], ['xieyi', '2'], ['woyou', '3'], ['xingyun', '4']]);
 });
 
-test('画卷 opens the four-scroll overview; an undated 待办 hangs in 草堂拾遗 and 排哪天 moves it into 手札烟水 (.124)', async t => {
-  const app = await boot(t);
+test('研墨不写草堂拾遗：待办直入手札烟水，而已有待定事项可在草堂拾遗排哪天进手札烟水', async t => {
+  const seeded = addPersonalTask(createTimeSnapshot({ referenceTime: new Date().toISOString() }), { title: '整理书架' });
+  const app = await boot(t, { initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(seeded) } });
   app.window.location.hash = '#/import';
   await settle(60);
   app.find('#noticeText').value = '记一下买牙膏';
   app.submit('#noticeForm');
   await settle(120);
   const tooth = () => app.stored().tasks.find(item => item.title.includes('牙膏'));
-  assert.ok(tooth(), 'the 待办 was recorded');
+  const shelf = () => app.stored().tasks.find(item => item.title.includes('整理书架'));
+  assert.ok(tooth()?.earliest_start_at, '研墨的待办直接定在今日手札烟水，不写草堂拾遗');
+  assert.ok(JSON.parse(app.data.get('sixu.xieyi.v1')).slots[tooth().id], '研墨待办已入四时手札槽位');
+  assert.equal((JSON.parse(app.data.get('sixu.xieyi.v1')).wishes || []).length, 0, '研墨不写入草堂拾遗');
 
   app.click('[data-tab="calendar"]');
   await settle(80);
@@ -1806,18 +1811,18 @@ test('画卷 opens the four-scroll overview; an undated 待办 hangs in 草堂�
   await settle(80);
   app.find('#calendarView [data-scroll-open]')?.click();
   await settle(80);
-  assert.ok(app.find(`#calendarView [data-wy-task-card="${tooth().id}"]`), 'the 待办 is in 草堂拾遗');
-  app.click(`[data-wy-pick="${tooth().id}"]`);
+  assert.ok(app.find(`#calendarView [data-wy-task-card="${shelf().id}"]`), 'the undated 待办 sits in 草堂拾遗');
+  app.click(`[data-wy-pick="${shelf().id}"]`);
   await settle(40);
-  app.click(`[data-wy-open="${tooth().id}:start"]`);
+  app.click(`[data-wy-open="${shelf().id}:start"]`);
   await settle(40);
   const form = app.find('[data-wy-form="start"][data-wy-target="task"]');
   form.querySelector('select[name="slot"]').value = 'mu';
   form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
   await settle(80);
-  assert.ok(tooth().earliest_start_at, 'it now has a day');
-  assert.equal(JSON.parse(app.data.get('sixu.xieyi.v1')).slots[tooth().id], 'mu');
-  assert.equal(app.find(`#calendarView [data-wy-task-card="${tooth().id}"]`), null, 'and left 草堂拾遗');
+  assert.ok(shelf().earliest_start_at, 'it now has a day');
+  assert.equal(JSON.parse(app.data.get('sixu.xieyi.v1')).slots[shelf().id], 'mu');
+  assert.equal(app.find(`#calendarView [data-wy-task-card="${shelf().id}"]`), null, 'and left 草堂拾遗');
 });
 
 test('题跋 surfaces dropped in-app loose threads for 1-click defer/complete and toggles Quiet Path & graduated trust (.129)', async t => {
@@ -1874,24 +1879,29 @@ test('in the sidebar 画卷 folds like 作画: first click opens the four scroll
   assert.equal(tab.getAttribute('aria-expanded'), 'false');
 });
 
-test('笔墨 keeps 草堂拾遗 out: 点墨 lists only dated 待办 and this period\'s 志向; an old week\'s goal is gone (.135)', async t => {
+test('笔墨 keeps 草堂拾遗 out: 研墨 记一下 goes to 手札烟水; legacy undated 待办 stays in 草堂拾遗 and an old week\'s goal is gone (.141)', async t => {
   const app = await boot(t);
   app.window.location.hash = '#/import';
   await settle(60);
   app.find('#noticeText').value = '记一下买牙膏';
   app.submit('#noticeForm');
   await settle(120);
+  // Also add a legacy dateless personal task to verify 草堂拾遗 vs 笔墨 isolation
   const old = { id: 'g-old', horizon: 'week', periodKey: '2025-W01', title: '旧的周志', done: false };
+  const snap = app.stored();
+  snap.tasks.push({ id: 't-legacy-undated', title: '想去植物园', deadline_at: null, estimate_minutes: null, splittable: true, min_block_minutes: null, earliest_start_at: null, priority: null, status: 'active', location: null, materials: [], source_id: null, evidence: [], notes: ['个人任务'] });
+  app.data.set(TIME_STORAGE_KEY, JSON.stringify({ ...snap, revision: snap.revision + 1 }));
   const x = JSON.parse(app.data.get('sixu.xieyi.v1') || '{}');
   x.goals = [...(x.goals || []), old];
   app.data.set('sixu.xieyi.v1', JSON.stringify(x));
+  app.window.dispatchEvent(new app.window.StorageEvent('storage', { key: TIME_STORAGE_KEY }));
   app.window.dispatchEvent(new app.window.StorageEvent('storage', { key: 'sixu.xieyi.v1' }));
-  await settle(40);
-  assert.doesNotMatch(app.find('#todoList').textContent, /牙膏/, 'an undated 待办 stays in 草堂拾遗');
+  await settle(60);
+  assert.match(app.find('#todoList').textContent, /买牙膏/, '研墨 todo lands in 手札烟水 (dated today)');
+  assert.doesNotMatch(app.find('#todoList').textContent, /想去植物园/, 'legacy undated task stays in 草堂拾遗');
   assert.doesNotMatch(app.find('#goalList').textContent, /旧的周志/, 'a past week is not this week');
-  assert.match(app.find('#todoList').textContent, /没有定了哪天的待办/);
-  assert.equal(app.find('#itemsCount').textContent, '', 'undated 草堂拾遗 待办 does not light 笔墨 待书 badge');
-  assert.match(app.find('#rollSummary-event').textContent, /0 件待办 · 0 个目标/, '点墨 cover matches current-period counts');
+  assert.equal(app.find('#itemsCount').textContent, '', 'dateless 草堂拾遗 item does not light 笔墨 待书 badge');
+  assert.match(app.find('#rollSummary-event').textContent, /1 件待办 · 0 个目标/, '点墨 cover matches current-period counts');
   assert.equal(app.find('#addEvent').textContent, '添加突发');
 });
 

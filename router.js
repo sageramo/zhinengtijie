@@ -105,9 +105,9 @@
   }
   window.SixuVeil = { intro: done => (veil && !calm.matches ? playIntro(done) : (done(), () => {})) };
 
-  // 作画 in painting order (研墨 → 铺纸 → 画卷 → 观澜); inside 画卷, arrows also flip the four scrolls, and the last
-  // scroll's 下一页 leads on to 观澜 (.139). Only 研墨 / 铺纸 / 画卷 turn like pages; 观澜 and 题跋 just appear.
-  const ORDER = ['import', 'time', 'calendar', 'focus'];
+  // 作画 in painting order (研墨 → 铺纸 → 画卷 → 观澜 → 题跋); inside 画卷, arrows also flip the four scrolls, and the last
+  // scroll's 下一页 leads on to 观澜 (.139), 观澜 also enters 题跋 (.141). Only 研墨 / 铺纸 / 画卷 turn like pages; 观澜 and 题跋 just appear.
+  const ORDER = ['import', 'time', 'calendar', 'focus', 'agent'];
   const TURNING = ['import', 'time', 'calendar'];
   const WORKBENCH = ['import', 'time', 'calendar', 'focus', 'agent'];
   const NAMES = { time: '铺纸', import: '研墨', calendar: '画卷', focus: '观澜', agent: '题跋' };
@@ -197,6 +197,7 @@
     }
     const calWrap = document.querySelector('[data-tab-wrap="calendar"]');
     if (calWrap) calWrap.classList.toggle('is-current', route === 'calendar');
+    if (route !== 'calendar') root.classList.remove('cal-mobile-board');
     if (!changed) return;
     window.scrollTo(0, 0);
     if (focus) {

@@ -68,7 +68,17 @@ export function companionWhisper({ mode = 'study', progress = 0, running = false
 /**
  * 依隙定香：结合当前时刻与画卷四层排程，为使用者推算最合适的一炷时长与转场余量。
  */
-export function suggestGapSession(calendarResult, nowMs = Date.now()) {
+export function suggestGapSession(calendarResult, nowMs = Date.now(), rhythm = null) {
+  const curHm = clockText(nowMs);
+  const curWd = ((localDateObj(nowMs).getUTCDay() + 6) % 7) + 1;
+  const inWin = list => (list || []).find(w => (!w.weekdays || w.weekdays.includes(curWd)) && curHm >= w.start && curHm < w.end);
+  const hitFocus = inWin(rhythm?.focusWindows);
+  const hitLow = !hitFocus ? inWin(rhythm?.lowWindows) : null;
+  const rhythmNote = hitFocus
+    ? `（正值你记住的专注时段 ${hitFocus.start}–${hitFocus.end}）`
+    : hitLow
+      ? `（眼下是你常易疲惫的 ${hitLow.start}–${hitLow.end}，节奏宜缓）`
+      : '';
   if (calendarResult?.layers) {
     for (const block of calendarResult.layers.work || []) {
       const s = Date.parse(block.start);
@@ -86,7 +96,7 @@ export function suggestGapSession(calendarResult, nowMs = Date.now()) {
             taskTitle: block.title || '落笔事项',
             nextTitle: block.title || '落笔事项',
             nextClock: clockText(e),
-            reason: `当前正处「${block.title || '落笔'}」排期窗口内（至 ${clockText(e)} 尚余 ${left} 分钟），建议直接燃一炷 ${rec} 分钟专注香。`,
+            reason: `当前正处「${block.title || '落笔'}」排期窗口内（至 ${clockText(e)} 尚余 ${left} 分钟）${rhythmNote}，建议直接燃一炷 ${rec} 分钟专注香。`,
           };
         }
       }
@@ -116,21 +126,24 @@ export function suggestGapSession(calendarResult, nowMs = Date.now()) {
           taskTitle: null,
           nextTitle: next.title,
           nextClock: clockText(next.start),
-          reason: `距「${next.title}」（${clockText(next.start)}）尚余 ${gap} 分钟，宜燃一炷 ${rec} 分钟专注香，预留 ${gap - rec} 分钟收书转场。`,
+          reason: `距「${next.title}」（${clockText(next.start)}）尚余 ${gap} 分钟${rhythmNote}，宜燃一炷 ${rec} 分钟专注香，预留 ${gap - rec} 分钟收书转场。`,
         };
       }
     }
   }
+  const baseMins = hitLow ? 25 : 45;
   return {
     kind: 'open',
-    minutes: 45,
+    minutes: baseMins,
     gapMinutes: null,
     cushion: 0,
     taskId: null,
     taskTitle: null,
     nextTitle: null,
     nextClock: null,
-    reason: '此刻留白充裕，可择一炷 45 分钟专注香，或按心境自选时长与待做事项。',
+    reason: hitLow
+      ? `眼下正值你记住的易倦时段（${hitLow.start}–${hitLow.end}），宜先开一炷 25 分钟轻香或听雨小憩。`
+      : `此刻留白充裕${rhythmNote}，可择一炷 45 分钟专注香，或按心境自选时长与待做事项。`,
   };
 }
 
@@ -350,9 +363,9 @@ export function companionMarkup({
   return `<div class="cmp-card${sceneClass}${running ? ' is-running' : ''}${raining ? ' is-raining' : ''}" data-active-mode="${mode}" style="--night:${m.night};--dusk:${m.dusk}">
     <div class="cmp-backdrop" aria-hidden="true">
       <div class="cmp-scene">
-        <img class="cmp-art cmp-art-day" src="./assets/study-desk-day.webp?v=2026.12.02.140" alt="" width="1024" height="576">
-        <img class="cmp-art cmp-art-dusk" src="./assets/study-desk-dusk.webp?v=2026.12.02.140" alt="" width="1024" height="576">
-        <img class="cmp-art cmp-art-night" src="./assets/study-desk-night.webp?v=2026.12.02.140" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-day" src="./assets/study-desk-day.webp?v=2026.12.03.142" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-dusk" src="./assets/study-desk-dusk.webp?v=2026.12.03.142" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-night" src="./assets/study-desk-night.webp?v=2026.12.03.142" alt="" width="1024" height="576">
         <div class="cmp-live-slot" data-cmp-live></div>
       </div>
       <div class="cmp-light"></div>

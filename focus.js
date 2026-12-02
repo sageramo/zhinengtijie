@@ -34,7 +34,7 @@ export const spanText = (start, end) => `${hm(start)}–${end - dayStartOf(start
 const minutesText = minutes => (minutes >= 60 ? `${Math.floor(minutes / 60)} 小时${minutes % 60 ? ` ${minutes % 60} 分钟` : ''}` : `${minutes} 分钟`);
 
 // ---- Settings ---------------------------------------------------------------
-export function emptyFocus() { return { windows: [], states: [], marks: {} }; }
+export function emptyFocus() { return { windows: [], lowWindows: [], states: [], marks: {} }; }
 export function normalizeFocus(value) {
   const out = emptyFocus();
   if (!value || typeof value !== 'object') return out;
@@ -42,6 +42,11 @@ export function normalizeFocus(value) {
     if (!w || !CLOCK.test(w.start) || !CLOCK.test(w.end) || clockMinutes(w.end) <= clockMinutes(w.start) || !Array.isArray(w.weekdays)) continue;
     const weekdays = [...new Set(w.weekdays.filter(day => Number.isInteger(day) && day >= 1 && day <= 7))].sort();
     if (weekdays.length) out.windows.push({ id: String(w.id || `w${out.windows.length + 1}`), weekdays, start: w.start, end: w.end });
+  }
+  for (const w of Array.isArray(value.lowWindows) ? value.lowWindows : []) {
+    if (!w || !CLOCK.test(w.start) || !CLOCK.test(w.end) || clockMinutes(w.end) <= clockMinutes(w.start) || !Array.isArray(w.weekdays)) continue;
+    const weekdays = [...new Set(w.weekdays.filter(day => Number.isInteger(day) && day >= 1 && day <= 7))].sort();
+    if (weekdays.length) out.lowWindows.push({ id: String(w.id || `lw${out.lowWindows.length + 1}`), weekdays, start: w.start, end: w.end, label: String(w.label || '常易疲惫时段').slice(0, 40) });
   }
   for (const s of Array.isArray(value.states) ? value.states : []) {
     const start = Date.parse(s?.start_at);
@@ -70,15 +75,126 @@ export function setMark(focus, taskId, mark) {
   if (mark && marks[taskId] !== mark) marks[taskId] = mark; else delete marks[taskId];
   return { ...focus, marks };
 }
-/** Common focus windows from the 铺纸 form: weekdays and weekend, each optional. */
-export function setCommonWindows(focus, { weekday = null, weekend = null }) {
+/** Common focus & low-energy windows from 铺纸/题跋: weekdays, weekend, and optional recurring low-energy span. */
+export function setCommonWindows(focus, { weekday = null, weekend = null, low = undefined }) {
   const windows = [];
   for (const [id, days, span] of [['w-weekday', [1, 2, 3, 4, 5], weekday], ['w-weekend', [6, 7], weekend]]) {
     if (!span) continue;
     if (!CLOCK.test(span.start) || !CLOCK.test(span.end) || clockMinutes(span.end) <= clockMinutes(span.start)) throw new Error('专注时段的结束要晚于开始');
     windows.push({ id, weekdays: days, start: span.start, end: span.end });
   }
-  return { ...focus, windows };
+  let lowWindows = Array.isArray(focus.lowWindows) ? focus.lowWindows : [];
+  if (low !== undefined) {
+    if (!low) {
+      lowWindows = [];
+    } else {
+      if (!CLOCK.test(low.start) || !CLOCK.test(low.end) || clockMinutes(low.end) <= clockMinutes(low.start)) throw new Error('易倦时段的结束要晚于开始');
+      lowWindows = [{ id: 'lw-daily', weekdays: [1, 2, 3, 4, 5, 6, 7], start: low.start, end: low.end, label: String(low.label || '常易疲惫时段').slice(0, 40) }];
+    }
+  }
+  return { ...focus, windows, lowWindows };
+}
+
+const SLOT_CLOCKS = {
+  chen: { start: '09:00', end: '11:30', name: '晨间' },
+  wu: { start: '12:30', end: '13:30', name: '午间' },
+  bu: { start: '14:30', end: '17:30', name: '午后' },
+  mu: { start: '19:00', end: '21:30', name: '晚间' },
+};
+const SHICHEN_NAMES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+
+/** 从近 28 天伴读实际焚香记录统计最常入定的 2 小时时辰，满 60 分钟返回 { shichen, start, end, minutes }。 */
+export function deriveLearnedFocusHours(logs = [], now = Date.now()) {
+  const since = now - 28 * DAY;
+  const bins = Array(12).fill(0);
+  let total = 0;
+  for (const log of Array.isArray(logs) ? logs : []) {
+    if (!log || log.kind !== 'study' || log.source !== 'focus') continue;
+    const end = Number(log.at);
+    const mins = Number(log.minutes);
+    if (!Number.isFinite(end) || !Number.isFinite(mins) || mins <= 0 || end < since) continue;
+    const mid = (((end - (mins * MINUTE) / 2) + OFFSET) % DAY) / HOUR;
+    const idx = Math.floor(((mid + 1) % 24) / 2);
+    bins[idx] += mins;
+    total += mins;
+  }
+  if (total < 60) return null;
+  const order = [3, 4, 5, 6, 7, 8, 9, 10, 11, 0];
+  const best = order.reduce((b, i) => (bins[i] > bins[b] ? i : b), order[0]);
+  if (!bins[best]) return null;
+  const sHour = (best * 2 + 23) % 24;
+  const eHour = (sHour + 2) % 24 || 24;
+  return {
+    shichen: SHICHEN_NAMES[best],
+    start: `${pad(sHour)}:00`,
+    end: eHour === 24 ? '23:59' : `${pad(eHour)}:00`,
+    minutes: Math.round(bins[best]),
+  };
+}
+
+/**
+ * 综合用户显式设置 + 观澜实测宜静时辰 + 题跋画像偏好 + 作息范围，生成当前有效「个人作息节律」。
+ * 保证即使未在铺纸专门勾选「专注时段」，只要记住过作息/偏好/焚香记录，画卷/观澜/研墨/题跋都能看见。
+ */
+export function effectiveRhythm({ focus = emptyFocus(), profile = null, snapshot = null, logs = [], now = Date.now() } = {}) {
+  const learned = deriveLearnedFocusHours(logs, now);
+  let focusWindows = [];
+  let focusInferred = false;
+  if (focus?.windows?.length) {
+    focusWindows = focus.windows.map(w => ({ ...w, source: '常用专注时段', inferred: false }));
+  } else if (learned) {
+    focusWindows = [{ id: 'w-learned', weekdays: [1, 2, 3, 4, 5, 6, 7], start: learned.start, end: learned.end, source: `观澜实测宜静${learned.shichen}时`, inferred: true }];
+    focusInferred = true;
+  } else {
+    const slots = Array.isArray(profile?.preferred_focus_slots) && profile.preferred_focus_slots.length ? profile.preferred_focus_slots : [];
+    focusWindows = slots.filter(s => SLOT_CLOCKS[s]).slice(0, 2).map(s => ({
+      id: `w-slot-${s}`,
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      start: SLOT_CLOCKS[s].start,
+      end: SLOT_CLOCKS[s].end,
+      source: `作息偏好（${SLOT_CLOCKS[s].name}）`,
+      inferred: true,
+    }));
+    focusInferred = focusWindows.length > 0;
+  }
+
+  let lowWindows = [];
+  let lowInferred = false;
+  if (focus?.lowWindows?.length) {
+    lowWindows = focus.lowWindows.map(w => ({ ...w, source: w.label || '常易疲惫时段', inferred: false }));
+  } else if (snapshot?.daily_window || profile?.constraints || focusWindows.length) {
+    lowWindows = [{ id: 'lw-noon', weekdays: [1, 2, 3, 4, 5, 6, 7], start: '13:15', end: '14:15', source: '午后轻倦参考（可在题跋调整）', inferred: true }];
+    lowInferred = true;
+  }
+
+  let wakeSleepText = '';
+  const dw = snapshot?.daily_window;
+  if (Array.isArray(dw) && dw.length === 7) {
+    const wd = dw[0];
+    const we = dw[5];
+    if (wd?.start && wd?.end && we?.start && we?.end) {
+      wakeSleepText = wd.start === we.start && wd.end === we.end
+        ? `每天 ${wd.start}–${wd.end}`
+        : `工作日 ${wd.start}–${wd.end} · 周末 ${we.start}–${we.end}`;
+    }
+  }
+  const focusSummary = focusWindows.length
+    ? focusWindows.map(w => `${w.weekdays.length === 7 ? '' : w.weekdays[0] <= 5 ? '工作日 ' : '周末 '}${w.start}–${w.end}`).join(' / ')
+    : '';
+  const lowSummary = lowWindows.length
+    ? lowWindows.map(w => `${w.start}–${w.end}`).join(' / ')
+    : '';
+  return {
+    focusWindows,
+    lowWindows,
+    focusInferred,
+    lowInferred,
+    learned,
+    wakeSleepText,
+    focusSummary,
+    lowSummary,
+    constraints: String(profile?.constraints || '').trim(),
+  };
 }
 export function addStates(focus, states) {
   const kept = focus.states.filter(old => !states.some(next => next.id === old.id));
@@ -257,11 +373,15 @@ export function lockedRests(snapshot) {
     .map(item => ({ start: Date.parse(item.start_at), end: Date.parse(item.end_at), label: (item.note || '').replace(/^锁定休息[:：]?/, '') }));
 }
 /** What the 专注时段带 draws for one day, each segment with where it came from. */
-export function daySegments(focus, snapshot, dayStart, pending = null) {
+export function daySegments(focus, snapshot, dayStart, pending = null, rhythm = null) {
   const dayEnd = dayStart + DAY;
   const out = [];
   const clip = (kind, start, end, source) => { const a = Math.max(start, dayStart); const b = Math.min(end, dayEnd); if (b > a) out.push({ kind, start: a, end: b, source }); };
-  for (const w of focus.windows) if (w.weekdays.includes(weekdayOf(dayStart + HOUR))) clip('focus', dayStart + clockMinutes(w.start) * MINUTE, dayStart + clockMinutes(w.end) * MINUTE, '铺纸 · 常用专注时段');
+  const wd = weekdayOf(dayStart + HOUR);
+  const fList = rhythm ? rhythm.focusWindows : (focus.windows || []);
+  for (const w of fList) if (w.weekdays.includes(wd)) clip('focus', dayStart + clockMinutes(w.start) * MINUTE, dayStart + clockMinutes(w.end) * MINUTE, w.source || '铺纸 · 常用专注时段');
+  const lList = rhythm ? rhythm.lowWindows : (focus.lowWindows || []);
+  for (const w of lList) if (w.weekdays.includes(wd)) clip('low', dayStart + clockMinutes(w.start) * MINUTE, dayStart + clockMinutes(w.end) * MINUTE, w.source || '常易疲惫时段');
   for (const state of focus.states) clip(state.level === 'low' ? 'low' : 'high', Date.parse(state.start_at), Date.parse(state.end_at), `研墨 · “${state.text}”`);
   for (const rest of lockedRests(snapshot)) clip('rest', rest.start, rest.end, `研墨 · 休息“${rest.label}”`);
   if (pending?.rest) clip('rest', Date.parse(pending.rest.start), Date.parse(pending.rest.end), `研墨 · “${pending.text}”（待你选方案）`);
@@ -271,10 +391,10 @@ export function daySegments(focus, snapshot, dayStart, pending = null) {
 }
 const SEG_NAME = { focus: '专注', high: '临时专注', low: '精力偏低', rest: '休息' };
 /** The band inside one day head: shaded intervals across the hours the grid shows. */
-export function bandMarkup(focus, snapshot, dayStart, firstHour, lastHour, pending = null) {
+export function bandMarkup(focus, snapshot, dayStart, firstHour, lastHour, pending = null, rhythm = null) {
   const top = dayStart + firstHour * HOUR;
   const width = (lastHour - firstHour) * HOUR;
-  const segments = daySegments(focus, snapshot, dayStart, pending).map(segment => {
+  const segments = daySegments(focus, snapshot, dayStart, pending, rhythm).map(segment => {
     const a = Math.max(segment.start, top);
     const b = Math.min(segment.end, top + width);
     if (b <= a) return '';
@@ -288,10 +408,10 @@ export function bandMarkup(focus, snapshot, dayStart, firstHour, lastHour, pendi
  * the blocks, a thin rule down its left edge and the state's name at its top. The head strip runs
  * hours left to right while the grid runs them top to bottom; drawing in the column keeps one axis.
  */
-export function ribbonMarkup(focus, snapshot, dayStart, firstHour, lastHour, pending = null) {
+export function ribbonMarkup(focus, snapshot, dayStart, firstHour, lastHour, pending = null, rhythm = null) {
   const top = dayStart + firstHour * HOUR;
   const span = (lastHour - firstHour) * HOUR;
-  return daySegments(focus, snapshot, dayStart, pending).map(segment => {
+  return daySegments(focus, snapshot, dayStart, pending, rhythm).map(segment => {
     const a = Math.max(segment.start, top);
     const b = Math.min(segment.end, top + span);
     if (b <= a) return '';
@@ -299,24 +419,29 @@ export function ribbonMarkup(focus, snapshot, dayStart, firstHour, lastHour, pen
     return `<i class="fb-rib fb-${segment.kind}" style="top:${((a - top) / span * 100).toFixed(3)}%;height:${((b - a) / span * 100).toFixed(3)}%" title="${escape(label)}" aria-hidden="true"><span>${SEG_NAME[segment.kind]}</span></i>`;
   }).join('');
 }
-export function bandUsed(focus, snapshot, pending = null) {
-  return Boolean(focus.windows.length || focus.states.length || lockedRests(snapshot).length || pending?.rest || pending?.state);
+export function bandUsed(focus, snapshot, pending = null, rhythm = null) {
+  const hasRhythmFocus = Boolean(rhythm?.focusWindows?.length);
+  const hasRhythmLow = Boolean(rhythm?.lowWindows?.length);
+  return Boolean(focus.windows.length || (focus.lowWindows || []).length || hasRhythmFocus || hasRhythmLow || focus.states.length || lockedRests(snapshot).length || pending?.rest || pending?.state);
 }
-export function bandLegend(focus, snapshot, pending = null) {
-  const kinds = new Set(focus.windows.length ? ['focus'] : []);
+export function bandLegend(focus, snapshot, pending = null, rhythm = null) {
+  const kinds = new Set(focus.windows.length || rhythm?.focusWindows?.length ? ['focus'] : []);
+  if ((focus.lowWindows || []).length || rhythm?.lowWindows?.length) kinds.add('low');
   for (const state of focus.states) kinds.add(state.level === 'low' ? 'low' : 'high');
   if (lockedRests(snapshot).length || pending?.rest) kinds.add('rest');
   if (pending?.state) kinds.add(pending.state.level === 'low' ? 'low' : 'high');
   if (!kinds.size) return '';
   const item = (kind, text) => (kinds.has(kind) ? `<li class="fb-key fb-${kind}"><i aria-hidden="true"></i>${text}</li>` : '');
-  return `<ul class="fb-legend" aria-label="专注时段带：每天格子上方的细条">${item('focus', '专注 · 铺纸设的常用时段')}${item('high', '临时专注 · 研墨里说的')}${item('low', '精力偏低 · 研墨里说的')}${item('rest', '休息 · 研墨里说的')}<li class="fb-note">自评的区间，不是测量</li></ul>`;
+  const focusText = rhythm?.focusInferred ? '专注 · 已按作息偏好 / 观澜宜静推算' : '专注 · 记住的常用专注时段';
+  const lowText = rhythm?.lowInferred && !(focus.lowWindows || []).length && !focus.states.some(s => s.level === 'low') ? '精力偏低 · 午后轻倦参考 / 研墨自述' : '精力偏低 · 已记住的易倦时段';
+  return `<ul class="fb-legend" aria-label="专注时段带：每天格子上方的细条">${item('focus', focusText)}${item('high', '临时专注 · 研墨里说的')}${item('low', lowText)}${item('rest', '休息 · 研墨里说的')}<li class="fb-note">自述与记忆的作息区间</li></ul>`;
 }
 /** 解析画卷 on a phone: today's state, without the band. */
-export function todayStateMarkup(focus, snapshot, now, pending = null) {
-  const segments = daySegments(focus, snapshot, dayStartOf(now), pending).filter(segment => segment.end > now);
+export function todayStateMarkup(focus, snapshot, now, pending = null, rhythm = null) {
+  const segments = daySegments(focus, snapshot, dayStartOf(now), pending, rhythm).filter(segment => segment.end > now);
   if (!segments.length) return '';
   const rows = segments.map(segment => `<li class="fb-key fb-${segment.kind}"><i aria-hidden="true"></i><b>${SEG_NAME[segment.kind]} ${spanText(segment.start, segment.end)}</b><span>${escape(segment.source)}</span></li>`).join('');
-  return `<section class="cal-side-block fb-today" aria-label="今天的状态"><h3>今天的状态</h3><ul>${rows}</ul></section>`;
+  return `<section class="cal-side-block fb-today" aria-label="今天的状态与作息"><h3>今天的状态与作息</h3><ul>${rows}</ul></section>`;
 }
 
 // ---- The 重排卡 ---------------------------------------------------------------------

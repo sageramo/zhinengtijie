@@ -70,13 +70,16 @@ test('the landing page has no page arrows and the keys do nothing there', () => 
   assert.equal(app.current(), 'home');
 });
 
-test('题跋 route switches cleanly to #/agent without workbench step arrows', () => {
-  const app = boot('#/agent');
-  assert.equal(app.current(), 'agent');
-  assert.equal(app.doc.title, '题跋 · 司序');
-  assert.equal(app.find('[data-tab="agent"]').getAttribute('aria-current'), 'page');
-  assert.equal(app.find('.page-arrow.is-prev').hidden, true);
-  assert.equal(app.find('.page-arrow.is-next').hidden, true);
+test('观澜 can step forward into 题跋, and 题跋 steps back to 观澜 without a next arrow', () => {
+  const focusApp = boot('#/focus');
+  assert.equal(focusApp.current(), 'focus');
+  assert.equal(focusApp.find('.page-arrow.is-next').hidden, false);
+  focusApp.find('.page-arrow.is-next').click();
+  assert.equal(focusApp.current(), 'agent');
+  assert.equal(focusApp.doc.title, '题跋 · 司序');
+  assert.equal(focusApp.find('[data-tab="agent"]').getAttribute('aria-current'), 'page');
+  assert.equal(focusApp.find('.page-arrow.is-prev').hidden, false);
+  assert.equal(focusApp.find('.page-arrow.is-next').hidden, true);
 });
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));

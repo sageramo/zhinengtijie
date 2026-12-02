@@ -209,3 +209,24 @@ test('a deadline line that crosses a block keeps only its time, so it does not c
   // a line in open space still reads 「标题 · 截止」
   assert.doesNotMatch(calendarMarkup({ result, start: monday, now: Date.parse('2026-11-09T10:00:00+08:00') }), /is-over/);
 });
+
+test('mobile 3-day zoom and background selector render compact header & active columns cleanly', () => {
+  const html = calendarMarkup({
+    result,
+    start: monday,
+    now: Date.parse('2026-11-11T10:00:00+08:00'),
+    rolled: false,
+    analyzed: false,
+    scrollMode: 'gongbi',
+    calBg: 'clean',
+    mobileSpan: '3day',
+    mobileDayOffset: 0,
+  });
+  assert.match(html, /data-cal-bg="clean"/);
+  assert.match(html, /data-cal-span="3day"/);
+  assert.match(html, /data-cal-span-toggle/);
+  assert.match(html, /data-cal-bg-toggle/);
+  assert.match(html, /class="cal-corner-month">11月<\/span>/);
+  assert.equal((html.match(/class="cal-head-day[^"]*is-span-active/g) || []).length, 3);
+  assert.equal((html.match(/class="cal-day[^"]*is-span-active/g) || []).length, 3);
+});

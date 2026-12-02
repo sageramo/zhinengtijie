@@ -361,7 +361,7 @@ export function localSimulateScenarios({ scenarios = [], result = null, start, n
   };
 }
 
-export function localWeeklyReport({ xieyiState, feedback, start, now = Date.now() } = {}) {
+export function localWeeklyReport({ xieyiState, feedback, start, now = Date.now(), rhythm = null } = {}) {
   const base = start || (Math.floor((now + OFFSET) / DAY) * DAY - OFFSET);
   const p = `${ymdAt(base).slice(5).replace('-', '月')}日 — ${ymdAt(base + 6 * DAY).slice(5).replace('-', '月')}日`;
   const fb = feedback || computeLocalFeedback({ xieyiState, now });
@@ -369,6 +369,7 @@ export function localWeeklyReport({ xieyiState, feedback, start, now = Date.now(
     `近 7 天砚耕专注 ${minutesLabel(fb.study_7d_minutes)}，闲暇休歇 ${minutesLabel(fb.leisure_7d_minutes)}（四周活跃 ${fb.active_days_28d} 天）。`,
     `已完成任务 ${fb.completed_tasks} 项、在途 ${fb.active_tasks} 项、逾期 ${fb.overdue_tasks} 项；实际/预估耗时系数 ×${fb.optimism_factor}。`,
     `28 天专注时间中约 ${fb.goal_alignment_pct}% 对齐当前「青云之志」。`,
+    ...(rhythm?.focusSummary ? [`个人作息记忆：专注 ${rhythm.focusSummary}${rhythm.lowSummary ? `，易倦 ${rhythm.lowSummary}` : ''}${rhythm.constraints ? `，作息约束「${rhythm.constraints}」` : ''}。`] : []),
   ];
   const md = [
     `# 司序周报 · ${p}`,
@@ -390,7 +391,7 @@ function syncTone(status = '') {
   return 'ok';
 }
 
-export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, mode = 'login' } = {}) {
+export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, mode = 'login', pwOpen = false } = {}) {
   if (auth?.user) {
     return `<div class="hdr-acc-wrap">
       <button type="button" class="hdr-account-btn is-signed is-sync-${syncTone(syncStatus)}" id="hdrAccountBtn" data-sice-auth-toggle aria-expanded="${open}" aria-haspopup="dialog" title="${escapeHTML(syncStatus || '云端已连接')}">
@@ -400,7 +401,17 @@ export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, 
       ${open ? `<div class="hdr-account-pop" id="accountPopover" role="dialog" aria-label="云端账号与同步">
         <div class="hdr-pop-head"><strong>${escapeHTML(auth.user.display_name || '司序学友')}</strong><span>${escapeHTML(auth.user.email)}</span></div>
         <p class="hdr-pop-status"><i aria-hidden="true"></i>${escapeHTML(syncStatus || '云端已连接')}</p>
-        <div class="hdr-pop-ops"><button type="button" class="primary-button" data-sice-sync="now">立即同步</button><button type="button" class="text-button" data-sice-logout>退出登录</button></div>
+        <div class="hdr-pop-ops">
+          <button type="button" class="primary-button" data-sice-sync="now">立即同步</button>
+          <button type="button" class="text-button" data-sice-pw-toggle aria-expanded="${pwOpen}">${pwOpen ? '收起改密' : '修改密码'}</button>
+          <button type="button" class="text-button" data-sice-logout>退出登录</button>
+        </div>
+        ${pwOpen ? `<form class="hdr-pop-form hdr-pop-pw" data-sice-pw-form>
+          <label>当前密码<input type="password" name="current_password" autocomplete="current-password" required placeholder="输入当前密码"></label>
+          <label>新密码<input type="password" name="new_password" autocomplete="new-password" minlength="6" maxlength="128" required placeholder="至少 6 位"></label>
+          <label>确认新密码<input type="password" name="confirm_password" autocomplete="new-password" minlength="6" maxlength="128" required placeholder="再输一次新密码"></label>
+          <button type="submit" class="primary-button hdr-pop-submit">确认修改密码</button>
+        </form>` : ''}
       </div>` : ''}
     </div>`;
   }
@@ -559,6 +570,8 @@ export function sicePageMarkup({
   feedback = null,
   droppedHtml = '',
   governanceHtml = '',
+  rhythm = null,
+  focus = null,
 } = {}) {
   const messages = inbox.filter(i => i.kind !== 'opportunity');
   const caught = inbox.filter(i => i.kind === 'opportunity' && i.status === 'unread').length;
@@ -607,6 +620,37 @@ export function sicePageMarkup({
       </div>
       <figure class="sc-hero-figure"><figcaption>预想与实际 · 一把尺</figcaption>${kindRuler(sum)}</figure>
     </section>`;
+  const r = rhythm || {};
+  const wdWin = focus?.windows?.find(w => w.id === 'w-weekday') || null;
+  const weWin = focus?.windows?.find(w => w.id === 'w-weekend') || null;
+  const lwWin = focus?.lowWindows?.[0] || null;
+  const prefSlots = new Set(profile.preferred_focus_slots || ['chen', 'bu']);
+  const rhythmCard = `<section class="sc-card sc-rhythm" aria-label="作息与节律记忆">
+    <div class="sc-rhythm-head">
+      <div><p class="sc-sec-name">作 息</p><h3>记住你的作息与节律</h3></div>
+      ${r.learned ? `<span class="sc-rhythm-pill">观澜实测 · ${escapeHTML(r.learned.shichen)}时（${escapeHTML(r.learned.start)}–${escapeHTML(r.learned.end)}）最入定</span>` : ''}
+    </div>
+    <p class="sc-muted">这些节奏会自动同步给研墨建议、时序山水的暖光/灰雾、观澜的今日一线和题跋周报。</p>
+    <ul class="sc-rhythm-summary">
+      <li><em>起居留白</em><strong>${escapeHTML(r.wakeSleepText || '尚未设固定起居（使用默认作息）')}</strong></li>
+      <li><em>常用专注</em><strong>${escapeHTML(r.focusSummary || '按偏好推算')}</strong>${r.focusInferred ? '<small>推断</small>' : '<small>自定</small>'}</li>
+      <li><em>易倦时段</em><strong>${escapeHTML(r.lowSummary || '13:15–14:15 参考')}</strong>${r.lowInferred ? '<small>参考</small>' : '<small>自定</small>'}</li>
+    </ul>
+    <form class="sc-rhythm-form" data-sice-rhythm-form>
+      <div class="sc-rhythm-slots" role="group" aria-label="偏好的黄金时段">
+        <span>偏好黄金时段</span>
+        ${Object.entries(SLOT_LABELS).map(([k, label]) => `<label class="sc-slot-chk"><input type="checkbox" name="preferred_focus_slots" value="${k}"${prefSlots.has(k) ? ' checked' : ''}><span>${label}</span></label>`).join('')}
+      </div>
+      <div class="sc-rhythm-rows">
+        <label class="sc-rhythm-row"><span><input type="checkbox" name="wd_on"${wdWin ? ' checked' : ''}>工作日专注</span><input type="time" name="wd_start" value="${escapeHTML(wdWin?.start || '19:00')}"><i>–</i><input type="time" name="wd_end" value="${escapeHTML(wdWin?.end || '21:00')}"></label>
+        <label class="sc-rhythm-row"><span><input type="checkbox" name="we_on"${weWin ? ' checked' : ''}>周末专注</span><input type="time" name="we_start" value="${escapeHTML(weWin?.start || '09:00')}"><i>–</i><input type="time" name="we_end" value="${escapeHTML(weWin?.end || '11:00')}"></label>
+        <label class="sc-rhythm-row"><span><input type="checkbox" name="low_on"${lwWin ? ' checked' : ''}>易倦时段</span><input type="time" name="low_start" value="${escapeHTML(lwWin?.start || '13:30')}"><i>–</i><input type="time" name="low_end" value="${escapeHTML(lwWin?.end || '14:30')}"></label>
+      </div>
+      <label class="sc-rhythm-constraints">作息底线与避开时段<input name="constraints" type="text" maxlength="240" value="${escapeHTML(profile.constraints)}" placeholder="如：23:30 必睡，周三晚不开新坑"></label>
+      <div class="sc-form-foot"><a class="text-button" href="#/time">去铺纸改课表与起居</a><button type="submit" class="primary-button">记住作息</button></div>
+    </form>
+  </section>`;
+
   const title = unread.length ? `有 ${unread.length} 条要留意` : '回头看一眼，下周排得更准';
   return `<section class="sice" aria-label="题跋 · 复盘与提醒">
     <header class="sc-head sc-head-lite">
@@ -626,6 +670,7 @@ export function sicePageMarkup({
         ${calHas ? calSection : ''}
       </div>
       <aside class="sc-side">
+        ${rhythmCard}
         ${calHas ? '' : calSection}
         ${reachHtml}
         ${governanceHtml}

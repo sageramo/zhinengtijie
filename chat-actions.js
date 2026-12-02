@@ -188,16 +188,19 @@ export function parseRoughSchedule(text, nowMs = Date.now()) {
   if (/(?:还有.*(?:空|时间|留白)|有没有空|有空(?:吗|没)|够不够|排得开|排不开|试算)/.test(raw)) return null;
   if (/(?:最专注|效率最高|最清醒|脑子最好使|状态最好|最能静下心)/.test(raw)) return null;
   if (/\d{1,2}[:：]\d{2}|(?:\d{1,2}|[一二两三四五六七八九十]{1,2})点(?:半|\d{1,2}分)?/.test(raw)) return null;
+  if (/(?:截止|提交|交(?=.{0,10}(?:作业|报告|材料|表|论文|PPT|ppt))|报名|考试|答辩|面试|讲座|开会|集合|路演|约会|聚餐|火锅|电影)/.test(raw)) return null;
 
   const explicitRoughIntent = /(?:(?:在|进|放进?|加到|写进?)\s*(?:待办|待办卷|手札|手札卷|四时|手账|日笺|日课)(?:里|中|上|内)?)|(?:(?:待办|待办卷|手札|手札卷|四时|手账|日笺|日课)(?:里|中|上|内)\s*(?:帮我)?(?:安排|记|加|排|写))/.test(raw);
   const ANCHOR_RE = /(?:(今天|今日|明天|明日|后天|(?:本|这|下)?(?:周|星期|礼拜)[一二三四五六日天])\s*(?:的)?\s*)?(今早|明早|早上|早晨|清晨|上午|早间|中午|正午|午间|午饭后|下午|午后|今晚|明晚|晚上|晚间|夜间|夜里|睡前|傍晚|(?<![电清早])晨|(?<![上下正])午|(?<![日])晡|(?<![朝岁])暮)/g;
   const matches = [...raw.matchAll(ANCHOR_RE)];
   if (!matches.length) return null;
-  if (!explicitRoughIntent && matches.length < 2) return null;
+  const singleRough = matches.length === 1 && !/^(?:提醒我|通知|各位)/.test(raw) && raw.length <= 40;
+  if (!explicitRoughIntent && matches.length < 2 && !singleRough) return null;
 
   const OFFSET = 8 * 3600000;
   const todayYmd = new Date(Math.floor((nowMs + OFFSET) / DAY) * DAY).toISOString().slice(0, 10);
   const lead = raw.slice(0, matches[0].index);
+  if (!explicitRoughIntent && matches.length === 1 && /^(?:正常|通常|平时|一般)$/.test(lead.trim())) return null;
   const leadDateMatch = lead.match(/(今天|今日|明天|明日|后天|(?:本|这|下)?(?:周|星期|礼拜)[一二三四五六日天])/);
   let activeDay = resolveRoughDay(leadDateMatch?.[1], todayYmd, nowMs);
   const items = [];
@@ -223,10 +226,11 @@ export function parseRoughSchedule(text, nowMs = Date.now()) {
       .trim()
       .slice(0, 120);
     if (!title) continue;
+    if (!explicitRoughIntent && matches.length === 1 && /^(?:专注|最专注|静下心|效率高|状态好|清醒|休息|状态)$/.test(title)) continue;
     items.push({ date: activeDay, slot: slotKey, title, minutes });
   }
 
-  if (!items.length || (!explicitRoughIntent && items.length < 2)) return null;
+  if (!items.length || (!explicitRoughIntent && items.length < 2 && !singleRough)) return null;
   return { kind: 'rough-schedule', items };
 }
 
@@ -238,7 +242,7 @@ const HORIZON_WORDS = [
   [/(?:这|本)(?:个)?月|月底前|这个月/, 'month'],
   [/(?:这|本)周|这个星期|周末前/, 'week'],
 ];
-const GOAL_CUE = /目标|立志|志向|争取|力争|计划|打算|要(?:把|将)?[^，。,]{0,24}?(?:过|拿到|拿下|读完|学完|写完|做完|完成|达到|考到|刷完|背完|练完|搞定|上岸)/;
+const GOAL_CUE = /目标|立志|志向|争取|力争|计划|打算|(?:(?:想|要)(?:把|将)?|(?:^|[，,\s]|(?:这|本)(?:个)?(?:学期|月|周)|学期内|月底前|期末前|周末前)(?:把|将))[^，。,]{0,24}?(?:过|拿到|拿下|读完|学完|写完|做完|完成|达到|考到|刷完|背完|练完|搞定|上岸)/;
 
 /** 「这学期要把六级过了」「本月目标：读完三篇论文」→ 一朵云（周志 / 月志 / 学期志）。 */
 export function parseGoalIntent(text) {
@@ -252,7 +256,7 @@ export function parseGoalIntent(text) {
     .replace(/^(?:我|我的)?/, '')
     .replace(/(?:这|本)(?:个)?(?:学期|月|周)|学期内|月底前|期末前|周末前|这个星期/g, '')
     .replace(/^[的\s]*(?:目标|志向|立志|立个志|计划|打算)(?:是|为)?[:：，,\s]*/, '')
-    .replace(/^(?:要|想|争取|力争|计划|打算)(?:把|将)?/, '')
+    .replace(/^(?:要|想|争取|力争|计划|打算)?(?:把|将)?/, '')
     .replace(/[。.!！]+$/, '')
     .replace(/^(.{2,12}?)过了?$/, '过$1')
     .trim();
@@ -269,9 +273,51 @@ export function parseTodoIntent(text) {
   return items.length ? { kind: 'todo', items: items.slice(0, 8) } : null;
 }
 
+/** 「我每天下午1点半到2点半容易困」→ 记住每日易倦时段（写入 focusSettings.lowWindows，不当作一次性今日打断）。 */
+export function parseLowEnergyWindow(text) {
+  const line = String(text || '').trim();
+  if (!RECURRING.test(line) || /累|休息|歇/.test(line) === false && !/(易倦|精力偏低|犯困|没精神|脑子昏|效率低)/.test(line)) {
+    if (!RECURRING.test(line) || !/(犯困|困|乏|累|易倦|精力(?:偏)?低|没精神|脑子昏|效率(?:偏)?低)/.test(line)) return null;
+  }
+  const range = line.match(new RegExp(`${HOUR}\\s*(?:到|至|-|—|~)\\s*${HOUR}`));
+  if (!range) {
+    if (/午后|中午后|饭后|下午刚起/.test(line)) return { kind: 'low-window', span: { start: '13:30', end: '14:30', label: '午后易倦' }, guessed: true };
+    return null;
+  }
+  const period = (line.match(/上午|早上|下午|晚上|傍晚|午后/) || [''])[0];
+  const toHour = (h, half) => { let hour = num(h); if (Number.isNaN(hour)) return null; if (/下午|晚上|傍晚|午后/.test(period) && hour < 12) hour += 12; else if (!period && hour <= 6) hour += 12; return `${pad(hour)}:${half ? '30' : '00'}`; };
+  const start = toHour(range[1], range[2]);
+  let end = toHour(range[3], range[4]);
+  if (!start || !end) return null;
+  if (end <= start && Number(end.slice(0, 2)) < 12) end = `${pad(Number(end.slice(0, 2)) + 12)}:${end.slice(3)}`;
+  if (end <= start) return null;
+  return { kind: 'low-window', span: { start, end, label: '常易疲惫时段' } };
+}
+
+/** 「我平时23点半睡，早上8点起」 / 「我一般8点半起床」→ 记住作息起居与日常可安排边界。 */
+export function parseSleepHabit(text) {
+  const line = String(text || '').trim();
+  if (!RECURRING.test(line) && !/(?:一般|通常|平时|习惯|作息|每天)/.test(line)) return null;
+  if (!/(?:睡|早睡|熬夜|起床|醒|起)/.test(line)) return null;
+  if (/明天|今天|今晚|待会/.test(line) && !/(?:平时|每天|一般|通常|习惯)/.test(line)) return null;
+  const wakeMatch = line.match(/(?:早上|上午|清晨)?\s*(\d{1,2}|[五六七八九十]{1,2})(?:点|:00)?(半)?\s*(?:左右|前|钟)?\s*(?:起床|醒|起(?=$|[，。,.\s]))/);
+  const sleepMatch = line.match(/(?:晚上|夜里|凌晨)?\s*(\d{1,2}|[零一二九十十一十二]{1,3})(?:点|:00)?(半)?\s*(?:左右|前|钟)?\s*(?:睡觉|睡|熄灯|就寝)/);
+  if (!wakeMatch && !sleepMatch) return null;
+  const toClock = (m, evening) => {
+    if (!m) return null;
+    let h = num(m[1]);
+    if (Number.isNaN(h) || h > 24) return null;
+    if (evening && h >= 7 && h < 12) h += 12;
+    return `${pad(Math.min(23, h))}:${m[2] ? '30' : '00'}`;
+  };
+  const wake = toClock(wakeMatch, false);
+  const sleep = toClock(sleepMatch, true);
+  return { kind: 'sleep-habit', wake, sleep, text: line.slice(0, 80) };
+}
+
 /** First match of all the sentence actions above, in a fixed order. */
 export function parseChatAction(text, { afterAsk = null, now = Date.now() } = {}) {
-  return parseStarter(text) || parseFocusWindow(text, { afterAsk }) || parseMark(text) || parseNamedUpdate(text) || parseRoughSchedule(text, now)
+  return parseStarter(text) || parseLowEnergyWindow(text) || parseSleepHabit(text) || parseFocusWindow(text, { afterAsk }) || parseMark(text) || parseNamedUpdate(text) || parseRoughSchedule(text, now)
     || parseGoalIntent(text) || parseTodoIntent(text);
 }
 
@@ -350,10 +396,11 @@ const PROPOSAL_KINDS = [
   ['deadline', '截止', '有明确交付节点的任务'],
   ['personal', '个人任务', '给自己定了哪天做的事'],
   ['disruption', '临时打断', '突发插入，按此重算这一周'],
-  ['todo', '待办', '点墨：还没定哪天，先放进草堂拾遗'],
+  ['todo', '手札待办', '点墨：记进手札烟水（晨/午/晡/暮），不占时序精确时段'],
   ['goal', '目标', '点墨：一周 / 一月 / 一学期的志向，立在青云之志'],
 ];
 const GOAL_HORIZON = { week: '周志', month: '月志', term: '学期志' };
+const SLOT_SHORT = { chen: '晨 · 上午', wu: '午 · 中午', bu: '晡 · 下午', mu: '暮 · 晚间' };
 export const PROPOSAL_KIND_LABEL = Object.fromEntries(PROPOSAL_KINDS.map(([key, label]) => [key, label]));
 export function proposalCardMarkup(proposal, id = '') {
   if (!proposal || typeof proposal !== 'object' || !id) return '';
@@ -363,8 +410,9 @@ export function proposalCardMarkup(proposal, id = '') {
     const rows = items.map((item, index) => {
       const layer = item.layer || (item.kind === 'event' ? 'appointment' : 'deadline');
       const badge = PROPOSAL_KIND_LABEL[layer] || (item.kind === 'event' ? '约定' : '截止');
+      const todoDay = item.date ? `${Number(item.date.slice(5, 7))}月${Number(item.date.slice(8, 10))}日` : '今天';
       const when = layer === 'goal' ? `${GOAL_HORIZON[item.horizon] || '月志'} · 立在青云之志`
-        : layer === 'todo' ? '不定哪天 · 放进草堂拾遗'
+        : layer === 'todo' ? `${todoDay} · ${SLOT_SHORT[item.slot] || '手札'} · 记进手札烟水`
         : item.kind === 'event'
         ? (item.start_at ? `${fmtBeijing(item.start_at)}${item.end_at ? `–${fmtBeijing(item.end_at).split(' ')[1]}` : ''}` : '时间待书')
         : (item.deadline_at ? `${fmtBeijing(item.deadline_at)} 前` : '时间待书');
@@ -376,7 +424,7 @@ export function proposalCardMarkup(proposal, id = '') {
         .join('');
       return `<li class="pc-row is-placed is-switchable" data-prop-item="${index}"><div class="pc-row-main"><b data-prop-title>${badge} · ${esc(item.title)}</b><span>${esc(when)}${extra ? `（${esc(extra)}）` : ''}</span></div><div class="pc-kind-pills" role="group" aria-label="切换归类">${pills}</div></li>`;
     }).join('');
-    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><p class="pc-hint">归类不准可直接点每项下方标签切换：突发、约定、截止、个人任务是落笔，排进时序山水；待办与目标是点墨，分别放进草堂拾遗与青云之志，不占日程时段。</p>${impactLine(proposal.impact)}<div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">确认记入清单</button><a href="#/calendar" data-agenda-calendar>看画卷</a></div></section>`;
+    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><p class="pc-hint">归类不准可直接点每项下方标签切换：突发、约定、截止、个人任务是落笔，排进时序山水；手札待办与目标是点墨，分别放进手札烟水与青云之志（草堂拾遗仅在拾遗卷内随手记入）。</p>${impactLine(proposal.impact)}<div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">确认记入清单</button><a href="#/calendar" data-agenda-calendar>看画卷</a></div></section>`;
   }
   if (proposal.kind === 'update_item') {
     const verb = proposal.action === 'cancel' ? '取消' : proposal.action === 'complete' ? '标记完成' : '改动';

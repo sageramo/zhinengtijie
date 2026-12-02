@@ -188,8 +188,7 @@ test('xieyiBoardMarkup renders the full-width week (行云卷 is page 3), unifie
   assert.match(svg, /shanshui-xieyi/);
   assert.match(svg, /xy-bamboo-culm/);
   assert.match(svg, /xy-skiff/);
-  assert.doesNotMatch(svg, /远山志|梳理智能体闭环/, '手札烟水 carries no goal text');
-  assert.match(svg, /四时轻记 · 本周 \d+ 笔/);
+  assert.doesNotMatch(svg, /远山志|梳理智能体闭环|xy-inscribe|四时轻记/, '手札烟水 carries no goal text or centered title inscription');
   assert.match(svg, /class="ss-seal is-xieyi"/);
   assert.match(svg, />手<\/text>/);
   assert.match(svg, />札<\/text>/);

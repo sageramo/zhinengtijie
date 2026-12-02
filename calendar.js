@@ -343,7 +343,14 @@ export function weeklyBrief(items, start, now) {
  * inside each day column on the week's time axis, bandLegend explains them,
  * banner is the 重排卡 above the week, sideTop opens 本周解析 (full width), sideToday heads its right column, alertLabel badges the 解析画卷 button.
  */
-export function calendarMarkup({ result, start, now, loading = false, error = '', undo = '', note = '', changes = [], plans = null, weighs = {}, focus = '', rolled = false, unrolling = false, fresh = false, analyzed = true, curveOpen = false, futureRef = '', listView = false, scrollMode = 'gongbi', xieyiBoard = '', xieyiPainting = '', xieyiCoverMeta = '', xingyunBoard = '', xingyunPainting = '', xingyunCoverMeta = '', woyouBoard = '', woyouPainting = '', woyouCoverMeta = '', weekLedgerBrief = '', focusCurve = '', hiddenDeadlineIds = null, band = null, ribbon = null, energy = [], bandLegend = '', banner = '', sideTop = '', sideToday = '', alertLabel = '' }) {
+function spanDaysSet(mobileSpan, today, offset = 0) {
+  if (mobileSpan !== '3day') return null;
+  const anchor = today >= 0 && today <= 6 ? Math.max(0, Math.min(4, today - 1)) : 0;
+  const start = Math.max(0, Math.min(4, anchor + (Number(offset) || 0)));
+  return new Set([start, start + 1, start + 2]);
+}
+
+export function calendarMarkup({ result, start, now, loading = false, error = '', undo = '', note = '', changes = [], plans = null, weighs = {}, focus = '', rolled = false, unrolling = false, fresh = false, analyzed = true, curveOpen = false, futureRef = '', listView = false, scrollMode = 'gongbi', xieyiBoard = '', xieyiPainting = '', xieyiCoverMeta = '', xingyunBoard = '', xingyunPainting = '', xingyunCoverMeta = '', woyouBoard = '', woyouPainting = '', woyouCoverMeta = '', weekLedgerBrief = '', focusCurve = '', hiddenDeadlineIds = null, band = null, ribbon = null, energy = [], bandLegend = '', banner = '', sideTop = '', sideToday = '', alertLabel = '', rhythmStrip = '', calBg = 'painting', calBgPhoto = '', calBgMenu = false, mobileSpan = 'week', mobileDayOffset = 0 } = {}) {
   const weekConflicts = visibleConflicts(conflictsInWeek(result?.conflicts || [], start), hiddenDeadlineIds);
   const weekUndefined = undefinedInWeek(result, start);
   const items = calendarItems(result, start);
@@ -404,14 +411,17 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
       .filter(({ from, to }) => from >= dayStart && to > from)
       .map(({ conflict, from, to }) => `<div class="cal-overlap" style="top:${pct(from - top)};height:${pct(to - from)}" aria-hidden="true"><span>叠 ${minutesText(conflict.minutes || Math.round((to - from) / MINUTE))}</span></div>`).join('');
     const needle = index === today && now >= top && now <= top + span ? `<div class="cal-now" style="top:${pct(now - top)}" aria-hidden="true"><span>${clock(now)}</span></div>` : '';
-    const state = index === today ? ' is-today' : dayEnd <= now ? ' is-past' : '';
-    return `<div class="cal-day${state}" role="group" data-day-top="${top}" data-day-span="${span}" aria-label="${monthDay(dayStart)} ${WEEKDAYS[index]}">${ribbon ? ribbon(dayStart, first, last) : ''}${bands}${body}${overlaps}${lines}${needle}</div>`;
+    const activeDays = spanDaysSet(mobileSpan, today, mobileDayOffset);
+    const state = `${index === today ? ' is-today' : dayEnd <= now ? ' is-past' : ''}${activeDays?.has(index) ? ' is-span-active' : ''}`;
+    return `<div class="cal-day${state}" role="group" data-day-index="${index}" data-day-top="${top}" data-day-span="${span}" aria-label="${monthDay(dayStart)} ${WEEKDAYS[index]}">${ribbon ? ribbon(dayStart, first, last) : ''}${bands}${body}${overlaps}${lines}${needle}</div>`;
   }).join('');
 
   const heads = days.map((dayStart, index) => {
     const d = local(dayStart);
-    const state = index === today ? ' is-today' : dayStart + DAY <= now ? ' is-past' : '';
-    return `<div class="cal-head-day${state}${band ? ' has-band' : ''}"><span>${WEEKDAYS[index]}</span><strong>${d.getUTCDate()}</strong>${d.getUTCDate() === 1 || index === 0 ? `<em>${d.getUTCMonth() + 1}月</em>` : ''}${band ? band(dayStart, first, last) : ''}</div>`;
+    const activeDays = spanDaysSet(mobileSpan, today, mobileDayOffset);
+    const state = `${index === today ? ' is-today' : dayStart + DAY <= now ? ' is-past' : ''}${activeDays?.has(index) ? ' is-span-active' : ''}`;
+    const wd = WEEKDAYS[index];
+    return `<div class="cal-head-day${state}${band ? ' has-band' : ''}" data-day-index="${index}"><span><i class="cal-wd-pre">${wd.slice(0, 1)}</i>${wd.slice(1)}</span><strong>${d.getUTCDate()}</strong>${d.getUTCDate() === 1 || index === 0 ? `<em>${d.getUTCMonth() + 1}月</em>` : ''}${band ? band(dayStart, first, last) : ''}</div>`;
   }).join('');
   const hours = Array.from({ length: last - first }, (_, index) => `<span style="top:${((index / (last - first)) * 100).toFixed(3)}%">${String(first + index).padStart(2, '0')}:00</span>`).join('');
 
@@ -432,7 +442,10 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   }).join('');
 
   const weekEnd = start + 6 * DAY;
-  const range = local(start).getUTCMonth() === local(weekEnd).getUTCMonth() ? `${monthDay(start)} — ${local(weekEnd).getUTCDate()}日` : `${monthDay(start)} — ${monthDay(weekEnd)}`;
+  const sD = local(start);
+  const eD = local(weekEnd);
+  const range = sD.getUTCMonth() === eD.getUTCMonth() ? `${monthDay(start)} — ${eD.getUTCDate()}日` : `${monthDay(start)} — ${monthDay(weekEnd)}`;
+  const shortRange = `${sD.getUTCMonth() + 1}.${sD.getUTCDate()}–${eD.getUTCMonth() === sD.getUTCMonth() ? eD.getUTCDate() : `${eD.getUTCMonth() + 1}.${eD.getUTCDate()}`}`;
   const status = error ? `<p class="cal-hint is-error" role="status">${escape(error)}</p>`
     : loading ? '<p class="cal-hint" role="status">正在计算这一周…</p>'
     : weekConflicts.length ? (weekUndefined.length ? `<p class="cal-hint" role="status">另有 ${weekUndefined.length} 项待书，见下方。</p>` : '')
@@ -465,7 +478,15 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
     </div>` : '';
   const refBtn = futureRef ? `<button type="button" class="cal-ref-btn" data-use-now>自 ${escape(futureRef)} 起排 · 改用现在</button>` : '';
   const viewBtn = ''; // 列表视图的开关撤了（.139）：周网格就够
-  const rollUpBtn = !rolled && !analyzed && (result || isPaper) ? '<button type="button" class="text-button cal-roll-up" data-scroll-roll>卷起画卷</button>' : '';
+  const spanBtn = !isPaper && !rolled && !analyzed ? `<button type="button" class="text-button cal-span-btn" data-cal-span-toggle aria-pressed="${mobileSpan === '3day' ? 'true' : 'false'}">${mobileSpan === '3day' ? '切周' : '3日'}</button>` : '';
+  const bgChoices = [
+    ['clean', '素白'],
+    ['painting', '山水'],
+    ['sky', '晴空'],
+    ['custom', '自选图片'],
+  ];
+  const bgBtn = !isPaper && !rolled && !analyzed ? `<div class="cal-bg-wrap"><button type="button" class="text-button cal-bg-btn" data-cal-bg-toggle aria-expanded="${calBgMenu ? 'true' : 'false'}" title="更换日历底纹">底纹</button>${calBgMenu ? `<div class="cal-bg-pop" role="menu" aria-label="日历底纹">${bgChoices.map(([key, label]) => `<button type="button" role="menuitemradio" aria-checked="${calBg === key ? 'true' : 'false'}" class="cal-bg-opt${calBg === key ? ' is-active' : ''}" data-cal-bg-pick="${key}">${label}</button>`).join('')}<button type="button" class="cal-bg-opt is-upload" data-cal-bg-upload>上传图片…</button></div>` : ''}</div>` : '';
+  const rollUpBtn = !rolled && !analyzed && (result || isPaper) ? '<button type="button" class="text-button cal-roll-up" data-scroll-roll>卷起<span class="cal-roll-tail">画卷</span></button>' : '';
   const coverEyebrow = isWy ? (woyouCoverMeta ? `草堂拾遗 · ${escape(woyouCoverMeta)}` : '草堂拾遗') : isYun ? (xingyunCoverMeta ? `青云之志 · ${escape(xingyunCoverMeta)}` : '青云之志') : isXieyi ? (xieyiCoverMeta ? `手札烟水 · ${escape(xieyiCoverMeta)}` : '手札烟水') : '时序山水';
   const coverTitle = isWy ? '草堂一榻，拾遗补阙' : isYun ? '行云舒卷，一志一云' : isXieyi ? '竹影随心，烟波留白' : '峰高是忙，云白是留白';
   const coverLegend = isWy
@@ -474,7 +495,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
     ? '<ul class="cover-legend is-xingyun" aria-label="行云图例"><li class="lg-far">高云 · 学期志</li><li class="lg-mid">中云 · 月志</li><li class="lg-near">低云 · 周志</li><li class="lg-seal">霞云点朱 · 已成</li></ul>'
     : isXieyi
     ? '<ul class="cover-legend is-xieyi" aria-label="手札烟水图例"><li class="lg-bamboo">墨竹 · 本日手札</li><li class="lg-blossom">点朱 · 已印「成」</li><li class="lg-skiff">扁舟 · 今日所在</li><li class="lg-mist">烟波 · 无事留白</li></ul>'
-    : `<ul class="cover-legend" aria-label="山水图例"><li class="lg-peak">江上淡墨的峰 · 这天排了多少</li><li class="lg-cloud">云 · 留白</li><li class="lg-dot">墨点 · 突发</li><li class="lg-star">金星 · 截止</li><li class="lg-bleed">朱晕 · 叠墨</li><li class="lg-moon">朱日 · 今天</li><li class="lg-far">松亭与远山 · 画中之景，不计时</li>${energy.length ? '<li class="lg-glow">暖光 · 专注时段</li><li class="lg-haze">灰雾 · 精力偏低</li>' : ''}</ul>`;
+    : `<ul class="cover-legend" aria-label="山水图例"><li class="lg-peak">江上淡墨的峰 · 这天排了多少</li><li class="lg-cloud">云 · 留白</li><li class="lg-dot">墨点 · 突发</li><li class="lg-star">金星 · 截止</li><li class="lg-bleed">朱晕 · 叠墨</li><li class="lg-moon">朱日 · 今天</li><li class="lg-far">松亭与远山 · 画中之景，不计时</li>${energy.some(e => e.kind === 'focus' || e.kind === 'high') ? '<li class="lg-glow">暖光 · 专注时段</li>' : ''}${energy.some(e => e.kind === 'low') ? '<li class="lg-haze">灰雾 · 易倦时段</li>' : ''}</ul>`;
   const PAGES = [
     { mode: 'gongbi', short: '时序卷 · 精确排期', full: '时序卷（精确排期）' },
     { mode: 'xieyi', short: '手札卷 · 四时轻记', full: '手札卷（四时轻记）' },
@@ -495,6 +516,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
       <header class="cover-head"><p class="cal-eyebrow">${coverEyebrow}</p><h3 id="coverHeading">${coverTitle}</h3></header>
       <div class="cover-painting">${activePainting}${!isPaper && !result ? (error ? `<p class="cover-wait is-error" role="status">${escape(error)}</p>` : '<p class="cover-wait">正在铺开这一周…</p>') : ''}</div>
       ${coverLegend}
+      ${isPaper ? '' : rhythmStrip}
       <div class="cover-actions">
         <button type="button" class="primary-button cover-open" data-scroll-open${!isPaper && !result ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5v14M20 5v14M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>${isWy ? '展开拾遗卷' : isYun ? '展开行云卷' : isXieyi ? '展开手札卷' : '展开时序卷'}</button>
       </div>
@@ -505,13 +527,15 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   const docked = !analyzed;
   const bar = `<header class="cal-bar${docked ? ' is-docked' : ''}" aria-label="画卷周次与解析">
       <div class="cal-bar-left">
-        <div class="cal-bar-title"><p class="cal-eyebrow">${local(start).getUTCFullYear()} · 第 ${weekNumber(start)} 周</p><h2 class="cal-range" id="calendarHeading">${range}</h2></div>
+        <div class="cal-bar-title"><p class="cal-eyebrow">${local(start).getUTCFullYear()} · 第 ${weekNumber(start)} 周</p><h2 class="cal-range" id="calendarHeading"><span class="cal-range-full">${range}</span><span class="cal-range-short">${shortRange}</span></h2></div>
         <div class="cal-nav"><button type="button" data-cal-week="-1" aria-label="上一周"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" data-cal-week="0">本周</button><button type="button" data-cal-week="1" aria-label="下一周"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       </div>
       ${isPaper ? '' : remain}
       <div class="cal-bar-actions">
         ${refBtn}
         ${viewBtn}
+        ${spanBtn}
+        ${bgBtn}
         ${rollUpBtn}
         ${analyzed ? analyzeBtn : ''}
       </div>
@@ -538,9 +562,9 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
         ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${xingyunBoard}${folio}</div></div>`
         : scrollMode === 'xieyi' && xieyiBoard
         ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${xieyiBoard}${folio}</div></div>`
-        : `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}
+        : `    <div class="scroll-mount"><div class="cal-board" data-cal-bg="${escape(calBg)}" data-cal-span="${escape(mobileSpan)}"${calBg === 'custom' && calBgPhoto ? ` style="--cal-bg-photo:url('${escape(calBgPhoto)}')"` : ''}>${backdrop}${docked ? bar : ''}${banner}
         <div class="cal-week${crowded.size ? ' has-crowded' : ''}${band ? ' has-band' : ''}"${focus ? ` data-focus="${escape(focus)}"` : ''} style="--rows:${last - first}${crowded.size ? `;--cols:var(--time-col, 54px) ${days.map((_, index) => crowded.has(index) ? 'minmax(0, 1.5fr)' : 'minmax(0, 1fr)').join(' ')}` : ''}">
-          <div class="cal-corner" aria-hidden="true"></div>${heads}
+          <div class="cal-corner" aria-hidden="true"><span class="cal-corner-month">${local(spanDaysSet(mobileSpan, today, mobileDayOffset) ? days[Math.min(...spanDaysSet(mobileSpan, today, mobileDayOffset))] : start).getUTCMonth() + 1}月</span></div>${heads}
           <div class="cal-hours" aria-hidden="true">${hours}</div>${columns}
         </div>${empty}${layerStrip ? layerStrip.replace('class="cal-layers"', 'class="cal-layers is-below"') : ''}${bandLegend}
         <ol class="cal-agenda">${agenda || '<li class="cal-agenda-day"><p>这一周还没有安排。</p></li>'}</ol>
