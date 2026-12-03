@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "司序 · 校园端侧同步伴侣",
+  "version": "1.0.0",
+  "description": "纯本机端侧伴侣：仅在你已打开的中传门户（课程任务）、畅课与教务课表页读取已呈现列表，脱敏同步到你的司序云端工作区；绝不读取或上传任何校园密码与 Cookie。",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": [
+    "https://i.cuc.edu.cn/*",
+    "https://courses.cuc.edu.cn/*",
+    "https://bkjw.cuc.edu.cn/*",
+    "https://campus-action-agent-back.onrender.com/*"
+  ],
+  "action": {
+    "default_title": "司序 · 同步本页作业与课表",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://i.cuc.edu.cn/*",
+        "https://courses.cuc.edu.cn/*",
+        "https://bkjw.cuc.edu.cn/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

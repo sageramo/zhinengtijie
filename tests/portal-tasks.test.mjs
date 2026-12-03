@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { dedupePortalImport, parsePortalTasksText } from '../portal-tasks.js';
+
+const SCREENSHOT_STACKED = `
+待办任务
+课程任务
+校园公告
+第一次作业
+复变函数
+2026-12-10 15:59
+前沿知识点自学讲解作业
+智能科学与技术专业引领...
+2026-12-12 15:59
+课程心得与规划报告
+智能科学与技术专业引领...
+2026-12-12 15:59
+vibe coding综合项目实验
+C++基础与AI辅助编程
+2026-12-20 15:59
+ch16
+C++基础与AI辅助编程
+2026-12-07 15:59
+共5条 显示第1~10条
+< 1 >
+`;
+
+test('parsePortalTasksText parses 3-line stacked i.cuc.edu.cn portal list matching user screenshot', () => {
+  const res = parsePortalTasksText(SCREENSHOT_STACKED);
+  assert.ok(res);
+  assert.equal(res.tasks.length, 5);
+  assert.equal(res.tasks[0].title, '复变函数 · 第一次作业');
+  assert.equal(res.tasks[0].deadline_at, '2026-12-10T15:59:00+08:00');
+  assert.equal(res.tasks[3].title, 'C++基础与AI辅助编程 · vibe coding综合项目实验');
+  assert.equal(res.tasks[3].deadline_at, '2026-12-20T15:59:00+08:00');
+  assert.equal(res.tasks[4].title, 'C++基础与AI辅助编程 · ch16');
+  assert.equal(res.tasks[4].deadline_at, '2026-12-07T15:59:00+08:00');
+});
+
+test('parsePortalTasksText parses tab-separated and multi-space single-line rows', () => {
+  const res = parsePortalTasksText([
+    '第一次作业\t复变函数\t2026-12-10 15:59',
+    '实验二报告  数据结构与算法  2026-12-11 23:59',
+    '期末大作业\t2026-12-25 18:00',
+  ].join('\n'));
+  assert.ok(res);
+  assert.equal(res.tasks.length, 3);
+  assert.equal(res.tasks[0].title, '复变函数 · 第一次作业');
+  assert.equal(res.tasks[1].title, '数据结构与算法 · 实验二报告');
+  assert.equal(res.tasks[2].title, '期末大作业');
+});
+
+test('parsePortalTasksText ignores regular prose notices so normal extraction runs untouched', () => {
+  assert.equal(parsePortalTasksText('今天下午三点在42教开组会，本周五23:59前提交实验报告。'), null);
+  assert.equal(parsePortalTasksText('关于开展2026年校园科技节的通知：请于2026-12-10 15:59前扫码报名。'), null);
+  assert.equal(parsePortalTasksText('提醒我明天背50个单词，30分钟'), null);
+});
+
+test('dedupePortalImport filters already-existing active tasks cleanly', () => {
+  const first = parsePortalTasksText('第一次作业\t复变函数\t2026-12-10 15:59\nch16\tC++\t2026-12-07 15:59');
+  const existing = {
+    tasks: [
+      { id: 'prev-1', title: '复变函数 · 第一次作业', deadline_at: '2026-12-10T15:59:00+08:00', status: 'active' },
+    ],
+  };
+  const { imported, addedCount, skippedCount } = dedupePortalImport(existing, first);
+  assert.equal(addedCount, 1);
+  assert.equal(skippedCount, 1);
+  assert.equal(imported.tasks[0].title, 'C++ · ch16');
+});

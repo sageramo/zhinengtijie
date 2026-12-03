@@ -15,6 +15,7 @@ import { createRecognizer, imageProblem } from './screenshot-ocr.js';
 import { parseChatAction, findTask, starterReply, nextChips, planCardMarkup, proposalCardMarkup, PROPOSAL_KIND_LABEL } from './chat-actions.js';
 import { readFocus, writeFocus, pruneStates, setMark, setCommonWindows, addStates, removeState, parseStateSentence, draftLabel, previewRequest, confirmRequest, replanRange, lockedRests, daySegments, bandMarkup, ribbonMarkup, bandUsed, bandLegend, todayStateMarkup, replanMarkup, spanText, dayLabel, isoAt, effectiveRhythm } from './focus.js';
 import { parseJwTimetable, termStartFrom } from './jw-timetable.js';
+import { dedupePortalImport, parsePortalTasksText } from './portal-tasks.js';
 import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorage, sealVault, supportsLocalFileSync, writeLocalBackupFile } from './vault.js';
 import { addGoal, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, xingyunBoardMarkup, xingyunCoverMeta, xingyunSceneMarkup } from './xieyi-scroll.js';
 import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
@@ -1228,6 +1229,31 @@ $('noticeForm').addEventListener('submit', async event => {
       return;
     }
     if (mode === 'model' && [...text].length > 20000) throw new Error('模型提取每次最多两万字，请拆分通知后重试。');
+    const portalImported = mode === 'rules' ? parsePortalTasksText(text) : null;
+    if (portalImported) {
+      const { imported: cleanImport, addedCount, skippedCount } = dedupePortalImport(snapshot, portalImported);
+      if (addedCount === 0) {
+        showTurn(text, replyMarkup({ text: `这 ${skippedCount} 项中传门户/畅课任务已经在清单里了，无需重复导入。`, action: 'tasks' }));
+        return;
+      }
+      let next = addImported(snapshot, cleanImport);
+      const defaulted = !next.daily_window;
+      if (defaulted) next = setDailyWindow(next, DEFAULT_WINDOW);
+      const nowMs = Date.now();
+      const refMs = Date.parse(next.reference_time);
+      if (Number.isFinite(refMs) && refMs - nowMs > 5 * 60000
+        && cleanImport.tasks.some(t => t.deadline_at && Date.parse(t.deadline_at) > nowMs && Date.parse(t.deadline_at) <= refMs)) {
+        next = setReferenceTime(next, currentMinuteISO());
+        calendarWeek = null;
+      }
+      commit(next);
+      agendaWeek = null;
+      const first = cleanImport.tasks[0];
+      const nextSay = nextChips(first ? [`这周还剩多少时间？`, `${first.title}大概1小时`] : ['这周还剩多少时间？']);
+      const skipNote = skippedCount ? `<p class="field-help">已自动跳过 ${skippedCount} 项清单里已有的任务。</p>` : '';
+      showTurn(text, importSummary(cleanImport) + skipNote + (defaulted ? '<p class="field-help">先用默认作息（工作日 08:00–23:00，周末 09:00–23:00）。课表和作息可以在铺纸里补齐。</p>' : '') + nextSay);
+      return;
+    }
     const matchingSources = new Set(snapshot.sources.filter(source => source.text === text).map(source => source.id));
     if (matchingSources.size && !/^(?:提醒我|帮我记|别忘了|记得|待办)|^(?:今天|明天|后天|今晚|明早|明晚|(?:下)?周[一二三四五六日天])/.test(text)) {
       throw new Error('这份通知已经导入过了，可以在笔墨直接修改。');

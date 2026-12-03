@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>司序 · 校园伴侣</title>
+  <link rel="stylesheet" href="./popup.css">
+</head>
+<body>
+  <header class="head">
+    <h1>司序 · 校园端侧伴侣</h1>
+    <p class="sub">仅在你已登录的网页本机读取，绝不上传密码或 Cookie</p>
+  </header>
+
+  <section class="card" id="authBox">
+    <div id="loggedOut">
+      <label>司序邮箱<input id="email" type="email" autocomplete="username" placeholder="name@cuc.edu.cn"></label>
+      <label>密码<input id="password" type="password" autocomplete="current-password" placeholder="司序账号密码"></label>
+      <button type="button" id="loginBtn" class="btn primary">登录司序云端</button>
+    </div>
+    <div id="loggedIn" hidden>
+      <div class="row-between">
+        <span id="userLabel" class="user-pill"></span>
+        <button type="button" id="logoutBtn" class="btn link">退出</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row-between">
+      <strong id="pageHint">请切到中传门户、畅课或教务课表页</strong>
+      <button type="button" id="scanBtn" class="btn">扫描当前页</button>
+    </div>
+    <ul id="itemList" class="item-list"></ul>
+    <p id="emptyHint" class="muted">支持 `i.cuc.edu.cn` 课程任务、`courses.cuc.edu.cn` 畅课待办与 `bkjw.cuc.edu.cn` 我的课表。</p>
+    <div class="actions">
+      <button type="button" id="syncBtn" class="btn primary" disabled>同步到司序云端</button>
+      <button type="button" id="copyBtn" class="btn" disabled>复制清单文本</button>
+    </div>
+  </section>
+
+  <p id="status" class="status" role="status"></p>
+  <script type="module" src="./popup.js"></script>
+</body>
+</html>
