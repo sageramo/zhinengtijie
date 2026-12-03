@@ -37,7 +37,7 @@ function isShortFieldLine(line) {
   return Boolean(line) && line.length <= 80 && !CHROME_LINE_RE.test(line) && !/[。；！？]/.test(line);
 }
 
-function makePortalTask({ title, course, deadlineIso, sourceId, quote }) {
+function makePortalTask({ title, course, deadlineIso, sourceId, sourceText, titleQuote, deadlineQuote }) {
   const cleanTitle = String(title || '').trim();
   const cleanCourse = String(course || '').trim();
   if (!cleanTitle || !deadlineIso) return null;
@@ -45,6 +45,9 @@ function makePortalTask({ title, course, deadlineIso, sourceId, quote }) {
     ? `${cleanCourse} · ${cleanTitle}`
     : cleanTitle;
   const trimmedTitle = fullTitle.slice(0, 180);
+  const tq = String(titleQuote || cleanTitle).slice(0, 160);
+  const dq = String(deadlineQuote || cleanTitle).slice(0, 160);
+  const text = String(sourceText || '');
   return {
     id: stableId('portal', `${trimmedTitle}|${deadlineIso}`),
     title: trimmedTitle,
@@ -59,8 +62,8 @@ function makePortalTask({ title, course, deadlineIso, sourceId, quote }) {
     materials: [],
     source_id: sourceId,
     evidence: [
-      { field: 'title', origin: 'source_text', source_id: sourceId, quote },
-      { field: 'deadline_at', origin: 'source_text', source_id: sourceId, quote },
+      { field: 'title', origin: (tq && text.includes(tq)) ? 'source_text' : 'inferred', source_id: sourceId, quote: tq },
+      { field: 'deadline_at', origin: (dq && text.includes(dq)) ? 'source_text' : 'inferred', source_id: sourceId, quote: dq },
     ],
     notes: ['中传门户课程任务'],
   };
@@ -76,11 +79,12 @@ export function parsePortalTasksText(text) {
   const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   if (!lines.length) return null;
 
+  const sourceText = raw.slice(0, 10000);
   const sourceId = stableId('src-portal', raw);
   const parsed = [];
   const seen = new Set();
 
-  const pushTask = (item, fallbackLine) => {
+  const pushTask = (item, titleQuote, deadlineQuote) => {
     const key = `${item.course || ''}|${item.title}|${item.deadlineIso}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -89,7 +93,9 @@ export function parsePortalTasksText(text) {
       course: item.course,
       deadlineIso: item.deadlineIso,
       sourceId,
-      quote: String(fallbackLine || `${item.title} ${item.deadlineIso}`).slice(0, 160),
+      sourceText,
+      titleQuote,
+      deadlineQuote,
     });
     if (task) parsed.push(task);
   };
@@ -105,7 +111,9 @@ export function parsePortalTasksText(text) {
         if (cols.length >= 1 && cols.every(isShortFieldLine)) {
           const title = cols[0];
           const course = cols.length >= 2 ? cols[1] : '';
-          pushTask({ title, course, deadlineIso }, line);
+          const tsIdx = line.lastIndexOf(match[2]);
+          const deadlineQuote = tsIdx >= 0 ? line.slice(tsIdx).trim() : line;
+          pushTask({ title, course, deadlineIso }, title, deadlineQuote);
           continue;
         }
       }
@@ -126,7 +134,7 @@ export function parsePortalTasksText(text) {
       if (deadlineIso && stack.length >= 1) {
         const title = stack.length >= 2 ? stack[stack.length - 2] : stack[stack.length - 1];
         const course = stack.length >= 2 ? stack[stack.length - 1] : '';
-        pushTask({ title, course, deadlineIso }, `${title}${course ? ` ${course}` : ''} ${line}`);
+        pushTask({ title, course, deadlineIso }, title, line);
         stack.length = 0;
         continue;
       }
@@ -143,7 +151,7 @@ export function parsePortalTasksText(text) {
 
   if (!parsed.length) return null;
   return {
-    source: { id: sourceId, kind: 'pasted_notice', text: raw.slice(0, 10000), published_at: null },
+    source: { id: sourceId, kind: 'pasted_notice', text: sourceText, published_at: null },
     events: [],
     tasks: parsed,
   };

@@ -57,12 +57,22 @@ export function serializeTimeSnapshot(snapshot) {
 const VALID_EVIDENCE_ORIGINS = new Set(['source_text', 'user_input', 'inferred']);
 
 function repairEvidenceOrigins(snapshot) {
+  const sourceTextById = new Map(
+    (snapshot.sources || []).filter(s => s && typeof s.id === 'string').map(s => [s.id, s.text]),
+  );
   for (const key of ['tasks', 'events']) {
     for (const item of snapshot[key] || []) {
       if (!item || !Array.isArray(item.evidence)) continue;
       for (const entry of item.evidence) {
-        if (entry && typeof entry === 'object' && !VALID_EVIDENCE_ORIGINS.has(entry.origin)) {
+        if (!entry || typeof entry !== 'object') continue;
+        if (!VALID_EVIDENCE_ORIGINS.has(entry.origin)) {
           entry.origin = 'source_text';
+        }
+        if (entry.origin === 'source_text') {
+          const text = sourceTextById.get(entry.source_id);
+          if (typeof text !== 'string' || !entry.quote || !text.includes(entry.quote)) {
+            entry.origin = 'inferred';
+          }
         }
       }
     }
