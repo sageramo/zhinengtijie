@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import {
+  buildWorkspaceSyncPayload,
   extractPortalTasksFromDocument,
   extractTimetableFromDocument,
   mergeCampusItemsIntoSnapshot,
@@ -80,4 +81,49 @@ test('extractTimetableFromDocument parses wut_table courses and mergeCampusItems
 
   dom.window.close();
   taskDom.window.close();
+});
+
+test('extension rejects impossible dates, preserves workspace fields, and updates rescheduled tasks in place', () => {
+  const badDom = new JSDOM(`
+    <table>
+      <tr><td>非法二月三十</td><td>课程A</td><td>2027-02-30 15:59</td></tr>
+      <tr><td>实验报告</td><td>传播研究</td><td>2026-12-09 18:00</td></tr>
+    </table>
+  `);
+  const firstScan = extractPortalTasksFromDocument(badDom.window.document);
+  assert.equal(firstScan.tasks.length, 1);
+  assert.equal(firstScan.tasks[0].deadline_at, '2026-12-09T18:00:00+08:00');
+
+  const merged1 = mergeCampusItemsIntoSnapshot(null, { tasks: firstScan.tasks, routines: [] });
+  assert.equal(merged1.snapshot.tasks.length, 1);
+
+  const reschedDom = new JSDOM(`
+    <table>
+      <tr><td>实验报告</td><td>传播研究</td><td>2026-12-11 22:00</td></tr>
+    </table>
+  `);
+  const secondScan = extractPortalTasksFromDocument(reschedDom.window.document);
+  const merged2 = mergeCampusItemsIntoSnapshot(merged1.snapshot, { tasks: secondScan.tasks, routines: [] });
+  assert.equal(merged2.stats.addedTasks, 0);
+  assert.equal(merged2.stats.updatedTasks, 1);
+  assert.equal(merged2.snapshot.tasks.length, 1);
+  assert.equal(merged2.snapshot.tasks[0].deadline_at, '2026-12-11T22:00:00+08:00');
+
+  const syncBody = buildWorkspaceSyncPayload(
+    {
+      revision: 4,
+      xieyi: { notes: [{ id: 'n1', date: '2026-12-04', slot: 'zhao', title: '复习', done: false }] },
+      focus: { marks: [{ id: 'm1', label: '图书馆' }] },
+      calibration: [{ category: 'lab', actual_minutes: 90 }],
+      memory: { preferred: 'night' },
+    },
+    merged2.snapshot,
+  );
+  assert.equal(syncBody.base_revision, 4);
+  assert.deepEqual(syncBody.focus, { marks: [{ id: 'm1', label: '图书馆' }] });
+  assert.deepEqual(syncBody.calibration, [{ category: 'lab', actual_minutes: 90 }]);
+  assert.deepEqual(syncBody.memory, { preferred: 'night' });
+
+  badDom.window.close();
+  reschedDom.window.close();
 });

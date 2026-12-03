@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dedupePortalImport, parsePortalTasksText } from '../portal-tasks.js';
+import { applyPortalDeadlineUpdates, dedupePortalImport, parsePortalTasksText } from '../portal-tasks.js';
 import { parseTimeSnapshot } from '../time-state.js';
 
 const SCREENSHOT_STACKED = `
@@ -94,4 +94,48 @@ test('dedupePortalImport filters already-existing active tasks cleanly', () => {
   assert.equal(addedCount, 1);
   assert.equal(skippedCount, 1);
   assert.equal(imported.tasks[0].title, 'C++ · ch16');
+});
+
+test('parsePortalTasksText rejects impossible calendar dates like 2027-02-30 while accepting valid leap days', () => {
+  const res = parsePortalTasksText([
+    '实验报告\t人工智能导论\t2027-02-30 15:59',
+    '非闰年日期\t离散数学\t2027-02-29 12:00',
+    '小月三十一号\t线性代数\t2026-04-31 18:00',
+    '闰年合法截止\t数值分析\t2028-02-29 18:00',
+  ].join('\n'));
+  assert.ok(res);
+  assert.equal(res.tasks.length, 1);
+  assert.equal(res.tasks[0].title, '数值分析 · 闰年合法截止');
+  assert.equal(res.tasks[0].deadline_at, '2028-02-29T18:00:00+08:00');
+});
+
+test('rescheduled assignment updates deadline in place instead of creating a duplicate task', () => {
+  const wed = parsePortalTasksText('实验报告\t传播学研究\t2026-12-09 18:00');
+  const snap = {
+    schema_version: 3,
+    revision: 1,
+    timezone: 'Asia/Shanghai',
+    reference_time: '2026-12-04T08:00:00+08:00',
+    sources: [wed.source],
+    daily_window: null,
+    routines_confirmed: false,
+    routines: [],
+    free_adjustments: [],
+    events: [],
+    tasks: wed.tasks,
+  };
+  const fri = parsePortalTasksText('实验报告\t传播学研究\t2026-12-11 22:00');
+  const { imported, addedCount, updatedCount, skippedCount, updates } = dedupePortalImport(snap, fri);
+  assert.equal(addedCount, 0);
+  assert.equal(updatedCount, 1);
+  assert.equal(skippedCount, 0);
+  assert.equal(imported.tasks.length, 0);
+
+  const updated = applyPortalDeadlineUpdates(snap, updates, imported.source);
+  assert.equal(updated.tasks.length, 1);
+  assert.equal(updated.tasks[0].deadline_at, '2026-12-11T22:00:00+08:00');
+  const dlEv = updated.tasks[0].evidence.find(e => e.field === 'deadline_at');
+  assert.equal(dlEv.origin, 'source_text');
+  assert.equal(dlEv.quote, '2026-12-11 22:00');
+  assert.ok(updated.sources.some(s => s.id === dlEv.source_id && s.text.includes(dlEv.quote)));
 });

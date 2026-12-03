@@ -9,6 +9,7 @@ const PURE_TS_RE = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[T\s]+(\d{1,2}):(\d{2})(?:
 const TRAILING_TS_RE = /^(.*?)(?:\t+|\s{2,})(\d{4})[-/](\d{1,2})[-/](\d{1,2})[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*$/;
 
 const pad2 = n => String(n).padStart(2, '0');
+const normalizeTaskTitle = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 function stableId(prefix, seed) {
   let h1 = 0x811c9dc5;
@@ -28,7 +29,9 @@ function toBeijingIso(y, m, d, hh, mm, ss = '00') {
   const hour = Number(hh);
   const minute = Number(mm);
   const second = Number(ss || '00');
-  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
+  if (year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() + 1 !== month || check.getUTCDate() !== day) return null;
   const iso = `${year}-${pad2(month)}-${pad2(day)}T${pad2(hour)}:${pad2(minute)}:${pad2(second)}+08:00`;
   return Number.isFinite(Date.parse(iso)) ? iso : null;
 }
@@ -37,7 +40,7 @@ function isShortFieldLine(line) {
   return Boolean(line) && line.length <= 80 && !CHROME_LINE_RE.test(line) && !/[。；！？]/.test(line);
 }
 
-function makePortalTask({ title, course, deadlineIso, sourceId, sourceText, titleQuote, deadlineQuote }) {
+function makePortalTask({ title, course, deadlineIso, sourceId, sourceText, titleQuote, deadlineQuote, disambiguate = '' }) {
   const cleanTitle = String(title || '').trim();
   const cleanCourse = String(course || '').trim();
   if (!cleanTitle || !deadlineIso) return null;
@@ -48,8 +51,9 @@ function makePortalTask({ title, course, deadlineIso, sourceId, sourceText, titl
   const tq = String(titleQuote || cleanTitle).slice(0, 160);
   const dq = String(deadlineQuote || cleanTitle).slice(0, 160);
   const text = String(sourceText || '');
+  const idSeed = disambiguate ? `${normalizeTaskTitle(trimmedTitle)}|${disambiguate}` : normalizeTaskTitle(trimmedTitle);
   return {
-    id: stableId('portal', `${trimmedTitle}|${deadlineIso}`),
+    id: stableId('portal', idSeed),
     title: trimmedTitle,
     deadline_at: deadlineIso,
     estimate_minutes: null,
@@ -88,6 +92,11 @@ export function parsePortalTasksText(text) {
     const key = `${item.course || ''}|${item.title}|${item.deadlineIso}`;
     if (seen.has(key)) return;
     seen.add(key);
+    const fullTitle = item.course && !String(item.title || '').includes(item.course)
+      ? `${item.course} · ${item.title}`
+      : String(item.title || '');
+    const tKey = normalizeTaskTitle(fullTitle.slice(0, 180));
+    const disambiguate = parsed.some(t => normalizeTaskTitle(t.title) === tKey) ? item.deadlineIso : '';
     const task = makePortalTask({
       title: item.title,
       course: item.course,
@@ -96,6 +105,7 @@ export function parsePortalTasksText(text) {
       sourceText,
       titleQuote,
       deadlineQuote,
+      disambiguate,
     });
     if (task) parsed.push(task);
   };
@@ -157,28 +167,115 @@ export function parsePortalTasksText(text) {
   };
 }
 
-/** Remove tasks whose (title, deadline_at) already exist in active snapshot tasks. */
+/** Remove duplicates and detect rescheduled deadlines against existing active tasks. */
 export function dedupePortalImport(snapshot, imported) {
+  const existingTasks = (snapshot?.tasks || []).filter(Boolean);
   const existingKeys = new Set(
-    (snapshot?.tasks || [])
-      .filter(t => t && (t.status === 'active' || t.status === undefined))
-      .map(t => `${String(t.title || '').trim()}|${t.deadline_at || ''}`),
+    existingTasks.map(t => `${normalizeTaskTitle(t.title)}|${t.deadline_at || ''}`),
   );
-  const existingIds = new Set((snapshot?.tasks || []).map(t => t?.id).filter(Boolean));
+  const activeByTitle = new Map();
+  for (const t of existingTasks) {
+    if (t.status !== 'active' && t.status !== undefined) continue;
+    const tKey = normalizeTaskTitle(t.title);
+    if (!tKey) continue;
+    const arr = activeByTitle.get(tKey) || [];
+    arr.push(t);
+    activeByTitle.set(tKey, arr);
+  }
+  const existingIds = new Set(existingTasks.map(t => t.id).filter(Boolean));
   const freshTasks = [];
+  const updates = [];
   let skippedCount = 0;
+
   for (const task of imported?.tasks || []) {
-    const key = `${String(task.title || '').trim()}|${task.deadline_at || ''}`;
-    if (existingKeys.has(key) || existingIds.has(task.id)) {
+    const tKey = normalizeTaskTitle(task.title);
+    const key = `${tKey}|${task.deadline_at || ''}`;
+    if (existingKeys.has(key)) {
       skippedCount += 1;
       continue;
     }
+    let matched = existingTasks.find(t => t.id && t.id === task.id && (t.status === 'active' || t.status === undefined));
+    if (!matched) {
+      const sameTitle = activeByTitle.get(tKey) || [];
+      if (sameTitle.length === 1) matched = sameTitle[0];
+    }
+    if (matched) {
+      if (matched.deadline_at !== task.deadline_at) {
+        const deadlineEvidence = Array.isArray(task.evidence)
+          ? task.evidence.find(e => e && e.field === 'deadline_at') || null
+          : null;
+        updates.push({
+          id: matched.id,
+          title: matched.title,
+          previousDeadline: matched.deadline_at || null,
+          nextDeadline: task.deadline_at,
+          deadlineEvidence,
+        });
+      } else {
+        skippedCount += 1;
+      }
+      existingKeys.add(key);
+      continue;
+    }
+    let nextTask = task;
+    if (existingIds.has(nextTask.id)) {
+      const disambiguatedId = stableId('portal', `${tKey}|${nextTask.deadline_at || ''}`);
+      if (existingIds.has(disambiguatedId)) {
+        skippedCount += 1;
+        continue;
+      }
+      nextTask = { ...nextTask, id: disambiguatedId };
+    }
     existingKeys.add(key);
-    freshTasks.push(task);
+    existingIds.add(nextTask.id);
+    freshTasks.push(nextTask);
   }
   return {
     imported: { ...imported, tasks: freshTasks },
     addedCount: freshTasks.length,
+    updatedCount: updates.length,
     skippedCount,
+    updates,
   };
+}
+
+/** Apply deadline updates from a rescheduled portal paste in place without duplicating tasks. */
+export function applyPortalDeadlineUpdates(snapshot, updates, source) {
+  if (!Array.isArray(updates) || !updates.length || !snapshot || typeof snapshot !== 'object') return snapshot;
+  const next = structuredClone(snapshot);
+  next.sources = Array.isArray(next.sources) ? next.sources : [];
+  next.tasks = Array.isArray(next.tasks) ? next.tasks : [];
+
+  let actualSourceId = source?.id || null;
+  if (source) {
+    const existingSrc = next.sources.find(s => s && (s.id === source.id || (source.text && s.text === source.text)));
+    if (existingSrc) {
+      actualSourceId = existingSrc.id;
+    } else {
+      next.sources.push(structuredClone(source));
+      actualSourceId = source.id;
+    }
+  }
+  const actualSource = actualSourceId ? next.sources.find(s => s && s.id === actualSourceId) : null;
+  const sourceText = String(actualSource?.text || '');
+
+  for (const upd of updates) {
+    const task = next.tasks.find(t => t && t.id === upd.id);
+    if (!task) continue;
+    task.deadline_at = upd.nextDeadline;
+    const evList = Array.isArray(task.evidence) ? task.evidence.filter(e => e && e.field !== 'deadline_at') : [];
+    const rawEv = upd.deadlineEvidence;
+    const quote = String(rawEv?.quote || upd.nextDeadline || '').slice(0, 160);
+    const origin = rawEv?.origin === 'source_text' && actualSourceId && quote && sourceText.includes(quote)
+      ? 'source_text'
+      : 'inferred';
+    if (actualSourceId) {
+      evList.push({ field: 'deadline_at', origin, source_id: actualSourceId, quote });
+    } else {
+      evList.push({ field: 'deadline_at', origin: 'inferred', source_id: task.source_id || 'user_edit', quote });
+    }
+    task.evidence = evList;
+  }
+  next.revision = (Number.isInteger(next.revision) ? next.revision : 0) + 1;
+  return next;
 }

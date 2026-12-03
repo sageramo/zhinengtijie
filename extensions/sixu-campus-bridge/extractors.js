@@ -14,6 +14,7 @@ const CHINESE_DAY = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 日: 7, �
 const pad2 = n => String(n).padStart(2, '0');
 const padClock = clock => String(clock || '').trim().padStart(5, '0');
 const squash = text => String(text ?? '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+const normalizeTitleKey = text => squash(text).toLowerCase();
 const clone = v => structuredClone(v);
 
 function stableId(prefix, seed) {
@@ -34,7 +35,9 @@ function toBjIso(y, m, d, hh, mm, ss = '00') {
   const hour = Number(hh);
   const minute = Number(mm);
   const second = Number(ss || '00');
-  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
+  if (year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() + 1 !== month || check.getUTCDate() !== day) return null;
   const iso = `${year}-${pad2(month)}-${pad2(day)}T${pad2(hour)}:${pad2(minute)}:${pad2(second)}+08:00`;
   return Number.isFinite(Date.parse(iso)) ? iso : null;
 }
@@ -49,7 +52,7 @@ function buildTask({ title, course, deadlineIso, quote }) {
   if (!t || !deadlineIso) return null;
   const fullTitle = (c && !t.includes(c) ? `${c} · ${t}` : t).slice(0, 180);
   return {
-    id: stableId('campus-t', `${fullTitle}|${deadlineIso}`),
+    id: stableId('campus-t', normalizeTitleKey(fullTitle)),
     title: fullTitle,
     deadline_at: deadlineIso,
     estimate_minutes: null,
@@ -275,17 +278,45 @@ export function mergeCampusItemsIntoSnapshot(snapshot, { tasks = [], routines = 
   let addedTasks = 0;
   let updatedTasks = 0;
   for (const incoming of tasks) {
-    const idx = next.tasks.findIndex(
-      t => t && (t.id === incoming.id || (t.title === incoming.title && t.deadline_at === incoming.deadline_at)),
+    const incomingKey = normalizeTitleKey(incoming.title);
+    const sameDeadlineExists = next.tasks.some(
+      t => t && normalizeTitleKey(t.title) === incomingKey && t.deadline_at === incoming.deadline_at,
+    );
+    if (sameDeadlineExists) continue;
+
+    let idx = next.tasks.findIndex(
+      t => t && (t.status === 'active' || t.status === undefined) && t.id === incoming.id,
     );
     if (idx === -1) {
-      next.tasks.push(clone(incoming));
+      const matches = [];
+      next.tasks.forEach((t, i) => {
+        if (t && (t.status === 'active' || t.status === undefined) && normalizeTitleKey(t.title) === incomingKey) {
+          matches.push(i);
+        }
+      });
+      if (matches.length === 1) idx = matches[0];
+    }
+
+    if (idx === -1) {
+      let toAdd = clone(incoming);
+      if (next.tasks.some(t => t && t.id === toAdd.id)) {
+        const disambiguatedId = stableId('campus-t', `${incomingKey}|${incoming.deadline_at || ''}`);
+        if (next.tasks.some(t => t && t.id === disambiguatedId)) continue;
+        toAdd.id = disambiguatedId;
+      }
+      next.tasks.push(toAdd);
       addedTasks += 1;
     } else {
       const prev = next.tasks[idx];
-      if (prev.status === 'completed' || prev.status === 'cancelled') continue;
       if (prev.deadline_at !== incoming.deadline_at) {
-        next.tasks[idx] = { ...prev, deadline_at: incoming.deadline_at };
+        const dlEv = (Array.isArray(incoming.evidence) ? incoming.evidence.find(e => e?.field === 'deadline_at') : null)
+          || { field: 'deadline_at', origin: 'inferred', source_id: SOURCE_ID, quote: incoming.deadline_at };
+        const prevEv = Array.isArray(prev.evidence) ? prev.evidence.filter(e => e && e.field !== 'deadline_at') : [];
+        next.tasks[idx] = {
+          ...prev,
+          deadline_at: incoming.deadline_at,
+          evidence: [...prevEv, { ...dlEv, origin: 'inferred', source_id: SOURCE_ID }],
+        };
         updatedTasks += 1;
       }
     }
@@ -316,5 +347,18 @@ export function mergeCampusItemsIntoSnapshot(snapshot, { tasks = [], routines = 
   return {
     snapshot: next,
     stats: { addedTasks, updatedTasks, addedRoutines, updatedRoutines },
+  };
+}
+
+/** Build a /api/v3/workspace/sync body preserving focus, calibration and memory sections. */
+export function buildWorkspaceSyncPayload(currentWorkspace, mergedSnapshot) {
+  const cur = currentWorkspace && typeof currentWorkspace === 'object' ? currentWorkspace : {};
+  return {
+    base_revision: Number.isInteger(cur.revision) ? cur.revision : 0,
+    snapshot: mergedSnapshot,
+    xieyi: cur.xieyi && typeof cur.xieyi === 'object' ? cur.xieyi : {},
+    focus: cur.focus && typeof cur.focus === 'object' ? cur.focus : {},
+    calibration: Array.isArray(cur.calibration) ? cur.calibration : [],
+    memory: cur.memory && typeof cur.memory === 'object' ? cur.memory : {},
   };
 }

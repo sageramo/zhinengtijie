@@ -1,4 +1,9 @@
-import { extractPortalTasksFromDocument, extractTimetableFromDocument, mergeCampusItemsIntoSnapshot } from './extractors.js';
+import {
+  buildWorkspaceSyncPayload,
+  extractPortalTasksFromDocument,
+  extractTimetableFromDocument,
+  mergeCampusItemsIntoSnapshot,
+} from './extractors.js';
 
 const API_BASE = 'https://campus-action-agent-back.onrender.com';
 const STORE_KEY = 'sixuBridgeAuth';
@@ -140,7 +145,7 @@ $('syncBtn').addEventListener('click', async () => {
     });
     const pushed = await apiJson('/api/v3/workspace/sync', {
       method: 'POST',
-      body: { base_revision: cur.data.revision || 0, snapshot, xieyi: cur.data.xieyi || {} },
+      body: buildWorkspaceSyncPayload(cur.data, snapshot),
     });
     if (pushed.ok) {
       return setStatus(`同步成功：新增 ${stats.addedTasks} 项作业、${stats.addedRoutines} 段课表（更新 ${stats.updatedTasks + stats.updatedRoutines}）。`, 'ok');
