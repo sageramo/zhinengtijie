@@ -127,7 +127,7 @@ export function deriveLearnedFocusHours(logs = [], now = Date.now()) {
   return {
     shichen: SHICHEN_NAMES[best],
     start: `${pad(sHour)}:00`,
-    end: eHour === 24 ? '23:59' : `${pad(eHour)}:00`,
+    end: eHour === 24 || eHour < sHour ? '23:59' : `${pad(eHour)}:00`,
     minutes: Math.round(bins[best]),
   };
 }

@@ -165,3 +165,13 @@ test('研墨 default mode knows 点墨: goals go to 青云之志, untimed 待办
   assert.equal(parseChatAction('记一下买牙膏').kind, 'todo');
   assert.equal(parseChatAction('这学期争取发一篇论文').kind, 'goal');
 });
+
+test('sleep habits: 12 点睡 is midnight, not noon; 睡觉前做事 is not a bedtime (.145)', async () => {
+  const { parseChatAction } = await import('../chat-actions.js');
+  const now = Date.parse('2026-12-03T10:00:00+08:00');
+  assert.deepEqual(parseChatAction('我平时12点睡，8点起', { now }), { kind: 'sleep-habit', wake: '08:00', sleep: '23:59', text: '我平时12点睡，8点起' });
+  assert.equal(parseChatAction('我一般凌晨1点睡', { now }).sleep, '23:59');
+  assert.equal(parseChatAction('我平时11点半睡', { now }).sleep, '23:30');
+  const pre = parseChatAction('平时晚上11点睡觉前背单词', { now });
+  assert.notEqual(pre?.kind, 'sleep-habit');
+});

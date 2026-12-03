@@ -10,7 +10,7 @@
 //      network fails or takes longer than 4 seconds. The API (another origin), POSTs and video ranges pass through.
 const SCOPE = self.registration.scope;
 const SHARE_PATH = new URL('./share-target', SCOPE).pathname;
-const STATIC = 'sixu-static-v1';
+const STATIC = 'sixu-static-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil((async () => {
@@ -73,6 +73,24 @@ self.addEventListener('fetch', event => {
     await Promise.all(files.map((file, index) => cache.put(new URL(`share/file-${index}`, SCOPE), new Response(file, { headers: { 'Content-Type': file.type } }))));
     return Response.redirect(new URL('./#/import?shared=1', SCOPE).href, 303);
   })());
+});
+
+self.addEventListener('push', event => {
+  let data = {};
+  if (event.data) {
+    try { data = event.data.json(); }
+    catch { data = { title: '司序提醒', body: event.data.text() }; }
+  }
+  const title = String(data.title || '司序提醒').slice(0, 120);
+  const options = {
+    body: String(data.body || '').slice(0, 300),
+    icon: new URL('./assets/icon-192.png', SCOPE).href,
+    badge: new URL('./assets/icon-192.png', SCOPE).href,
+    tag: String(data.tag || 'sixu-reach'),
+    renotify: true,
+    data: { url: String(data.url || './#/calendar') },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', event => {

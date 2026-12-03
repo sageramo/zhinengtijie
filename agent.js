@@ -15,6 +15,7 @@ import { createRecognizer, imageProblem } from './screenshot-ocr.js';
 import { parseChatAction, findTask, starterReply, nextChips, planCardMarkup, proposalCardMarkup, PROPOSAL_KIND_LABEL } from './chat-actions.js';
 import { readFocus, writeFocus, pruneStates, setMark, setCommonWindows, addStates, removeState, parseStateSentence, draftLabel, previewRequest, confirmRequest, replanRange, lockedRests, daySegments, bandMarkup, ribbonMarkup, bandUsed, bandLegend, todayStateMarkup, replanMarkup, spanText, dayLabel, isoAt, effectiveRhythm } from './focus.js';
 import { parseJwTimetable, termStartFrom } from './jw-timetable.js';
+import { mergeCucCliIntoSnapshot, parseCucCliPayload } from './cuc-import.js';
 import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorage, sealVault, supportsLocalFileSync, writeLocalBackupFile } from './vault.js';
 import { addGoal, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, xingyunBoardMarkup, xingyunCoverMeta, xingyunSceneMarkup } from './xieyi-scroll.js';
 import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
@@ -319,6 +320,7 @@ const siceState = {
   reach: null,
   reachBusy: '',
   reachTest: null,
+  webPush: { supported: 'PushManager' in window && 'serviceWorker' in navigator && 'Notification' in window, iosNeedHomeScreen: false, subscribed: false, endpoint: '' },
   authPanelOpen: false,
   pwPanelOpen: false,
   pwBusy: false,
@@ -2134,6 +2136,30 @@ $('jwPage').addEventListener('change', async event => {
   }
 });
 $('chooseTimetableImage').addEventListener('click', () => $('timetableImage').click());
+$('chooseCucJson')?.addEventListener('click', () => $('cucJsonFile')?.click());
+$('cucJsonFile')?.addEventListener('change', async event => {
+  const [file] = event.target.files || [];
+  event.target.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 10_000_000) throw new Error('这个 JSON 文件超过 10MB，不像是 cuc-cli 导出。');
+    const text = typeof file.text === 'function' ? await file.text()
+      : await new Promise((resolve, reject) => { const r = new window.FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = () => reject(new Error('文件读不出来。')); r.readAsText(file); });
+    const raw = JSON.parse(text);
+    const parsed = parseCucCliPayload(raw, { termStart: $('termStart')?.value || null });
+    const { snapshot: nextSnap, stats } = mergeCucCliIntoSnapshot(snapshot, parsed);
+    commit(nextSnap);
+    if (parsed.term_start && $('termStart') && !$('termStart').value) $('termStart').value = parsed.term_start;
+    const parts = [];
+    if (parsed.summary.routines) parts.push(`${parsed.summary.routines} 段课表底色`);
+    if (parsed.summary.tasks) parts.push(`${parsed.summary.tasks} 项畅课待办截止`);
+    if (parsed.summary.events) parts.push(`${parsed.summary.events} 场考试`);
+    $('timetablePreview').innerHTML = `<p class="field-help">已从 cuc-cli 同步 ${escapeHTML(parts.join('、') || '0 项')}（新增 ${stats.added.routines + stats.added.tasks + stats.added.events}，更新 ${stats.updated.routines + stats.updated.tasks + stats.updated.events}）。</p>`;
+    tell(`已从 cuc-cli 同步 ${parts.join('、')}${parsed.summary.skipped.length ? `；跳过 ${parsed.summary.skipped.length} 项（已锁定或缺时间）` : ''}。`);
+  } catch (error) {
+    tell(`cuc-cli 导入失败：${error.message}`, 'error');
+  }
+});
 $('timetableImage').addEventListener('change', event => {
   const [file] = event.target.files || [];
   if (file) runTimetable('image', file);
@@ -2781,26 +2807,17 @@ async function runChatAction(text, action) {
     return reply(replyMarkup({ text: `记下了：每天 ${action.span.start}–${action.span.end} 是你的易倦时段${action.guessed ? '（先按午后常用时段记下）' : ''}。时序山水会为这段绘出灰雾，观澜与题跋作息卡也会避开它安排高耗能任务。` }), ['查看或调整作息', '这周还剩多少时间？']);
   }
   if (action.kind === 'sleep-habit') {
+    // 改铺纸作息会改掉一周的留白：先给出将要写成的样子，点「写进铺纸」才生效（.145）
     const baseWin = snapshot.daily_window || DEFAULT_WINDOW;
-    const updatedWin = baseWin.map(day => ({
+    const updatedWin = baseWin.map(day => day && ({
       start: action.wake || day.start,
-      end: action.sleep && (!action.wake || action.sleep > (action.wake || day.start)) ? action.sleep : day.end,
+      end: action.sleep && action.sleep > (action.wake || day.start) ? action.sleep : day.end,
     }));
-    const parts = [action.wake ? `${action.wake} 起床` : '', action.sleep ? `${action.sleep} 就寝` : ''].filter(Boolean).join('，');
-    userProfile = normalizeProfile({
-      ...userProfile,
-      constraints: parts ? `${parts}${userProfile.constraints ? `；${userProfile.constraints}` : ''}`.slice(0, 240) : userProfile.constraints,
-      memory_facts: [
-        ...(userProfile.memory_facts || []).filter(f => !/起床|就寝|睡觉/.test(f.text)),
-        { id: `mf-${Date.now()}`, text: action.text, category: 'habit', confirmed: true },
-      ],
-    });
-    writeProfile(storage, userProfile);
-    commit(setDailyWindow(snapshot, updatedWin));
-    renderInkRhythmBar();
-    renderSicePage();
-    if (authSession?.token) request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
-    return reply(replyMarkup({ text: `已记住你的起居作息（${parts}），同步更新了铺纸作息范围与题跋作息记忆；画卷留白和观澜建议都会照此边界推算。` }), ['这周还剩多少时间？']);
+    const parts = [action.wake ? `${action.wake} 起床` : '', action.sleep ? `${action.sleep === '23:59' ? '午夜前后' : action.sleep} 就寝` : ''].filter(Boolean).join('，');
+    pendingSleep = { action, updatedWin, parts };
+    const same = updatedWin.every(d => !d || (d.start === updatedWin[0]?.start && d.end === updatedWin[0]?.end));
+    const preview = same && updatedWin[0] ? `每天 ${updatedWin[0].start}–${updatedWin[0].end}` : `工作日 ${updatedWin[0]?.start}–${updatedWin[0]?.end} · 周末 ${updatedWin[5]?.start}–${updatedWin[5]?.end}`;
+    return reply(`${replyMarkup({ text: `听起来是你的起居作息（${parts}）。要把铺纸的作息范围改成 ${preview} 吗？这会改变每天留白的边界。` })}<p class="inline-links"><button type="button" class="primary-button" data-sleep-apply>写进铺纸</button><button type="button" class="text-button" data-sleep-skip>不用</button></p>`, []);
   }
   if (action.kind === 'focus-window') {
     if (action.missing) {
@@ -3146,7 +3163,29 @@ async function adoptProposal(id, button) {
   }
 }
 // The chips send their sentence; a 起步卡 has its own 5-minute timer and copy button.
+let pendingSleep = null;
+function applySleepHabit() {
+  if (!pendingSleep) return;
+  const { action, updatedWin, parts } = pendingSleep;
+  pendingSleep = null;
+  userProfile = normalizeProfile({
+    ...userProfile,
+    constraints: parts ? `${parts}${userProfile.constraints ? `；${userProfile.constraints}` : ''}`.slice(0, 240) : userProfile.constraints,
+    memory_facts: [
+      ...(userProfile.memory_facts || []).filter(f => !/起床|就寝|睡觉/.test(f.text)),
+      { id: `mf-${Date.now()}`, text: action.text, category: 'habit', confirmed: true },
+    ],
+  });
+  writeProfile(storage, userProfile);
+  commit(setDailyWindow(snapshot, updatedWin));
+  renderInkRhythmBar();
+  renderSicePage();
+  if (authSession?.token) request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
+  tell(`已记住起居作息（${parts}），铺纸作息范围已更新。`);
+}
 $('inkThread').addEventListener('click', event => {
+  if (event.target.closest('[data-sleep-apply]')) { applySleepHabit(); event.target.closest('.inline-links')?.remove(); return; }
+  if (event.target.closest('[data-sleep-skip]')) { pendingSleep = null; event.target.closest('.inline-links')?.remove(); tell('好，铺纸的作息没动。'); return; }
   const openScroll = event.target.closest('[data-open-scroll]');
   if (openScroll) {
     event.preventDefault();
@@ -4357,7 +4396,7 @@ $('focusView')?.addEventListener('click', event => {
   if (adoptRhythmBtn) {
     const [start, end] = String(adoptRhythmBtn.dataset.glAdoptRhythm || '').split('-');
     if (start && end) {
-      saveFocus(setCommonWindows(focusSettings, { weekday: { start, end }, weekend: { start, end } }));
+      try { saveFocus(setCommonWindows(focusSettings, { weekday: { start, end }, weekend: { start, end } })); } catch (error) { tell(error.message, 'warning'); return; }
       renderFocusPage();
       renderInkRhythmBar();
       renderSicePage();
@@ -4616,7 +4655,7 @@ function renderSicePage() {
     calibration: readCalibration(storage),
     memory: estimateMemory,
     feedback: computeLocalFeedback({ snapshot, xieyiState, calibration: readCalibration(storage), profile: userProfile, now: nowMs }),
-    reachHtml: reachCardMarkup({ auth: authSession, reach: siceState.reach, apiBase, busy: siceState.reachBusy, testResult: siceState.reachTest }),
+    reachHtml: reachCardMarkup({ auth: authSession, reach: siceState.reach, apiBase, busy: siceState.reachBusy, testResult: siceState.reachTest, webPush: siceState.webPush }),
     droppedHtml: droppedThreadsCardMarkup({ threads }),
     governanceHtml: governanceSideCardMarkup({ governance: userProfile.governance, gate, auth: authSession }),
     rhythm: r,
@@ -4624,8 +4663,51 @@ function renderSicePage() {
   });
 }
 
-// ---- 提醒：日历订阅地址与推送设置（后端 /api/v3/reach）-----------------------------------------------------
+// ---- 提醒：日历订阅地址与推送设置（后端 /api/v3/reach + Web Push）--------------------------------------
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const out = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i += 1) out[i] = rawData.charCodeAt(i);
+  return out;
+}
+function deviceLabel() {
+  const ua = navigator.userAgent || '';
+  if (/iPhone/i.test(ua)) return 'iPhone 主屏幕';
+  if (/iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'iPad 主屏幕';
+  if (/Android/i.test(ua)) return 'Android 手机';
+  if (/Macintosh|Mac OS/i.test(ua)) return 'Mac 浏览器';
+  return '电脑浏览器';
+}
+async function refreshWebPushEnv() {
+  const ua = navigator.userAgent || '';
+  const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches || navigator.standalone === true);
+  if (isIos && !standalone) {
+    siceState.webPush = { supported: false, iosNeedHomeScreen: true, subscribed: false, endpoint: '' };
+    return;
+  }
+  const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (!supported) {
+    siceState.webPush = { supported: false, iosNeedHomeScreen: false, subscribed: false, endpoint: '' };
+    return;
+  }
+  try {
+    const reg = swRegistration || await navigator.serviceWorker.getRegistration('./sw.js');
+    const sub = await reg?.pushManager?.getSubscription?.();
+    siceState.webPush = {
+      supported: true,
+      iosNeedHomeScreen: false,
+      subscribed: Boolean(sub?.endpoint),
+      endpoint: sub?.endpoint || '',
+    };
+  } catch {
+    siceState.webPush = { supported: true, iosNeedHomeScreen: false, subscribed: false, endpoint: '' };
+  }
+}
 async function loadReach() {
+  refreshWebPushEnv().then(() => renderSicePage()).catch(() => {});
   if (!authSession?.token) { siceState.reach = null; return; }
   siceState.reachBusy = siceState.reach ? siceState.reachBusy : 'load';
   try {
@@ -4955,9 +5037,71 @@ $('siceView')?.addEventListener('click', async event => {
     siceState.reachTest = null;
     renderSicePage();
     try {
-      siceState.reachTest = await request('/api/v3/reach/test', {}, apiBase, 20000);
+      siceState.reachTest = await request('/api/v3/reach/test', { channel: 'webhook' }, apiBase, 20000);
     } catch (err) {
       siceState.reachTest = { ok: false, error: err.message };
+    } finally {
+      siceState.reachBusy = '';
+      renderSicePage();
+    }
+    return;
+  }
+  if (event.target.closest('[data-reach-webpush-test]')) {
+    siceState.reachBusy = 'test';
+    siceState.reachTest = null;
+    renderSicePage();
+    try {
+      siceState.reachTest = await request('/api/v3/reach/test', { channel: 'web_push' }, apiBase, 20000);
+    } catch (err) {
+      siceState.reachTest = { ok: false, kind: 'web_push', error: err.message };
+    } finally {
+      siceState.reachBusy = '';
+      renderSicePage();
+    }
+    return;
+  }
+  if (event.target.closest('[data-reach-webpush-enable]')) {
+    const pubKey = siceState.reach?.web_push?.public_key;
+    if (!pubKey) { tell('云端还没返回推送公钥，请先点重新获取。', 'error'); return; }
+    siceState.reachBusy = 'webpush';
+    siceState.reachTest = null;
+    renderSicePage();
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') throw new Error('浏览器通知权限没有放行，请在手机设置或浏览器里允许「司序」发送通知。');
+      const reg = swRegistration || await navigator.serviceWorker.register('./sw.js');
+      swRegistration = reg;
+      await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+      const sub = existing || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(pubKey) });
+      const json = sub.toJSON();
+      siceState.reach = await request('/api/v3/reach/web-push/subscribe', { endpoint: json.endpoint, keys: json.keys, label: deviceLabel() }, apiBase, 15000);
+      await refreshWebPushEnv();
+      tell('已开启本机锁屏推送，可点「试发锁屏推送」体验效果。');
+    } catch (err) {
+      tell(`开启锁屏推送失败：${err.message || err}`, 'error');
+    } finally {
+      siceState.reachBusy = '';
+      renderSicePage();
+    }
+    return;
+  }
+  if (event.target.closest('[data-reach-webpush-disable]')) {
+    siceState.reachBusy = 'webpush';
+    siceState.reachTest = null;
+    renderSicePage();
+    try {
+      const reg = swRegistration || await navigator.serviceWorker.getRegistration('./sw.js');
+      const sub = await reg?.pushManager?.getSubscription?.();
+      const endpoint = sub?.endpoint || siceState.webPush.endpoint;
+      if (sub) await sub.unsubscribe().catch(() => {});
+      if (endpoint) {
+        siceState.reach = await request('/api/v3/reach/web-push/unsubscribe', { endpoint }, apiBase, 15000);
+      }
+      await refreshWebPushEnv();
+      tell('已关闭本机锁屏推送。');
+    } catch (err) {
+      tell(`关闭锁屏推送失败：${err.message || err}`, 'error');
     } finally {
       siceState.reachBusy = '';
       renderSicePage();
@@ -5281,7 +5425,7 @@ $('siceView')?.addEventListener('click', async event => {
     const nextFocus = { ...setCommonWindows(focusSettings, { weekday: null, weekend: null, low: null }), states: [] };
     userProfile = normalizeProfile({ ...userProfile, preferred_focus_slots: [], rhythm_customized: false, constraints: '' });
     writeProfile(storage, userProfile);
-    if (snapshot.daily_window) commit(setDailyWindow(snapshot, null), { render: 'none' });
+    // 只清节律记忆；铺纸的作息范围决定留白，留着（.145：从前一并清掉，画卷整周变成「留白未设定」）
     saveFocus(nextFocus);
     renderDayGrid();
     renderFocusPage();
@@ -5290,7 +5434,7 @@ $('siceView')?.addEventListener('click', async event => {
       request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
       syncWorkspaceToCloud({ strategy: 'strict', silent: true }).catch(() => {});
     }
-    tell('已清空全部作息与节律记忆，不设也不影响排期与画卷。');
+    tell('已清空专注、易倦与作息约束的记忆；铺纸的作息范围没动，留白照旧。');
   }
 });
 

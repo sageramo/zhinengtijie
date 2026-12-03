@@ -301,12 +301,15 @@ export function parseSleepHabit(text) {
   if (!/(?:睡|早睡|熬夜|起床|醒|起)/.test(line)) return null;
   if (/明天|今天|今晚|待会/.test(line) && !/(?:平时|每天|一般|通常|习惯)/.test(line)) return null;
   const wakeMatch = line.match(/(?:早上|上午|清晨)?\s*(\d{1,2}|[五六七八九十]{1,2})(?:点|:00)?(半)?\s*(?:左右|前|钟)?\s*(?:起床|醒|起(?=$|[，。,.\s]))/);
-  const sleepMatch = line.match(/(?:晚上|夜里|凌晨)?\s*(\d{1,2}|[零一二九十十一十二]{1,3})(?:点|:00)?(半)?\s*(?:左右|前|钟)?\s*(?:睡觉|睡|熄灯|就寝)/);
+  // 「睡觉前背单词」说的是睡前做事，不是几点睡（.145）
+  const sleepMatch = line.match(/(?:晚上|夜里|凌晨)?\s*(\d{1,2}|[零一二九十十一十二]{1,3})(?:点|:00)?(半)?\s*(?:左右|前|钟)?\s*(?:睡觉|睡|熄灯|就寝)(?!觉?前|.{0,2}(?:背|看|读|写|做|学|练))/);
   if (!wakeMatch && !sleepMatch) return null;
   const toClock = (m, evening) => {
     if (!m) return null;
     let h = num(m[1]);
     if (Number.isNaN(h) || h > 24) return null;
+    // 睡：12 点 / 24 点 / 凌晨一到四点都是过了午夜——一天的作息只到当天 23:59（.145：从前把「12点睡」读成中午）
+    if (evening && (h === 12 || h === 24 || h === 0 || h <= 4)) return '23:59';
     if (evening && h >= 7 && h < 12) h += 12;
     return `${pad(Math.min(23, h))}:${m[2] ? '30' : '00'}`;
   };

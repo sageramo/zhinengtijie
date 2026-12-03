@@ -4700,6 +4700,7 @@ html[data-current="import"] [data-page="import"] {
 .sc-reach h3 { margin: 0 !important; }
 .sc-reach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 6px; }
 .sc-reach-way { display: grid; align-content: start; gap: 10px; padding: 16px 18px; border-radius: 12px; background: rgba(255, 255, 255, .5); box-shadow: 0 0 0 1px rgba(29, 70, 96, .08); }
+.sc-reach-way.is-webpush { grid-column: 1 / -1; background: rgba(255, 253, 246, .72); box-shadow: 0 0 0 1px rgba(29, 70, 96, .14); }
 .sc-reach-way h4 { margin: 0 !important; font-family: var(--font-serif) !important; font-size: 1.05rem !important; font-weight: 700; letter-spacing: .06em !important; color: var(--mo) !important; }
 .sc-reach-way p { margin: 0; font-size: .9rem; line-height: 1.7; color: #4d5a64; }
 .sc-reach-way input[type="url"] { width: 100%; box-sizing: border-box; padding: 9px 2px; border: 0; border-bottom: 1px solid rgba(29, 70, 96, .28); background: transparent; font-family: var(--font-serif); font-size: .96rem; color: var(--mo); }

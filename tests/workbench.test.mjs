@@ -1992,12 +1992,13 @@ test('四卷总览与时序山水封面同源、无多余「去题跋调整」�
   assert.equal((ovCardHtml.match(/class="ss-glow"/g) || []).length > 0, (coverHtml.match(/class="ss-glow"/g) || []).length > 0, '总览与真实封面的暖光焦点一致');
   assert.doesNotMatch(app.find('#calendarView .cal-rhythm-strip').textContent, /去题跋调整/);
 
-  // Clearing rhythm resets daily_window, focus windows, constraints, and hides glow/haze & #inkRhythmBar.
+  // Clearing rhythm memory resets focus windows and constraints, hides glow/haze — but leaves 铺纸's daily_window (留白) alone (.145).
   app.click('[data-tab="agent"]');
   await settle(60);
+  const windowBefore = JSON.stringify(app.stored().daily_window);
   app.click('[data-sice-rhythm-clear]');
   await settle(80);
-  assert.equal(app.stored().daily_window, null);
+  assert.equal(JSON.stringify(app.stored().daily_window), windowBefore, '铺纸作息范围不受「清空作息记忆」影响');
   const clearedFocus = JSON.parse(app.data.get('sixu.focus.v1'));
   assert.deepEqual(clearedFocus.windows, []);
   assert.deepEqual(clearedFocus.lowWindows || [], []);
@@ -2012,4 +2013,20 @@ test('四卷总览与时序山水封面同源、无多余「去题跋调整」�
   const cleanCover = app.find('#calendarView .scroll-cover').innerHTML;
   assert.equal((cleanCover.match(/class="ss-glow"/g) || []).length, 0);
   assert.equal((cleanCover.match(/class="ss-haze"/g) || []).length, 0);
+});
+
+test('a bedtime sentence in 研墨 only proposes the 铺纸 change; 写进铺纸 applies it, and 12 点睡 never cuts 留白 to the morning (.145)', async t => {
+  const app = await boot(t);
+  app.window.location.hash = '#/import';
+  await settle(60);
+  const before = JSON.stringify(app.stored()?.daily_window ?? null);
+  app.find('#noticeText').value = '我平时12点睡，8点起';
+  app.submit('#noticeForm');
+  await settle(120);
+  assert.equal(JSON.stringify(app.stored()?.daily_window ?? null), before, 'nothing written before confirming');
+  assert.ok(app.find('#inkThread [data-sleep-apply]'), 'asks first');
+  app.click('#inkThread [data-sleep-apply]');
+  await settle(80);
+  const win = app.stored().daily_window;
+  assert.ok(win.every(day => day.start === '08:00' && day.end === '23:59'), JSON.stringify(win));
 });

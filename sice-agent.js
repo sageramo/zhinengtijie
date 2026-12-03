@@ -776,34 +776,60 @@ export function liangliMarkup({ goals = [], decomposition = null, simulation = n
 }
 
 /**
- * 「提醒」（.114）：网页关着也能提醒到人。两条路都在后端：系统日历订阅（webcal，闹钟由手机日历响）、
- * 推送到手机（Server酱→微信 / 企业微信 / 飞书 / 钉钉 / Bark）。未登录时只能下载一次性的日历文件。
+ * 「提醒」（.114 + .146 Web Push）：网页关着也能提醒到人。
+ * 三条路都在后端协同：iOS 主屏幕 / 浏览器原生锁屏推送（APNs Web Push）、系统日历订阅（webcal）、
+ * 以及推送到微信/企微/飞书/钉钉/Bark。未登录时只能下载一次性的日历文件。
  */
-export function reachCardMarkup({ auth = null, reach = null, apiBase = '', busy = '', testResult = null } = {}) {
-  const intro = '<p class="sc-muted">网页关着也能提醒你。日历订阅让手机日历自己响闹钟，推送把截止和今日安排发到微信或手机。</p>';
+export function reachCardMarkup({ auth = null, reach = null, apiBase = '', busy = '', testResult = null, webPush = null } = {}) {
+  const intro = '<p class="sc-muted">网页关着也能提醒你。iPhone 添加到主屏幕可开原生锁屏弹窗，也支持系统日历闹钟与微信/Webhook 推送。</p>';
   if (!auth) {
     return `<section class="sc-card sc-reach" aria-label="提醒">
       <p class="sc-sec-name">提 醒</p><h3>网页关着，也能提醒到你</h3>${intro}
       <div class="sc-reach-guest">
-        <p>订阅与推送要靠云端替你看着，需要先登录。</p>
+        <p>锁屏推送、日历订阅与定时巡检都要靠云端替你看着，需要先登录。</p>
         <div class="sc-reach-ops"><button type="button" class="primary-button" data-sice-open-auth>登录 / 注册</button><button type="button" data-reach-ics-once>先下载一次性日历文件</button></div>
-        <p class="sc-reach-note">一次性文件导入后不会跟着清单更新；订阅才会。</p>
+        <p class="sc-reach-note">一次性文件导入后不会跟着清单更新；开启锁屏推送或订阅才会。</p>
       </div>
     </section>`;
   }
   if (!reach) {
-    return `<section class="sc-card sc-reach" aria-label="提醒"><p class="sc-sec-name">提 醒</p><h3>网页关着，也能提醒到你</h3>${intro}<p class="xy-empty-hint">${busy === 'load' ? '正在取订阅地址…' : '暂时连不上云端，稍后再试。'}</p><button type="button" data-reach-reload>重新获取</button></section>`;
+    return `<section class="sc-card sc-reach" aria-label="提醒"><p class="sc-sec-name">提 醒</p><h3>网页关着，也能提醒到你</h3>${intro}<p class="xy-empty-hint">${busy === 'load' ? '正在取推送与订阅配置…' : '暂时连不上云端，稍后再试。'}</p><button type="button" data-reach-reload>重新获取</button></section>`;
   }
   const httpsUrl = `${String(apiBase || '').replace(/\/$/, '')}${reach.feed_path}`;
   const webcal = httpsUrl.replace(/^https?:\/\//, 'webcal://');
   const push = reach.push || {};
+  const wpServer = reach.web_push || {};
+  const wp = webPush || {};
   const settings = reach.settings || {};
-  const test = testResult
+  const isWebPushTest = testResult && testResult.kind === 'web_push';
+  const webPushNotice = isWebPushTest
+    ? `<p class="sc-reach-test ${testResult.ok ? 'is-ok' : 'is-err'}">${testResult.ok ? `已发出，看看本机锁屏/通知中心（成功 ${Number(testResult.sent) || 1} 台设备）。` : `没发出去：${escapeHTML(testResult.error || '推送被拒绝')}`}</p>`
+    : '';
+  const test = testResult && !isWebPushTest
     ? `<p class="sc-reach-test ${testResult.ok ? 'is-ok' : 'is-err'}">${testResult.ok ? `已发出，去${escapeHTML(testResult.label || '手机')}看看。` : `没发出去：${escapeHTML(testResult.error || '推送服务拒绝了')}`}</p>`
     : '';
+  let webPushBody = '';
+  if (wp.iosNeedHomeScreen) {
+    webPushBody = '<p>在 iPhone Safari 网页里收不到推送；点底部 <b>「分享」→「添加到主屏幕」</b>，再从桌面「司序」图标打开，就能一键开启苹果官方原生锁屏弹窗（免装 App）。</p>';
+  } else if (!wp.supported) {
+    webPushBody = '<p>当前浏览器环境暂不支持 Web Push（iOS 需 16.4+ 且从主屏幕打开），可使用下方系统日历订阅或微信推送。</p>';
+  } else {
+    const devCount = Number(wpServer.count) || 0;
+    const statusText = wp.subscribed
+      ? `本机已开启原生锁屏推送（账号下共 ${devCount || 1} 台设备接入），按下方 7:00 早报与 3 小时提醒规则弹窗。`
+      : `当前浏览器未开启本机推送${devCount ? `（账号下已有其他 ${devCount} 台设备接入）` : ''}；点下面即可接收苹果/桌面原生通知。`;
+    const ops = wp.subscribed
+      ? `<button type="button" class="primary-button" data-reach-webpush-test ${busy === 'webpush' || busy === 'test' ? 'disabled' : ''}>${busy === 'test' ? '发送中…' : '试发锁屏推送'}</button><button type="button" class="text-button" data-reach-webpush-disable ${busy === 'webpush' ? 'disabled' : ''}>关闭本机推送</button>`
+      : `<button type="button" class="primary-button" data-reach-webpush-enable ${busy === 'webpush' || !wpServer.public_key ? 'disabled' : ''}>${busy === 'webpush' ? '开启中…' : '开启本机锁屏推送'}</button>`;
+    webPushBody = `<p>${statusText}</p><div class="sc-reach-ops">${ops}</div>${webPushNotice}`;
+  }
   return `<section class="sc-card sc-reach" aria-label="提醒">
     <p class="sc-sec-name">提 醒</p><h3>网页关着，也能提醒到你</h3>${intro}
     <div class="sc-reach-grid">
+      <div class="sc-reach-way is-webpush">
+        <h4>手机锁屏推送（iPhone 主屏幕 / 浏览器原生）</h4>
+        ${webPushBody}
+      </div>
       <div class="sc-reach-way">
         <h4>订阅到手机日历</h4>
         <p>截止、课表与已排的落笔块都带提前 ${Number(settings.lead_minutes) || 30} 分钟的闹钟；清单改了，日历约一小时内跟着变。</p>
@@ -818,7 +844,7 @@ export function reachCardMarkup({ auth = null, reach = null, apiBase = '', busy 
         </details>
       </div>
       <form class="sc-reach-way" data-reach-push-form>
-        <h4>推送到手机</h4>
+        <h4>推送到微信 / Webhook</h4>
         <p>${push.configured ? `已接入 <b>${escapeHTML(push.label || '推送')}</b> · <span class="sc-reach-mask">${escapeHTML(push.masked_url || '')}</span>` : '贴上你自己的推送地址：Server酱（推到微信）、企业微信群机器人、飞书、钉钉或 Bark（iOS）。'}</p>
         <label class="sr-only" for="reachWebhook">推送地址</label>
         <input id="reachWebhook" name="webhook_url" type="url" maxlength="300" placeholder="${push.configured ? '换一个地址（留空不改）' : 'https://sctapi.ftqq.com/SCT….send'}">

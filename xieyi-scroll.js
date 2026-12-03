@@ -907,7 +907,8 @@ function hoursMarkup(state, now, rhythm = null) {
   const range = i => { const s = (i * 2 + 23) % 24; return `${s}–${(s + 2) % 24 || 24} 时`; };
   const sH = (best * 2 + 23) % 24;
   const eH = (sH + 2) % 24 || 24;
-  const adoptSpan = `${String(sH).padStart(2, '0')}:00-${eH === 24 ? '23:59' : `${String(eH).padStart(2, '0')}:00`}`;
+  // 子时（23–1 时）跨过午夜：作息时段不跨日，记成 23:00–23:59（.145）
+  const adoptSpan = `${String(sH).padStart(2, '0')}:00-${eH === 24 || eH < sH ? '23:59' : `${String(eH).padStart(2, '0')}:00`}`;
   const rememberLine = rhythm?.focusSummary
     ? `当前记住的专注：${rhythm.focusSummary}${rhythm.lowSummary ? ` · 易倦：${rhythm.lowSummary}` : ''}`
     : '';
