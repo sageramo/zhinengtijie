@@ -15,7 +15,6 @@ import { createRecognizer, imageProblem } from './screenshot-ocr.js';
 import { parseChatAction, findTask, starterReply, nextChips, planCardMarkup, proposalCardMarkup, PROPOSAL_KIND_LABEL } from './chat-actions.js';
 import { readFocus, writeFocus, pruneStates, setMark, setCommonWindows, addStates, removeState, parseStateSentence, draftLabel, previewRequest, confirmRequest, replanRange, lockedRests, daySegments, bandMarkup, ribbonMarkup, bandUsed, bandLegend, todayStateMarkup, replanMarkup, spanText, dayLabel, isoAt, effectiveRhythm } from './focus.js';
 import { parseJwTimetable, termStartFrom } from './jw-timetable.js';
-import { mergeCucCliIntoSnapshot, parseCucCliPayload } from './cuc-import.js';
 import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorage, sealVault, supportsLocalFileSync, writeLocalBackupFile } from './vault.js';
 import { addGoal, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, markNotePromoted, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setGoalTab, setScrollMode, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, weeklyLedgerBrief, writeXieyi, xieyiBoardMarkup, xingyunBoardMarkup, xingyunCoverMeta, xingyunSceneMarkup } from './xieyi-scroll.js';
 import { COMPANION_PRESETS, companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
@@ -2136,30 +2135,6 @@ $('jwPage').addEventListener('change', async event => {
   }
 });
 $('chooseTimetableImage').addEventListener('click', () => $('timetableImage').click());
-$('chooseCucJson')?.addEventListener('click', () => $('cucJsonFile')?.click());
-$('cucJsonFile')?.addEventListener('change', async event => {
-  const [file] = event.target.files || [];
-  event.target.value = '';
-  if (!file) return;
-  try {
-    if (file.size > 10_000_000) throw new Error('这个 JSON 文件超过 10MB，不像是 cuc-cli 导出。');
-    const text = typeof file.text === 'function' ? await file.text()
-      : await new Promise((resolve, reject) => { const r = new window.FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = () => reject(new Error('文件读不出来。')); r.readAsText(file); });
-    const raw = JSON.parse(text);
-    const parsed = parseCucCliPayload(raw, { termStart: $('termStart')?.value || null });
-    const { snapshot: nextSnap, stats } = mergeCucCliIntoSnapshot(snapshot, parsed);
-    commit(nextSnap);
-    if (parsed.term_start && $('termStart') && !$('termStart').value) $('termStart').value = parsed.term_start;
-    const parts = [];
-    if (parsed.summary.routines) parts.push(`${parsed.summary.routines} 段课表底色`);
-    if (parsed.summary.tasks) parts.push(`${parsed.summary.tasks} 项畅课待办截止`);
-    if (parsed.summary.events) parts.push(`${parsed.summary.events} 场考试`);
-    $('timetablePreview').innerHTML = `<p class="field-help">已从 cuc-cli 同步 ${escapeHTML(parts.join('、') || '0 项')}（新增 ${stats.added.routines + stats.added.tasks + stats.added.events}，更新 ${stats.updated.routines + stats.updated.tasks + stats.updated.events}）。</p>`;
-    tell(`已从 cuc-cli 同步 ${parts.join('、')}${parsed.summary.skipped.length ? `；跳过 ${parsed.summary.skipped.length} 项（已锁定或缺时间）` : ''}。`);
-  } catch (error) {
-    tell(`cuc-cli 导入失败：${error.message}`, 'error');
-  }
-});
 $('timetableImage').addEventListener('change', event => {
   const [file] = event.target.files || [];
   if (file) runTimetable('image', file);
