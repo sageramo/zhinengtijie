@@ -62,8 +62,8 @@ function buildTask({ title, course, deadlineIso, quote }) {
     materials: [],
     source_id: SOURCE_ID,
     evidence: [
-      { field: 'title', origin: 'rule', source_id: SOURCE_ID, quote: String(quote || fullTitle).slice(0, 160) },
-      { field: 'deadline_at', origin: 'rule', source_id: SOURCE_ID, quote: String(quote || deadlineIso).slice(0, 160) },
+      { field: 'title', origin: 'source_text', source_id: SOURCE_ID, quote: String(quote || fullTitle).slice(0, 160) },
+      { field: 'deadline_at', origin: 'source_text', source_id: SOURCE_ID, quote: String(quote || deadlineIso).slice(0, 160) },
     ],
     notes: ['司序伴侣端侧同步'],
   };

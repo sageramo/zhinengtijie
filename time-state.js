@@ -54,13 +54,29 @@ export function serializeTimeSnapshot(snapshot) {
   return text;
 }
 
+const VALID_EVIDENCE_ORIGINS = new Set(['source_text', 'user_input', 'inferred']);
+
+function repairEvidenceOrigins(snapshot) {
+  for (const key of ['tasks', 'events']) {
+    for (const item of snapshot[key] || []) {
+      if (!item || !Array.isArray(item.evidence)) continue;
+      for (const entry of item.evidence) {
+        if (entry && typeof entry === 'object' && !VALID_EVIDENCE_ORIGINS.has(entry.origin)) {
+          entry.origin = 'source_text';
+        }
+      }
+    }
+  }
+  return snapshot;
+}
+
 export function parseTimeSnapshot(text) {
   if (typeof text !== 'string') fail('导入内容必须是JSON文本');
   let data;
   try { data = JSON.parse(text); } catch { fail('无法读取清单JSON，请检查文件内容'); }
   if (data?.schema_version === 2) return migrateV2(parseSnapshot(text));
   requireShape(data);
-  return data;
+  return repairEvidenceOrigins(data);
 }
 
 /** Read the v3 list; if only a v2 list exists, convert it in memory and leave the v2 bytes as they are. */

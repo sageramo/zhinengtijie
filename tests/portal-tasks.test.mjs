@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dedupePortalImport, parsePortalTasksText } from '../portal-tasks.js';
+import { parseTimeSnapshot } from '../time-state.js';
 
 const SCREENSHOT_STACKED = `
 待办任务
@@ -35,6 +36,28 @@ test('parsePortalTasksText parses 3-line stacked i.cuc.edu.cn portal list matchi
   assert.equal(res.tasks[3].deadline_at, '2026-12-20T15:59:00+08:00');
   assert.equal(res.tasks[4].title, 'C++基础与AI辅助编程 · ch16');
   assert.equal(res.tasks[4].deadline_at, '2026-12-07T15:59:00+08:00');
+  for (const t of res.tasks) {
+    assert.ok(t.evidence.every(e => e.origin === 'source_text'));
+  }
+});
+
+test('parseTimeSnapshot auto-repairs legacy invalid evidence origin values', () => {
+  const saved = JSON.stringify({
+    schema_version: 3,
+    revision: 1,
+    timezone: 'Asia/Shanghai',
+    reference_time: '2026-12-04T00:00:00+08:00',
+    sources: [],
+    daily_window: null,
+    routines_confirmed: false,
+    routines: [],
+    free_adjustments: [],
+    events: [{ id: 'e1', title: '讲座', evidence: [{ field: 'title', origin: 'user_input', source_id: null, quote: null }] }],
+    tasks: [{ id: 't1', title: 'ch16', evidence: [{ field: 'title', origin: 'rule', source_id: 's1', quote: 'ch16' }] }],
+  });
+  const parsed = parseTimeSnapshot(saved);
+  assert.equal(parsed.tasks[0].evidence[0].origin, 'source_text');
+  assert.equal(parsed.events[0].evidence[0].origin, 'user_input');
 });
 
 test('parsePortalTasksText parses tab-separated and multi-space single-line rows', () => {

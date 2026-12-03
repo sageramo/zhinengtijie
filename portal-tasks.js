@@ -59,8 +59,8 @@ function makePortalTask({ title, course, deadlineIso, sourceId, quote }) {
     materials: [],
     source_id: sourceId,
     evidence: [
-      { field: 'title', origin: 'rule', source_id: sourceId, quote },
-      { field: 'deadline_at', origin: 'rule', source_id: sourceId, quote },
+      { field: 'title', origin: 'source_text', source_id: sourceId, quote },
+      { field: 'deadline_at', origin: 'source_text', source_id: sourceId, quote },
     ],
     notes: ['中传门户课程任务'],
   };

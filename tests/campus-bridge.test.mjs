@@ -35,6 +35,9 @@ test('extractPortalTasksFromDocument handles i.cuc.edu.cn tables and flex cards'
   assert.equal(tasks[0].title, '复变函数 · 第一次作业');
   assert.equal(tasks[0].deadline_at, '2026-12-10T15:59:00+08:00');
   assert.equal(tasks[1].title, 'C++基础与AI辅助编程 · ch16');
+  for (const t of tasks) {
+    assert.ok(t.evidence.every(e => e.origin === 'source_text'));
+  }
   dom.window.close();
 });
 
