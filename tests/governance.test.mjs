@@ -100,3 +100,46 @@ test('detectDroppedThreads detects migrated personal tasks dated in the past 1-7
   assert.equal(threads[0].kind, 'stale_handnote');
   assert.equal(threads[0].ref_id, 'pt-1');
 });
+
+test('detectDroppedThreads resets at Monday 00:00 Beijing time and ignores previous-week threads', () => {
+  const monNow = Date.parse('2026-12-07T15:30:00+08:00');
+  const prevSnapshot = {
+    tasks: [
+      { id: 'old-meta', title: '上周缺截止任务', status: 'active', deadline_at: null, created_at: '2026-12-04T10:00:00+08:00', notes: [] },
+      { id: 'old-pt', title: '上周日个人任务', status: 'active', earliest_start_at: '2026-12-06T09:00:00+08:00', deadline_at: '2026-12-06T12:00:00+08:00', notes: ['个人'] },
+    ],
+  };
+  const prevXieyi = {
+    goals: [{ id: 'g1', title: '信号与系统期末复习', done: false }],
+    notes: [{ id: 'old-n', date: '2026-12-06', slot: 'chen', title: '周日未勾手札', done: false }],
+    wishes: [
+      { id: 'old-w1', title: 'cpp期末项目', kind: 'note', status: 'open', createdAt: Date.parse('2026-11-30T10:00:00+08:00') },
+      { id: 'old-w2', title: '信号与系统期末复习笔记', kind: 'note', status: 'open', createdAt: Date.parse('2026-12-05T10:00:00+08:00') },
+    ],
+    slots: { 'old-pt': 'chen' },
+  };
+  const inbox = [
+    { id: 'up-1', kind: 'opportunity', status: 'unread', title: '本周即将截止机会', payload: { suggested_task: { deadline_at: '2026-12-08T18:00:00+08:00' } } },
+  ];
+
+  const monThreads = detectDroppedThreads({ snapshot: prevSnapshot, xieyi: prevXieyi, inbox, now: monNow });
+  assert.deepEqual(monThreads.map(t => t.ref_id), ['up-1']);
+
+  const sunNow = Date.parse('2026-12-13T16:00:00+08:00');
+  const mixedSnapshot = {
+    tasks: [
+      ...prevSnapshot.tasks,
+      { id: 'cur-meta', title: '本周周二缺截止任务', status: 'active', deadline_at: null, created_at: '2026-12-08T10:00:00+08:00', notes: [] },
+    ],
+  };
+  const mixedXieyi = {
+    ...prevXieyi,
+    notes: [...prevXieyi.notes, { id: 'cur-n', date: '2026-12-10', slot: 'chen', title: '周四未勾手札', done: false }],
+    wishes: [
+      { id: 'prev-edge-w', title: '上周最后时刻拾遗', kind: 'note', status: 'open', createdAt: Date.parse('2026-12-06T23:59:00+08:00') },
+      { id: 'cur-w', title: '周一新建拾遗', kind: 'note', status: 'open', createdAt: Date.parse('2026-12-07T00:00:00+08:00') },
+    ],
+  };
+  const sunThreads = detectDroppedThreads({ snapshot: mixedSnapshot, xieyi: mixedXieyi, inbox: [], now: sunNow });
+  assert.deepEqual(new Set(sunThreads.map(t => t.ref_id)), new Set(['cur-meta', 'cur-n', 'cur-w']));
+});

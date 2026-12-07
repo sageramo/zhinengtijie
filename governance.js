@@ -26,6 +26,16 @@ const TRUST_KEYS = Object.keys(TRUST_LABELS);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const ymdAt = ms => new Date(ms + OFFSET).toISOString().slice(0, 10);
 
+function currentWeekStart(ms) {
+  const bj = new Date(ms + OFFSET);
+  const isoWd = bj.getUTCDay() === 0 ? 7 : bj.getUTCDay();
+  const mondayUtc = Date.UTC(bj.getUTCFullYear(), bj.getUTCMonth(), bj.getUTCDate() - (isoWd - 1));
+  return {
+    ymd: new Date(mondayUtc).toISOString().slice(0, 10),
+    ms: mondayUtc - OFFSET,
+  };
+}
+
 export function defaultGovernance() {
   return {
     quiet_mode: 'balanced',
@@ -248,7 +258,7 @@ function sharedBigrams(a, b) {
 
 export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = [], now = Date.now() } = {}) {
   const todayYmd = ymdAt(now);
-  const minNoteYmd = ymdAt(now - 7 * DAY);
+  const { ymd: weekStartYmd, ms: weekStartMs } = currentWeekStart(now);
   const slots = xieyi?.slots || {};
   const activeGoals = (xieyi?.goals || []).filter(g => g && !g.done).map(g => String(g.title || ''));
   const threads = [];
@@ -274,7 +284,7 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
   for (const note of xieyi?.notes || []) {
     if (!note || note.done || note.promotedTaskId) continue;
     const ndate = String(note.date || '');
-    if (ndate >= minNoteYmd && ndate < todayYmd) {
+    if (ndate >= weekStartYmd && ndate < todayYmd) {
       threads.push({
         id: `dt-note-${note.id}`,
         kind: 'stale_handnote',
@@ -299,7 +309,7 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
     const ms = iso ? Date.parse(iso) : NaN;
     if (!Number.isFinite(ms)) continue;
     const ndate = ymdAt(ms);
-    if (ndate >= minNoteYmd && ndate < todayYmd) {
+    if (ndate >= weekStartYmd && ndate < todayYmd) {
       threads.push({
         id: `dt-task-${task.id}`,
         kind: 'stale_handnote',
@@ -321,7 +331,7 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
     const isPersonal = Array.isArray(task.notes) && task.notes.some(n => typeof n === 'string' && n.includes('个人'));
     if (isPersonal || slots[task.id]) continue;
     const createdMs = task.created_at ? Date.parse(task.created_at) : NaN;
-    if (Number.isFinite(createdMs) && (now - createdMs) >= 2 * DAY) {
+    if (Number.isFinite(createdMs) && createdMs >= weekStartMs && (now - createdMs) >= 2 * DAY) {
       const daysOld = Math.max(2, Math.floor((now - createdMs) / DAY));
       threads.push({
         id: `dt-meta-${task.id}`,
@@ -338,6 +348,7 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
   for (const wish of xieyi?.wishes || []) {
     if (!wish || wish.status !== 'open') continue;
     const createdMs = Number(wish.createdAt) || now;
+    if (createdMs < weekStartMs) continue;
     const ageDays = Math.max(0, (now - createdMs) / DAY);
     const goalHit = activeGoals.find(g => sharedBigrams(wish.title, g) >= 2) || '';
     if (ageDays >= 5 || (goalHit && ageDays >= 1)) {
@@ -375,7 +386,7 @@ export function droppedThreadsCardMarkup({ threads = [] } = {}) {
   </li>`).join('');
 
   return `<section class="sc-card gov-threads" aria-label="拾遗清点">
-    <header class="sc-col-head"><div><p class="sc-sec-name">清 点</p><h3>站内悬空的 ${threads.length} 个线头</h3></div><span class="sc-muted">静默收集，不发打扰推送</span></header>
+    <header class="sc-col-head"><div><p class="sc-sec-name">清 点</p><h3>站内悬空的 ${threads.length} 个线头</h3></div><span class="sc-muted">仅计本周 · 静默收集，不发打扰推送</span></header>
     <ul class="gov-thread-list">${rows}</ul>
   </section>`;
 }

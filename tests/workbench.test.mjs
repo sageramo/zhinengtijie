@@ -1826,6 +1826,7 @@ test('研墨不写草堂拾遗：待办直入手札烟水，而已有待定事�
 });
 
 test('题跋 surfaces dropped in-app loose threads for 1-click defer/complete and toggles Quiet Path & graduated trust (.129)', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-09T14:00:00+08:00') });
   const pastYmd = new Date(Date.now() + 8 * 3600000 - 2 * 86400000).toISOString().slice(0, 10);
   const app = await boot(t, {
     initial: {
