@@ -1,9 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="t">
-  <title id="t">司序 Marshal</title>
-  <!-- 金针 M：粗细一致的 M，两峰之间悬一根罗盘针，上半实心、下半细线（先实后虚）。 -->
-  <rect width="100" height="100" rx="22" fill="#14212e"/>
-  <g transform="translate(10 8) scale(.8)">
-    <path d="M22 86V28H30.56L50 63.64L69.44 28H78V86H70V43.69L54.56 72H45.44L30 43.69V86Z" fill="#f2efe6"/>
-    <path d="M50 14L53.2 40.4H46.8Z" fill="#d9b25c"/><path d="M46.8 40.4L50 62L53.2 40.4" fill="none" stroke="#d9b25c" stroke-width="3"/>
+  <title id="t">司序 Marshal · 知所先后</title>
+  <defs>
+    <linearGradient id="xuanPaper" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#faf4e8"/>
+      <stop offset="55%" stop-color="#f3ead9"/>
+      <stop offset="100%" stop-color="#e8dac2"/>
+    </linearGradient>
+    <clipPath id="cardClip">
+      <rect width="100" height="100" rx="22"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#cardClip)">
+    <rect width="100" height="100" fill="url(#xuanPaper)"/>
+    <path d="M-4 74 Q 18 59 42 69 T 84 62 L 104 68 L 104 104 L -4 104 Z" fill="#8fa2b1" opacity="0.26"/>
+    <path d="M-4 82 Q 28 69 55 78 T 104 74 L 104 104 L -4 104 Z" fill="#667c8e" opacity="0.20"/>
+    <g transform="translate(10 8) scale(.8)">
+      <path d="M22 86V28H30.56L50 63.64L69.44 28H78V86H70V43.69L54.56 72H45.44L30 43.69V86Z" fill="#1d2c38"/>
+      <path d="M50 14L53.2 40.4H46.8Z" fill="#b63a30"/>
+      <path d="M46.8 40.4L50 62L53.2 40.4" fill="none" stroke="#b98332" stroke-width="3"/>
+    </g>
+    <circle cx="77" cy="76" r="4.2" fill="#b63a30"/>
   </g>
+  <rect x="0.75" y="0.75" width="98.5" height="98.5" rx="21.25" fill="none" stroke="#d5c5ab" stroke-width="1.5"/>
 </svg>
