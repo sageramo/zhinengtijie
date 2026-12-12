@@ -347,6 +347,7 @@ export function companionMarkup({
             ? '<button type="button" class="cmp-link" data-cmp-switch-rest="10">歇 10 分钟</button>'
             : '<button type="button" class="cmp-link" data-cmp-switch-study="45">回到专注</button>'}
           <button type="button" class="cmp-link" data-cmp-again>再来一轮</button>
+          ${settlement.canNote ? '<button type="button" class="cmp-link" data-cmp-note>记下这次收获</button>' : ''}
         </span>
       </div>`
     : '';
@@ -363,9 +364,9 @@ export function companionMarkup({
   return `<div class="cmp-card${sceneClass}${running ? ' is-running' : ''}${raining ? ' is-raining' : ''}" data-active-mode="${mode}" style="--night:${m.night};--dusk:${m.dusk}">
     <div class="cmp-backdrop" aria-hidden="true">
       <div class="cmp-scene">
-        <img class="cmp-art cmp-art-day" src="./assets/study-desk-day.webp?v=2026.12.03.145" alt="" width="1024" height="576">
-        <img class="cmp-art cmp-art-dusk" src="./assets/study-desk-dusk.webp?v=2026.12.03.145" alt="" width="1024" height="576">
-        <img class="cmp-art cmp-art-night" src="./assets/study-desk-night.webp?v=2026.12.03.145" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-day" src="./assets/study-desk-day.webp?v=2026.12.12.158" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-dusk" src="./assets/study-desk-dusk.webp?v=2026.12.12.158" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-night" src="./assets/study-desk-night.webp?v=2026.12.12.158" alt="" width="1024" height="576">
         <div class="cmp-live-slot" data-cmp-live></div>
       </div>
       <div class="cmp-light"></div>

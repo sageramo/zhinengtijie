@@ -35,7 +35,39 @@ for (const base of ['http://127.0.0.1:8873/', 'https://sageramo.github.io/campus
         }
       };
       inspect(entry.split('?')[0]);
-      assert.deepEqual([...visited].sort(), ['./agenda.js', './agent.js', './bell-toggle.js', './calendar.js', './chat-actions.js', './cloud-merge.js', './companion.js', './estimate-memory.js', './focus.js', './governance.js', './jw-timetable.js', './portal-tasks.js', './reminders.js', './screenshot-ocr.js', './shanshui.js', './sice-agent.js', './snapshot-store.js', './task-state.js', './time-state.js', './vault.js', './woyou.js', './xieyi-scroll.js']);
+      assert.deepEqual([...visited].sort(), ['./academic-import.js', './academic-panel.js', './academic-progress.js', './academic-store.js', './academic-view.js', './agenda.js', './agent.js', './bell-toggle.js', './calendar-refresh.js', './calendar.js', './chat-actions.js', './cloud-merge.js', './companion.js', './estimate-memory.js', './focus.js', './governance.js', './ink-input.js', './item-meta.js', './jw-timetable.js', './notebook-core.js', './notebook-panel.js', './notebook-store.js', './notebook-view.js', './notice-extraction.js', './portal-tasks.js', './reminders.js', './screenshot-ocr.js', './service-client.js', './shanshui.js', './sice-agent.js', './snapshot-store.js', './task-state.js', './time-state.js', './vault.js', './workspace-sync.js', './woyou.js', './xieyi-scroll.js']);
     } finally { dom.window.close(); }
   });
 }
+
+// 第一阶段稳定性修复 · P3：首页“云端提醒”文案写明前提（登录、开通提醒、允许通知），不再暗示无条件提醒。
+test('the landing reminder promise states its conditions', () => {
+  const copy = new JSDOM(html).window.document.querySelector('.hero-desc').textContent;
+  assert.doesNotMatch(copy, /^.*存在云端，网页关着也会提醒你/m);
+  assert.match(copy, /登录/);
+  assert.match(copy, /开通提醒/);
+  assert.match(copy, /允许.*通知/);
+});
+
+// 首页 755×761 中段：标题先归位、文字后出现；按钮看得见就点得了（布局与点击另有浏览器实测，见交接文档）。
+test('landing separates the title settle from the words, and the start button is clickable as soon as it shows', () => {
+  const js = readFileSync(new URL('../landing.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../agent.css', import.meta.url), 'utf8');
+  assert.match(js, /--settle/);
+  const settleEnd = Number(js.match(/const settle = .*\(p - ([\d.]+)\) \/ ([\d.]+)/).slice(1).reduce((a, b) => Number(a) + Number(b)));
+  const wordsStart = Number(js.match(/const words = .*\(p - ([\d.]+)\)/)[1]);
+  assert.ok(wordsStart >= settleEnd - 1e-9, `说明文字（${wordsStart}）不早于标题归位（${settleEnd}）`);
+  assert.match(js, /is-words', words > 0\.0\d/);
+  assert.match(css, /var\(--settle, var\(--words\)\)/);
+});
+
+// P3 屏宽：题跋在 390 宽时曾横向溢出 36px（网格列下限是 auto）、黄金时段勾选框被全局 input 规则撑成 42px 方块。
+test('题跋 settings never force a horizontal scroll on a phone and keep checkboxes small', () => {
+  const css = readFileSync(new URL('../agent.css', import.meta.url), 'utf8');
+  assert.match(css, /\.sc-main \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(css, /\.sc-side \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(css, /\.sc-body-cols \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.match(css, /\.sc-rhythm-row \{[^}]*minmax\(92px, auto\) minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
+  assert.match(css, /\.sc-slot-chk input\[type="checkbox"\][^{]*\{[^}]*width: auto; min-height: 0/);
+  assert.match(css, /@media \(max-width: 480px\) \{\s*\.sc-rhythm-row \{ grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
+});

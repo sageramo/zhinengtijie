@@ -42,6 +42,30 @@ export function weekNumber(start) {
   const yearStart = Date.UTC(thursday.getUTCFullYear(), 0, 1);
   return Math.floor((thursday.getTime() - yearStart) / (7 * DAY)) + 1;
 }
+/** ISO 周的年份 = 该周周四所在的年份（2025-12-29 那一周是 2026 第 1 周）；标题必须和 weekNumber 用同一个年份。 */
+export function weekYear(start) {
+  return local(start + 3 * DAY).getUTCFullYear();
+}
+
+/**
+ * 本周落笔的统一口径（与笔墨一致）：落笔 = 定了时间的事，含约定、突发、截止之事与排好的个人任务。
+ * 按事项 ID 去重——一件任务拆成几段工作块、再加一条截止线，仍是一件；只标截止的任务也算一件。
+ * 事项数（items）、排程块数（blocks）与占用时长（minutes）分开报，突发（temporary）是落笔里的一个子类。
+ */
+export function weekLedger(inWeek) {
+  const ids = new Set();
+  const temporary = new Set();
+  let blocks = 0;
+  let minutes = 0;
+  for (const item of inWeek) {
+    if (!['appointment', 'temporary', 'work', 'deadline', 'start'].includes(item.type) || !item.id) continue;
+    ids.add(item.id);
+    if (item.type === 'temporary' || item.type === 'start') temporary.add(item.id);
+    if (item.type === 'work') blocks += 1;
+    if (['appointment', 'temporary', 'work'].includes(item.type)) minutes += Math.max(0, item.end - item.start) / MINUTE;
+  }
+  return { items: ids.size, temporary: temporary.size, others: ids.size - temporary.size, blocks, minutes: Math.round(minutes) };
+}
 
 /** Only the conflicts whose overlap or deadline falls inside the displayed week [start, start + 7d). */
 /** 已过截止 of a light to-do (its deadline hidden from the week) is not a 叠墨. */
@@ -350,7 +374,7 @@ function spanDaysSet(mobileSpan, today, offset = 0) {
   return new Set([start, start + 1, start + 2]);
 }
 
-export function calendarMarkup({ result, start, now, loading = false, error = '', undo = '', note = '', changes = [], plans = null, weighs = {}, focus = '', rolled = false, unrolling = false, fresh = false, analyzed = true, curveOpen = false, futureRef = '', listView = false, scrollMode = 'gongbi', xieyiBoard = '', xieyiPainting = '', xieyiCoverMeta = '', xingyunBoard = '', xingyunPainting = '', xingyunCoverMeta = '', woyouBoard = '', woyouPainting = '', woyouCoverMeta = '', weekLedgerBrief = '', focusCurve = '', hiddenDeadlineIds = null, band = null, ribbon = null, energy = [], bandLegend = '', banner = '', sideTop = '', sideToday = '', alertLabel = '', rhythmStrip = '', calBg = 'painting', calBgPhoto = '', calBgMenu = false, mobileSpan = 'week', mobileDayOffset = 0 } = {}) {
+export function calendarMarkup({ result, start, now, loading = false, error = '', undo = '', note = '', changes = [], plans = null, weighs = {}, focus = '', rolled = false, unrolling = false, fresh = false, analyzed = true, curveOpen = false, futureRef = '', listView = false, scrollMode = 'gongbi', xieyiBoard = '', xieyiPainting = '', xieyiCoverMeta = '', xingyunBoard = '', xingyunPainting = '', xingyunCoverMeta = '', woyouBoard = '', woyouPainting = '', woyouCoverMeta = '', weekLedgerBrief = '', focusCurve = '', hiddenDeadlineIds = null, band = null, ribbon = null, energy = [], bandLegend = '', banner = '', sideTop = '', sideToday = '', alertLabel = '', rhythmStrip = '', calBg = 'painting', calBgPhoto = '', calBgMenu = false, mobileSpan = 'week', mobileDayOffset = 0, stale = null } = {}) {
   const weekConflicts = visibleConflicts(conflictsInWeek(result?.conflicts || [], start), hiddenDeadlineIds);
   const weekUndefined = undefinedInWeek(result, start);
   const items = calendarItems(result, start);
@@ -377,6 +401,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   const pct = value => `${(Math.min(Math.max(value, 0), span) / span * 100).toFixed(3)}%`;
   const today = weekStart(now) === start ? Math.floor((now - start) / DAY) : -1;
   const count = type => inWeek.filter(item => item.type === type).length;
+  const ledger = weekLedger(inWeek);
   const remaining = remainingCapacity(result, Math.max(start, Math.ceil(now / MINUTE) * MINUTE), end);
 
   // A day where blocks share lanes (an overlap) gets a wider column, so both titles stay readable.
@@ -451,12 +476,14 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
     : weekConflicts.length ? (weekUndefined.length ? `<p class="cal-hint" role="status">另有 ${weekUndefined.length} 项待书，见下方。</p>` : '')
     : weekUndefined.length ? `<p class="cal-hint" role="status">有 ${weekUndefined.length} 项待书，已按写清楚的部分落笔。</p>`
     : result ? '<p class="cal-hint" role="status">这一周没有叠墨，所有信息都已写清楚。</p>' : '';
+  // 网络失败时：有上一次算好的本周画卷就照常显示并标明时刻；什么都没有时给出原因。两种都带「重试」。
+  const staleNote = error ? `<p class="cal-stale${result ? '' : ' is-empty'}" role="status">${result && stale ? `网络不稳，这是 ${clock(stale.at)} 算好的画卷${stale.behind ? '，之后的改动还没算进来' : ''}。` : escape(error)}<button type="button" class="text-button" data-cal-retry>重试</button></p>` : '';
   const empty = result && !inWeek.length ? '<div class="cal-empty"><p>这一周还是一片空白。</p><span>在「铺纸」里铺好底色、定下留白，再到「研墨」导入通知，事情会落在这里。</span></div>' : '';
   const brief = result ? weeklyBrief(inWeek, start, now) : [];
   const side = result ? sideLists(result, weekConflicts, weekUndefined, undo, note, weighs, changes, plans) : '<section class="cal-side-block"><p>计算完成后，这里列出这一周的叠墨对策、剩余留白和待书。</p></section>';
   const freeMinutes = inWeek.filter(item => item.type === 'free').reduce((sum, item) => sum + (item.end - item.start) / MINUTE, 0);
   const layerButton = (key, name, meaning, value) => `<li><button type="button" class="cal-layer lg-${key}" data-cal-focus="${key}" aria-pressed="${focus === key}"><i aria-hidden="true"></i><strong>${name}</strong><span>${meaning}</span><b>${value}</b></button></li>`;
-  const layerStrip = result ? `<div class="cal-layers"><ul aria-label="四层时间，点一层只看这一层">${layerButton('routine', '底色', '每周照例的课与例会', count('routine'))}${layerButton('free', '留白', '自己支配的时间', `${Math.round(freeMinutes / 60)} 小时`)}${layerButton('work', '落笔', '约定与截止之事', count('work') + count('appointment'))}${layerButton('temporary', '突发', '临时、突发事项', count('temporary'))}${layerButton('conflict', '叠墨', '两件事相撞', weekConflicts.filter(conflict => conflict.start).length)}</ul><p>${focus ? '再点一次，恢复全部图层' : '点一层，只看这一层'}</p></div>` : '';
+  const layerStrip = result ? `<div class="cal-layers"><ul aria-label="四层时间，点一层只看这一层">${layerButton('routine', '底色', '每周照例的课与例会', count('routine'))}${layerButton('free', '留白', '自己支配的时间', `${Math.round(freeMinutes / 60)} 小时`)}${layerButton('work', '落笔', `约定与任务 ${ledger.others}｜突发 ${ledger.temporary}${ledger.blocks ? `<em class="cal-layer-sub">排程 ${ledger.blocks} 段 · ${minutesText(ledger.minutes)}</em>` : ''}`, ledger.items)}${layerButton('temporary', '突发', '落笔里临时插进来的', ledger.temporary)}${layerButton('conflict', '叠墨', '两件事相撞', weekConflicts.filter(conflict => conflict.start).length)}</ul><p>${focus ? '再点一次，恢复全部图层' : '点一层，只看这一层'}</p></div>` : '';
   // 本周山水: 工笔 reflects scheduled calendar hours, while 写意 has its own non-conflicting 写意山水 painting.
   const isXieyi = scrollMode === 'xieyi';
   const isYun = scrollMode === 'xingyun';
@@ -514,7 +541,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   </footer>`;
   const cover = `<section class="scroll-cover" aria-labelledby="coverHeading">
       <header class="cover-head"><p class="cal-eyebrow">${coverEyebrow}</p><h3 id="coverHeading">${coverTitle}</h3></header>
-      <div class="cover-painting">${activePainting}${!isPaper && !result ? (error ? `<p class="cover-wait is-error" role="status">${escape(error)}</p>` : '<p class="cover-wait">正在铺开这一周…</p>') : ''}</div>
+      <div class="cover-painting">${activePainting}${!isPaper && !result ? (error ? `<p class="cover-wait is-error" role="status">${escape(error)}<button type="button" class="text-button" data-cal-retry>重试</button></p>` : '<p class="cover-wait">正在铺开这一周…</p>') : ''}${!isPaper && result && error ? staleNote : ''}</div>
       ${coverLegend}
       ${isPaper ? '' : rhythmStrip}
       <div class="cover-actions">
@@ -527,7 +554,7 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
   const docked = !analyzed;
   const bar = `<header class="cal-bar${docked ? ' is-docked' : ''}" aria-label="画卷周次与解析">
       <div class="cal-bar-left">
-        <div class="cal-bar-title"><p class="cal-eyebrow">${local(start).getUTCFullYear()} · 第 ${weekNumber(start)} 周</p><h2 class="cal-range" id="calendarHeading"><span class="cal-range-full">${range}</span><span class="cal-range-short">${shortRange}</span></h2></div>
+        <div class="cal-bar-title"><p class="cal-eyebrow">${weekYear(start)} · 第 ${weekNumber(start)} 周</p><h2 class="cal-range" id="calendarHeading"><span class="cal-range-full">${range}</span><span class="cal-range-short">${shortRange}</span></h2></div>
         <div class="cal-nav"><button type="button" data-cal-week="-1" aria-label="上一周"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" data-cal-week="0">本周</button><button type="button" data-cal-week="1" aria-label="下一周"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       </div>
       ${isPaper ? '' : remain}
@@ -557,12 +584,12 @@ export function calendarMarkup({ result, start, now, loading = false, error = ''
         </div>
       </aside>
       ${rolled ? cover.replace('<section class="scroll-cover" aria-labelledby="coverHeading">', head => head + bar) : (isWy && woyouBoard
-        ? `    <div class="scroll-mount"><div class="cal-board">${docked ? bar : ''}${banner}${woyouBoard}${folio}</div></div>`
+        ? `    <div class="scroll-mount"><div class="cal-board">${docked ? bar : ''}${staleNote}${banner}${woyouBoard}${folio}</div></div>`
         : isYun && xingyunBoard
-        ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${xingyunBoard}${folio}</div></div>`
+        ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${staleNote}${banner}${xingyunBoard}${folio}</div></div>`
         : scrollMode === 'xieyi' && xieyiBoard
-        ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${banner}${xieyiBoard}${folio}</div></div>`
-        : `    <div class="scroll-mount"><div class="cal-board" data-cal-bg="${escape(calBg)}" data-cal-span="${escape(mobileSpan)}"${calBg === 'custom' && calBgPhoto ? ` style="--cal-bg-photo:url('${escape(calBgPhoto)}')"` : ''}>${backdrop}${docked ? bar : ''}${banner}
+        ? `    <div class="scroll-mount"><div class="cal-board">${backdrop}${docked ? bar : ''}${staleNote}${banner}${xieyiBoard}${folio}</div></div>`
+        : `    <div class="scroll-mount"><div class="cal-board" data-cal-bg="${escape(calBg)}" data-cal-span="${escape(mobileSpan)}"${calBg === 'custom' && calBgPhoto ? ` style="--cal-bg-photo:url('${escape(calBgPhoto)}')"` : ''}>${backdrop}${docked ? bar : ''}${staleNote}${banner}
         <div class="cal-week${crowded.size ? ' has-crowded' : ''}${band ? ' has-band' : ''}"${focus ? ` data-focus="${escape(focus)}"` : ''} style="--rows:${last - first}${crowded.size ? `;--cols:var(--time-col, 54px) ${days.map((_, index) => crowded.has(index) ? 'minmax(0, 1.5fr)' : 'minmax(0, 1fr)').join(' ')}` : ''}">
           <div class="cal-corner" aria-hidden="true"><span class="cal-corner-month">${local(spanDaysSet(mobileSpan, today, mobileDayOffset) ? days[Math.min(...spanDaysSet(mobileSpan, today, mobileDayOffset))] : start).getUTCMonth() + 1}月</span></div>${heads}
           <div class="cal-hours" aria-hidden="true">${hours}</div>${columns}

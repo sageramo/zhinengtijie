@@ -222,6 +222,9 @@ function pickModal(item, { isTask, what, todayYmd }) {
   </div>`;
 }
 
+/** 草堂里的两处：拾遗（随手记与没定日子的事）与笔记（学下来的东西）。 */
+export const woyouTabs = on => `<div class="wy-tabs" role="group" aria-label="草堂里的两处">${[['board', '拾遗'], ['notes', '笔记']].map(([key, name]) => `<button type="button" data-wy-view="${key}" aria-pressed="${key === on}">${name}</button>`).join('')}</div>`;
+
 /** 第四卷展开后的版面：一条随手记的输入、按类筛选、条目卡片（每张卡三个去向）、已了却的折叠在下。 */
 export function woyouBoardMarkup({ state, snapshot = null, now = Date.now(), filter = 'all', open = '', draftKind = '', todos = [] } = {}) {
   const wishes = normalizeWishes(state?.wishes);
@@ -257,6 +260,7 @@ export function woyouBoardMarkup({ state, snapshot = null, now = Date.now(), fil
     ? `<div class="wy-grid" data-wy-sortable>${items.join('')}</div>`
     : `<p class="xy-empty-hint">${filter === 'all' ? '这里还空着。没定哪天的作业、想上的课、想打的比赛、想做的项目、想去的地方、一闪而过的灵感，先随手记下，不用急着安排。' : '这一类还没有。'}</p>`;
   return `<section class="wy-board" aria-label="草堂拾遗 · 备忘随记">
+    ${woyouTabs('board')}
     <header class="wy-head">
       <div><p class="wy-eyebrow">草 堂 拾 遗 · 备 忘 随 记</p><h2>还没定哪天的，先放在这里</h2><p class="wy-sub">不占时间，也还不算承诺。定了哪天哪个时段，就排进手札烟水；有了截止，就落进时序山水；想长远做，就立在青云之志；卡片可按住拖动排序。</p></div>
     </header>

@@ -107,9 +107,12 @@
     frame.style.setProperty('--r', `${(r0 + (r1 - r0) * lens).toFixed(1)}px`);
     frame.style.setProperty('--blur', `${(18 * (1 - lens)).toFixed(2)}px`);
     frame.style.setProperty('--lens', lens.toFixed(3));
-    const words = Math.min(1, Math.max(0, (p - 0.5) / 0.38));
+    // 标题先归位（--settle），归位之后说明与按钮才浮现（--words）；二者共用一个进度时，中段会叠在一起。
+    const settle = Math.min(1, Math.max(0, (p - 0.45) / 0.25));
+    const words = Math.min(1, Math.max(0, (p - 0.7) / 0.18));
+    frame.style.setProperty('--settle', settle.toFixed(3));
     frame.style.setProperty('--words', words.toFixed(3));
-    frame.classList.toggle('is-words', words > 0.6);
+    frame.classList.toggle('is-words', words > 0.05); // 看得见即可点
     frame.classList.toggle('is-open', lens > 0.72);
   }
   // The living painting in the lens: plays only on the landing, never for reduced motion (the poster,

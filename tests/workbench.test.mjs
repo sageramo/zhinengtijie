@@ -135,7 +135,8 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
   assert.equal(app.find('[data-starter-result] li').textContent, material);
   assert.equal(app.find('[data-starter-result] li em'), null);
   assert.deepEqual(app.stored(), snapshot);
-  assert.deepEqual(app.writes, []);
+  // 起步卡不写清单；启动时给旧事项补记 first_seen_at（xieyi.itemMeta，第一阶段稳定性修复）不算写回。
+  assert.deepEqual(app.writes.filter(w => w.key !== 'sixu.xieyi.v1'), []);
   app.click('[data-starter-copy]');
   await settle();
   const fallback = app.find('[data-starter-copy-fallback]');
@@ -949,7 +950,9 @@ test('submitting a notice clears hidden #noticeDate so subsequent relative remin
   app.find('#noticeText').value = '提醒我今天健身';
   app.submit('#noticeForm');
   await settle();
-  assert.equal(seenDates[1], null, 'next message must not inherit stale future noticeDate');
+  // 第一阶段稳定性修复：自己说的话（非通知）按真实的今天换算，参照日显式传今天，而不是 null（null 会让后端拒绝换算「今天」「明天」）。
+  assert.notEqual(seenDates[1], '2026-11-25', 'next message must not inherit stale future noticeDate');
+  assert.equal(seenDates[1], new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10), 'a spoken reminder is dated from real today');
 });
 
 test('1.31 several activities in one question go to the planner, and a fitting plan can be written in as appointments', async t => {
@@ -2030,4 +2033,159 @@ test('a bedtime sentence in 研墨 only proposes the 铺纸 change; 写进铺纸
   await settle(80);
   const win = app.stored().daily_window;
   assert.ok(win.every(day => day.start === '08:00' && day.end === '23:59'), JSON.stringify(win));
+});
+
+// ---- 第一阶段稳定性修复（2026-12-12）· Codex 实测复现 ---------------------------------------------------------------
+const SAID = '明天下午三点到四点在图书馆开摄影社例会。明晚八点前提交摄影作业。';
+const bjToday = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+const bjDayAfter = (n = 1) => new Date(Date.now() + 8 * 3600000 + n * 86400000).toISOString().slice(0, 10);
+/** 行为与后端 1.28 规则提取一致：整段混说时只剩「明提交摄影作业」；没有参照日时拒绝换算「明天」；单句各自正确。 */
+function realisticExtract(body) {
+  const src = { id: `s-${body.text.length}`, kind: 'pasted_notice', text: body.text, published_at: null };
+  const ev = { title: '图书馆开摄影社例会', start_at: `${bjDayAfter()}T15:00:00+08:00`, end_at: `${bjDayAfter()}T16:00:00+08:00`, location: null, kind: 'appointment', status: 'active', notes: [] };
+  const task = { title: '提交摄影作业', deadline_at: `${bjDayAfter()}T20:00:00+08:00`, estimate_minutes: null, splittable: true, min_block_minutes: null, earliest_start_at: null, priority: null, status: 'active', location: null, materials: [], notes: ['个人任务'] };
+  const withEvidence = (item, id, quote) => ({ ...item, id, source_id: src.id, evidence: [{ field: 'title', origin: 'source_text', source_id: src.id, quote }] });
+  if (!body.reference_date) return { source: src, events: [], tasks: [withEvidence({ ...task, title: '明提交摄影作业', deadline_at: null }, 't-bad', '提交摄影作业')], warnings: ['未采纳时间「明天」：相对日期缺少 reference_date；需指定原通知发布日或用户确认的参照日'], mode: 'rules' };
+  if (body.text === SAID) return { source: src, events: [withEvidence(ev, 'e-1', '图书馆开摄影社例会')], tasks: [withEvidence({ ...task, title: '明提交摄影作业', deadline_at: null }, 't-bad', '提交摄影作业')], warnings: ['缺少日期，不能直接排入日历。'], mode: 'rules' };
+  if (body.text.includes('例会')) return { source: src, events: [withEvidence(ev, 'e-1', '明天下午三点到四点在图书馆开摄影社例会')], tasks: [], warnings: [], mode: 'rules' };
+  if (body.text.includes('摄影作业')) return { source: src, events: [], tasks: [withEvidence(task, 't-1', '明晚八点前提交摄影作业')], warnings: [], mode: 'rules' };
+  return { source: src, events: [], tasks: [], warnings: [], mode: 'rules' };
+}
+
+test('P1 研墨: 「例会 + 作业」两句都进清单（按今天换算、逐句提取），标题不残留「明」，界面不露 reference_date', async t => {
+  const app = await boot(t, { routes: { '/api/v3/extract': async body => [200, realisticExtract(body)] } });
+  app.set('#noticeText', SAID + '顺便想想周末干嘛。', 'input');
+  app.submit('#noticeForm');
+  await settle(600);
+  const extracts = app.calls.filter(call => call.path === '/api/v3/extract');
+  assert.equal(extracts.length, 3, '三句逐句提取');
+  assert.ok(extracts.every(call => call.body.reference_date === bjToday()), '自己说的话按今天换算');
+  const saved = app.stored();
+  assert.deepEqual(saved.events.map(e => e.title), ['图书馆开摄影社例会']);
+  assert.deepEqual(saved.tasks.map(task => [task.title, task.deadline_at]), [['提交摄影作业', `${bjDayAfter()}T20:00:00+08:00`]]);
+  assert.equal(saved.sources.length, 1, '一段话一个来源');
+  const reply = app.find('#importSummary').textContent;
+  assert.doesNotMatch(reply + app.message(), /reference_date|additionalProperties/);
+  assert.match(reply, /按今天/);
+  assert.match(reply, /顺便想想周末干嘛/, '没认出的句子原样保留');
+  app.click('[data-ink-retry]');
+  assert.equal(app.find('#noticeText').value, '顺便想想周末干嘛。', '点补写放回输入框');
+});
+
+test('P1 研墨: 转发的通知含「明天」又没选日期时先问，不导入半成品；点「按今天算」再按今天提取', async t => {
+  const app = await boot(t, { routes: { '/api/v3/extract': async body => [200, realisticExtract(body)] } });
+  const notice = '【通知】各位同学：明天下午三点到四点在图书馆开摄影社例会。';
+  app.set('#noticeText', notice, 'input');
+  app.submit('#noticeForm');
+  await settle();
+  assert.equal(app.calls.filter(call => call.path === '/api/v3/extract').length, 0);
+  assert.ok(app.find('[data-ref-today]') && app.find('[data-ref-pick]'), '给出「按今天算」「选择通知日期」');
+  assert.equal((app.stored()?.events || []).length, 0);
+  app.click('[data-ref-today]');
+  await settle(500);
+  const call = app.calls.find(c => c.path === '/api/v3/extract');
+  assert.equal(call?.body.reference_date, bjToday());
+  assert.deepEqual(app.stored().events.map(e => e.title), ['图书馆开摄影社例会']);
+});
+
+test('P1 研墨: 后端报错不露字段名，输入仍在，可直接重发', async t => {
+  const app = await boot(t, { routes: { '/api/v3/extract': async () => [400, { error: "data must NOT have additionalProperties ('reference_date')" }] } });
+  app.set('#noticeText', '明晚八点前提交摄影作业', 'input');
+  app.submit('#noticeForm');
+  await settle();
+  assert.doesNotMatch(app.message(), /additionalProperties|reference_date/);
+  assert.match(app.message(), /输入内容仍在/);
+  assert.equal(app.find('#noticeText').value, '明晚八点前提交摄影作业');
+  assert.equal(app.find('#parseNotice').disabled, false, '发送按钮可再次点击');
+});
+
+test('P1 待书: 新建的事项记下 created_at（存在 xieyi.itemMeta，快照里不加字段），之后编辑不改它；旧数据只记 first_seen_at', async t => {
+  const legacy = addTask(createTimeSnapshot({ referenceTime: '2026-11-22T09:00:00+08:00' }), { title: '旧任务', deadline_at: null });
+  const app = await boot(t, { initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(legacy) }, routes: { '/api/v3/extract': async body => [200, realisticExtract(body)] } });
+  const xieyi = () => JSON.parse([...app.data.entries()].find(([key]) => /xieyi/.test(key))?.[1] || '{}');
+  const legacyId = legacy.tasks[0].id;
+  assert.ok(xieyi().itemMeta?.[legacyId]?.first_seen_at, '旧数据记 first_seen_at');
+  assert.equal(xieyi().itemMeta[legacyId].created_at, undefined, '不伪造创建时间');
+  app.set('#noticeText', '明晚八点前提交摄影作业', 'input');
+  app.submit('#noticeForm');
+  await settle(500);
+  const task = app.stored().tasks.find(item => item.title === '提交摄影作业');
+  assert.ok(task);
+  assert.equal(Object.hasOwn(task, 'created_at'), false, 'v3 快照契约不变');
+  const createdAt = xieyi().itemMeta?.[task.id]?.created_at;
+  assert.match(createdAt || '', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+08:00$/);
+  await sleep(1100);
+  app.data.set(TIME_STORAGE_KEY, app.data.get(TIME_STORAGE_KEY)); // no-op; edits go through commit below
+  const card = app.find(`[data-item-id="${task.id}"]`);
+  if (card) {
+    const title = card.querySelector('[data-field="title"]');
+    if (title) { title.value = '提交摄影作业（终稿）'; title.dispatchEvent(new app.window.Event('change', { bubbles: true })); await settle(); }
+  }
+  assert.equal(xieyi().itemMeta[task.id].created_at, createdAt, '编辑之后创建时间不变');
+});
+
+test('P2 网络: 画卷算失败时保留这一周上次算好的结果并标明时刻，给出重试；重试成功后提示消失', async t => {
+  let fail = false;
+  const app = await boot(t, { routes: { '/api/v3/calendar': async body => (fail ? [503, { error: 'upstream timeout' }] : [200, calendarAnswer(body)]) } });
+  app.window.location.hash = '#/calendar';
+  await settle();
+  const before = app.all('#calendarView [data-cal-item]').length;
+  assert.ok(before > 0, '先有一卷算好的画卷');
+  fail = true;
+  app.click('[data-cal-week="0"]');
+  await settle(500);
+  assert.equal(app.all('#calendarView [data-cal-item]').length, before, '失败时不清空画卷');
+  const note = app.find('#calendarView .cal-stale');
+  assert.ok(note, '标明正在看的是旧结果');
+  assert.match(note.textContent, /\d{2}:\d{2} 算好的画卷/);
+  assert.doesNotMatch(note.textContent, /upstream|HTTP/);
+  fail = false;
+  app.click('[data-cal-retry]');
+  await settle(500);
+  assert.equal(app.find('#calendarView .cal-stale'), null);
+});
+
+test('P2 竞态: 切到下一周后，上一周迟到的计算结果不会盖到新的一周上', async t => {
+  const pending = [];
+  const app = await boot(t, { routes: { '/api/v3/calendar': body => new Promise(resolve => pending.push({ body, resolve })) } });
+  await settle();
+  while (pending.length) { const p = pending.shift(); p.resolve([200, calendarAnswer(p.body)]); }
+  await settle();
+  app.click('[data-cal-week="1"]'); // 立刻又切回本周：第一次的（下一周）请求还没回来
+  await settle(400);
+  app.click('[data-cal-week="-1"]');
+  await settle(400);
+  const [slow, fast] = pending.splice(0, 2);
+  assert.ok(slow && fast);
+  assert.notEqual(slow.body.range.from, fast.body.range.from);
+  fast.resolve([200, calendarAnswer(fast.body)]);
+  await settle();
+  slow.resolve([200, calendarAnswer(slow.body)]); // 迟到的旧周结果
+  await settle();
+  const heading = app.find('#calendarHeading').textContent;
+  const [y, m, d] = fast.body.range.from.split('-').map(Number);
+  assert.match(heading, new RegExp(`${m}月${d}日`), '标题仍是当前这一周');
+  const traces = app.window.__sixuTraces.filter(trace => trace.path === '/api/v3/calendar');
+  assert.ok(traces.length >= 3 && traces.every(trace => Number.isFinite(trace.ms)), '每次计算都留下耗时');
+});
+
+test('P1 研墨: 后端已能拆多句口述（multi_clause_personal_v1）时整段一次发送，仍按今天换算', async t => {
+  const app = await boot(t, { health: { capabilities: [...CAPABILITIES, 'multi_clause_personal_v1', 'task_created_at_v1'] }, routes: { '/api/v3/extract': async body => [200, { ...realisticExtract({ ...body, text: body.text.includes('例会') ? '明天下午三点到四点在图书馆开摄影社例会' : body.text }), reference_context: { reference_date: body.reference_date, source: 'explicit', input_style: 'personal' }, pending_confirmations: [] }] } });
+  app.set('#noticeText', SAID, 'input');
+  app.submit('#noticeForm');
+  await settle(500);
+  const extracts = app.calls.filter(call => call.path === '/api/v3/extract');
+  assert.equal(extracts.length, 1);
+  assert.equal(extracts[0].body.text, SAID);
+  assert.equal(extracts[0].body.reference_date, bjToday());
+});
+
+test('P1 研墨: 后端回 pending_confirmations（参照日未定）时不导入，给出两个快捷入口', async t => {
+  const pendingAnswer = body => [200, { source: { id: 's-p', kind: 'pasted_notice', text: body.text, published_at: null }, events: [{ id: 'e-p', title: '例会', start_at: null, end_at: null, location: null, kind: 'appointment', status: 'active', notes: [], source_id: 's-p', evidence: [] }], tasks: [], warnings: [], mode: 'rules', reference_context: { reference_date: null, source: 'unresolved', input_style: 'notice' }, pending_confirmations: [{ kind: 'missing_reference_date', item_id: 'e-p', item_kind: 'event', title: '例会', quote: '15号下午开会', raw_date: '15号', reason: '…', suggested_actions: ['use_today', 'pick_reference_date'] }] }];
+  const app = await boot(t, { health: { capabilities: [...CAPABILITIES, 'multi_clause_personal_v1'] }, routes: { '/api/v3/extract': async body => pendingAnswer(body) } });
+  app.set('#noticeText', '【通知】各位同学：15号下午三点开会。', 'input');
+  app.submit('#noticeForm');
+  await settle(500);
+  assert.equal((app.stored()?.events || []).length, 0, '没有导入缺日期的半成品');
+  assert.ok(app.find('[data-ref-today]') && app.find('[data-ref-pick]'));
 });

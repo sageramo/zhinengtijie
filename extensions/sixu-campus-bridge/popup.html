@@ -38,6 +38,19 @@
     </div>
   </section>
 
+  <section class="card" aria-labelledby="acTitle">
+    <div class="row-between"><strong id="acTitle">培养方案与修读</strong><button type="button" id="acScanBtn" class="btn">读取本页学业内容</button></div>
+    <p class="muted">只在你点击后读教务页上看得见的表格，不上传、不进云端。真实教务页面还没有验证过，请逐行核对。</p>
+    <div id="acResult" hidden>
+      <label id="acTablePick" hidden>读哪一张表<select id="acTable"></select></label>
+      <label>认作<select id="acKind"></select></label>
+      <p id="acWarn" class="muted" role="status"></p>
+      <ul id="acRows" class="item-list"></ul>
+      <div class="actions"><button type="button" id="acCopy" class="btn primary">复制给司序网页</button><button type="button" id="acCancel" class="btn">取消</button></div>
+      <p class="muted">复制后到网页「铺纸 · 方案 · 导入 JSON」粘贴。那里能改每一行，确认前不保存。</p>
+    </div>
+  </section>
+
   <p id="status" class="status" role="status"></p>
   <script type="module" src="./popup.js"></script>
 </body>

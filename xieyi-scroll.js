@@ -4,6 +4,7 @@
  */
 import { normalizeWishes } from './woyou.js';
 import { isRoughPersonalBounds } from './time-state.js';
+import { normalizeItemMeta } from './item-meta.js';
 
 const DAY = 86400000;
 const HOUR = 3600000;
@@ -113,7 +114,7 @@ export function itemTier(item, kind = 'task') {
 }
 
 export function createXieyiState() {
-  return { version: 2, mode: 'gongbi', goalTab: 'week', goals: [], slots: {}, notes: [], logs: [], wishes: [], wishOrder: [] };
+  return { version: 2, mode: 'gongbi', goalTab: 'week', goals: [], slots: {}, notes: [], logs: [], wishes: [], wishOrder: [], itemMeta: {} };
 }
 
 export function normalizeXieyiState(raw) {
@@ -178,6 +179,7 @@ export function normalizeXieyiState(raw) {
         at: Number.isFinite(Number(l.at)) ? Number(l.at) : Date.now(),
       }));
   }
+  base.itemMeta = normalizeItemMeta(raw.itemMeta); // 事项首次创建时间等（见 item-meta.js），只增不删
   return base;
 }
 
@@ -707,6 +709,8 @@ export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snaps
         } else if (!entry.fromTask) {
           ops = entry.promotedTaskId ? '<em class="xy-promoted">已入时序卷</em>' : `<button type="button" class="xy-promote" data-xy-promote="${escapeHTML(entry.id)}">入时序卷</button>`;
         }
+        // 由学业缺口加入的事，能一步回到它的课程组与方案版本。
+        if (entry.fromTask && entry.id.startsWith('t-acad-')) ops = `<button type="button" class="xy-source" data-ac-trace="${escapeHTML(entry.id)}" aria-label="看“${escapeHTML(entry.title)}”的学业来源">来源</button>${ops}`;
         const durPop = isDurOpen
           ? `<div class="xy-dur-pop">
               <p class="xy-dur-hint">排入时序卷「${slot.name}·${slot.gloss}」时段</p>

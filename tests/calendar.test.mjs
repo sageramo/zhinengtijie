@@ -41,7 +41,7 @@ test('markup draws each layer, links blocks to their entries and lists conflicts
   assert.match(html, /class="cal-overlap"[^>]*><span>叠 40分钟<\/span>/);
   assert.match(html, /待书 <span>2<\/span>/);
   assert.match(html, /预计用时未定义/);
-  assert.match(html, /data-cal-focus="work" aria-pressed="false"><i aria-hidden="true"><\/i><strong>落笔<\/strong><span>约定与截止之事<\/span>/);
+  assert.match(html, /data-cal-focus="work" aria-pressed="false"><i aria-hidden="true"><\/i><strong>落笔<\/strong><span>约定与任务 \d+｜突发 \d+/);
   assert.match(html, /data-cal-focus="free"[^>]*>.*<strong>留白<\/strong><span>自己支配的时间<\/span>/);
   assert.match(html, /点一层，只看这一层/);
   // 叠墨 comes before reminders in the side, so it is on screen when the scroll opens.
@@ -229,4 +229,53 @@ test('mobile 3-day zoom and background selector render compact header & active c
   assert.match(html, /class="cal-corner-month">11月<\/span>/);
   assert.equal((html.match(/class="cal-head-day[^"]*is-span-active/g) || []).length, 3);
   assert.equal((html.match(/class="cal-day[^"]*is-span-active/g) || []).length, 3);
+});
+
+// ---- 第一阶段稳定性修复（2026-12-12，Codex 实测 P2/P3）----------------------------------------------
+const weekOf = (base, patch) => ({ ...structuredClone(base), ...patch, layers: { ...structuredClone(base.layers), ...(patch.layers || {}) } });
+const layerCount = (html, key) => Number((html.match(new RegExp(`data-cal-focus="${key}"[\\s\\S]*?<b>([^<]*)</b>`)) || [])[1]);
+
+test('P2 落笔 counts a deadline-only task and the 突发, one item per id (Codex: 例会 15–16 + 作业 20:00 无预计用时 → 落笔 2)', () => {
+  const r = weekOf(result, {
+    layers: { routine: [], free: [], work: [], appointment: [], temporary: [{ id: 'e-meet', title: '摄影社例会', start: '2026-11-10T15:00:00+08:00', end: '2026-11-10T16:00:00+08:00', location: '图书馆' }] },
+    markers: [{ type: 'deadline', id: 't-hw', title: '提交摄影作业', at: '2026-11-10T20:00:00+08:00', state: 'estimate_undefined' }],
+    conflicts: [], undefined: [],
+  });
+  const html = calendarMarkup({ result: r, start: monday, now: monday, analyzed: false });
+  assert.equal(layerCount(html, 'work'), 2, '落笔 = 约定与任务 1 + 突发 1');
+  assert.equal(layerCount(html, 'temporary'), 1);
+  assert.match(html, /约定与任务 1｜突发 1/);
+});
+
+test('P2 one task split into three blocks plus its deadline line is still one 落笔; blocks and hours are reported separately', () => {
+  const blocks = [['09:00', '10:00'], ['13:00', '14:00'], ['19:00', '20:00']].map(([a, b]) => ({ task_id: 't-rep', title: '课程报告', start: `2026-11-11T${a}:00+08:00`, end: `2026-11-11T${b}:00+08:00`, deadline_at: '2026-11-12T23:59:00+08:00' }));
+  const r = weekOf(result, {
+    layers: { routine: [], free: [], appointment: [], temporary: [], work: blocks },
+    markers: [{ type: 'deadline', id: 't-rep', title: '课程报告', at: '2026-11-12T23:59:00+08:00', state: 'scheduled' }],
+    conflicts: [], undefined: [],
+  });
+  const html = calendarMarkup({ result: r, start: monday, now: monday, analyzed: false });
+  assert.equal(layerCount(html, 'work'), 1, '按事项 ID 去重');
+  assert.match(html, /排程 3 段 · 3小时/);
+});
+
+test('P2 a hidden light to-do deadline and a deadline outside the week are not counted', () => {
+  const r = weekOf(result, {
+    layers: { routine: [], free: [], work: [], appointment: [], temporary: [] },
+    markers: [
+      { type: 'deadline', id: 't-light', title: '买牙膏', at: '2026-11-10T23:59:00+08:00', state: 'estimate_undefined' },
+      { type: 'deadline', id: 't-next', title: '下周的报告', at: '2026-11-17T12:00:00+08:00', state: 'estimate_undefined' },
+    ],
+    conflicts: [], undefined: [],
+  });
+  const html = calendarMarkup({ result: r, start: monday, now: monday, analyzed: false, hiddenDeadlineIds: new Set(['t-light']) });
+  assert.equal(layerCount(html, 'work'), 0);
+});
+
+test('P3 week label uses the ISO year of the week (2025-12-29 → 2026 · 第 1 周; 2026-12-28 → 2026 · 第 53 周)', () => {
+  const at = ymd => Date.parse(`${ymd}T00:00:00+08:00`);
+  const label = start => (calendarMarkup({ result, start, now: start, analyzed: false }).match(/(\d{4}) · 第 (\d+) 周/) || []).slice(1).join('/');
+  assert.equal(label(at('2025-12-29')), '2026/1');
+  assert.equal(label(at('2026-12-28')), '2026/53');
+  assert.equal(label(at('2027-01-04')), '2027/1');
 });

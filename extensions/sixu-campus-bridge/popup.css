@@ -96,3 +96,6 @@ input[type="email"], input[type="password"] {
 .status { margin: 4px 0 0; font-size: 12px; min-height: 18px; color: var(--muted); }
 .status.ok { color: var(--ok); }
 .status.err { color: var(--err); }
+select { width: 100%; margin-top: 2px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font-size: 13px; }
+#acRows { max-height: 220px; overflow: auto; }
+[hidden] { display: none !important; }

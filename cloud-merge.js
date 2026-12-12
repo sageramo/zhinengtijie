@@ -4,6 +4,8 @@
  * 同一 id 两边都有时以本机为准（用户正在这台设备上编辑）；只在云端有的条目（来自另一台设备）补进来。
  * 代价是一边删掉、另一边没删的条目会回来——比静默丢数据好。纯函数，不碰 DOM 与存储，可单测。
  */
+import { mergeItemMeta } from './item-meta.js';
+
 function unionById(localList, serverList) {
   const local = Array.isArray(localList) ? localList : [];
   const server = Array.isArray(serverList) ? serverList : [];
@@ -33,6 +35,8 @@ function mergeRecord(local, server) {
       out[key] = merged;
     } else if (key === 'slots' && localValue && serverValue && typeof localValue === 'object' && typeof serverValue === 'object' && !Array.isArray(localValue)) {
       out[key] = { ...serverValue, ...localValue };
+    } else if (key === 'itemMeta') {
+      out[key] = mergeItemMeta(localValue, serverValue); // 同一事项取更早的创建时间，两台设备不会互相“刷新”它
     } else if (key === 'wishOrder' && Array.isArray(localValue) && Array.isArray(serverValue)) {
       const seen = new Set(localValue);
       out[key] = [...localValue, ...serverValue.filter(id => id && !seen.has(id))];

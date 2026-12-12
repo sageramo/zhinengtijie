@@ -6,6 +6,8 @@
  * - 站内悬空线头清点（48h 临近待收、搁置待书、过期未勾手札、久置草堂拾遗）
  * 纯数据计算与 HTML 片段渲染，不绑定 DOM，可独立单测。
  */
+import { itemOrigin } from './item-meta.js';
+
 const DAY = 86400000;
 const OFFSET = 8 * 3600000;
 
@@ -256,10 +258,19 @@ function sharedBigrams(a, b) {
   return hits;
 }
 
+/**
+ * 拾遗清点（第一阶段稳定性修复）：本周按自然周（北京时间周一 00:00）起算；更早未勾的手札不会在周一凌晨“消失”，
+ * 而是带 carried=true 归入「上周未竟」；待书与草堂拾遗的搁置天数跨周连续计算；48h 机会窗口始终滚动。
+ * 只读，不删除任何记录。待书的起始时间来自 item-meta（created_at，或旧数据的 first_seen_at，后者措辞为「至少」）。
+ */
 export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = [], now = Date.now() } = {}) {
   const todayYmd = ymdAt(now);
   const { ymd: weekStartYmd, ms: weekStartMs } = currentWeekStart(now);
+  const prevWeekStartYmd = ymdAt(weekStartMs - 7 * DAY);
+  // 与后端 1.31.1 同一口径（Neon-第一阶段接口契约.md 3.2）：bucket 只决定放在「本周」还是「上周未竟」，age_days 跨周连续。
+  const tag = (thread, carried, sinceMs) => ({ ...thread, carried, bucket: carried ? 'carryover' : 'this_week', age_days: Number.isFinite(sinceMs) ? Math.max(0, Math.floor((now - sinceMs) / DAY)) : null });
   const slots = xieyi?.slots || {};
+  const meta = xieyi?.itemMeta || {};
   const activeGoals = (xieyi?.goals || []).filter(g => g && !g.done).map(g => String(g.title || ''));
   const threads = [];
 
@@ -277,6 +288,7 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
         reason: `待收里的机会还有约 ${hoursLeft} 小时截止，尚未收进砚池`,
         urgency: 90,
         actions: [{ act: 'catch_in', label: '收进砚池' }, { act: 'dismiss_catch', label: '不必理会' }],
+        carried: false, bucket: 'this_week', age_days: null,
       });
     }
   }
@@ -284,14 +296,16 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
   for (const note of xieyi?.notes || []) {
     if (!note || note.done || note.promotedTaskId) continue;
     const ndate = String(note.date || '');
-    if (ndate >= weekStartYmd && ndate < todayYmd) {
+    if (ndate && ndate >= prevWeekStartYmd && ndate < todayYmd) { // 更早的不再主动泛起，原记录不删
+      const carried = ndate < weekStartYmd;
       threads.push({
         id: `dt-note-${note.id}`,
         kind: 'stale_handnote',
         ref_id: String(note.id),
         title: String(note.title || '').slice(0, 80),
-        reason: `手札 ${ndate} 记下后尚未勾选，也未顺延`,
-        urgency: 75,
+        reason: `${carried ? '上周未竟 · ' : ''}手札 ${ndate} 记下后尚未勾选，也未顺延`,
+        urgency: carried ? 50 : 75,
+        carried, bucket: carried ? 'carryover' : 'this_week', age_days: Math.max(0, Math.floor((Date.parse(`${todayYmd}T00:00:00+08:00`) - Date.parse(`${ndate}T00:00:00+08:00`)) / DAY)),
         actions: [
           { act: 'defer_tomorrow', label: '顺延明天' },
           { act: 'complete_note', label: '已做完' },
@@ -309,14 +323,16 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
     const ms = iso ? Date.parse(iso) : NaN;
     if (!Number.isFinite(ms)) continue;
     const ndate = ymdAt(ms);
-    if (ndate >= weekStartYmd && ndate < todayYmd) {
+    if (ndate >= prevWeekStartYmd && ndate < todayYmd) {
+      const carried = ndate < weekStartYmd;
       threads.push({
         id: `dt-task-${task.id}`,
         kind: 'stale_handnote',
         ref_id: String(task.id),
         title: String(task.title || '').slice(0, 80),
-        reason: `手札 ${ndate} 记下后尚未勾选，也未顺延`,
-        urgency: 75,
+        reason: `${carried ? '上周未竟 · ' : ''}手札 ${ndate} 记下后尚未勾选，也未顺延`,
+        urgency: carried ? 50 : 75,
+        carried, bucket: carried ? 'carryover' : 'this_week', age_days: Math.max(0, Math.floor((Date.parse(`${todayYmd}T00:00:00+08:00`) - Date.parse(`${ndate}T00:00:00+08:00`)) / DAY)),
         actions: [
           { act: 'defer_tomorrow', label: '顺延明天' },
           { act: 'complete_note', label: '已做完' },
@@ -330,41 +346,48 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
     if (!task || task.status !== 'active' || task.deadline_at) continue;
     const isPersonal = Array.isArray(task.notes) && task.notes.some(n => typeof n === 'string' && n.includes('个人'));
     if (isPersonal || slots[task.id]) continue;
-    const createdMs = task.created_at ? Date.parse(task.created_at) : NaN;
-    if (Number.isFinite(createdMs) && createdMs >= weekStartMs && (now - createdMs) >= 2 * DAY) {
-      const daysOld = Math.max(2, Math.floor((now - createdMs) / DAY));
-      threads.push({
+    const origin = itemOrigin(meta, task);
+    if (origin && (now - origin.at) >= 2 * DAY) {
+      const daysOld = Math.max(2, Math.floor((now - origin.at) / DAY));
+      threads.push(tag({
         id: `dt-meta-${task.id}`,
         kind: 'pending_meta',
         ref_id: String(task.id),
         title: String(task.title || '').slice(0, 80),
-        reason: `已在「待书」搁置 ${daysOld} 天，仍缺截止时间`,
-        urgency: 60,
+        reason: `${origin.at < weekStartMs ? '上周未竟 · ' : ''}${origin.exact ? '已' : '至少已'}在「待书」搁置 ${daysOld} 天，仍缺截止时间`,
+        urgency: origin.at < weekStartMs ? 45 : 60,
         actions: [{ act: 'open_item', label: '去笔墨补全' }],
-      });
+      }, origin.at < weekStartMs, origin.at));
     }
   }
 
   for (const wish of xieyi?.wishes || []) {
     if (!wish || wish.status !== 'open') continue;
-    const createdMs = Number(wish.createdAt) || now;
-    if (createdMs < weekStartMs) continue;
+    const createdMs = Number(wish.createdAt) || now; // 跨周连续计龄：上周放进草堂的，这周照样在算
     const ageDays = Math.max(0, (now - createdMs) / DAY);
     const goalHit = activeGoals.find(g => sharedBigrams(wish.title, g) >= 2) || '';
     if (ageDays >= 5 || (goalHit && ageDays >= 1)) {
-      threads.push({
+      threads.push(tag({
         id: `dt-wish-${wish.id}`,
         kind: 'dormant_wish',
         ref_id: String(wish.id),
         title: String(wish.title || '').slice(0, 80),
-        reason: goalHit ? `与青云之志「${goalHit.slice(0, 18)}」相关，已放 ${Math.max(1, Math.floor(ageDays))} 天` : `在「草堂拾遗」放了 ${Math.floor(ageDays)} 天，尚未安排`,
+        reason: (createdMs < weekStartMs ? '上周未竟 · ' : '') + (goalHit ? `与青云之志「${goalHit.slice(0, 18)}」相关，已放 ${Math.max(1, Math.floor(ageDays))} 天` : `在「草堂拾遗」放了 ${Math.floor(ageDays)} 天，尚未安排`),
         urgency: goalHit ? 55 : 40,
         actions: [{ act: 'schedule_wish', label: '明天开始做' }, { act: 'done_wish', label: '了却' }],
-      });
+      }, createdMs < weekStartMs, createdMs));
     }
   }
 
-  return threads.sort((a, b) => b.urgency - a.urgency).slice(0, 12);
+  // 本周的线头至多 12 条；「上周未竟」另计，至多 30 条（折叠显示），不挤占本周的位置。
+  const sorted = threads.sort((a, b) => b.urgency - a.urgency);
+  return [...sorted.filter(t => !t.carried).slice(0, 12), ...sorted.filter(t => t.carried).slice(0, 30)];
+}
+
+/** 网页本地清点与云端清点按 id 取并集（云端旧版本仍按“仅本周”算，不能让它把上周未竟盖掉）。 */
+export function unionThreads(local = [], server = []) {
+  const seen = new Set(local.map(t => t.id));
+  return [...local, ...(Array.isArray(server) ? server : []).filter(t => t && t.id && !seen.has(t.id))];
 }
 
 const THREAD_KIND_LABEL = {
@@ -376,18 +399,21 @@ const THREAD_KIND_LABEL = {
 
 export function droppedThreadsCardMarkup({ threads = [] } = {}) {
   if (!threads.length) return '';
-  const rows = threads.map(t => `<li class="gov-thread" data-gov-thread="${escapeHTML(t.id)}">
+  const row = t => `<li class="gov-thread" data-gov-thread="${escapeHTML(t.id)}">
     <div class="gov-thread-copy">
       <span class="gov-thread-tag is-${escapeHTML(t.kind)}">${escapeHTML(THREAD_KIND_LABEL[t.kind] || '待理')}</span>
       <strong>${escapeHTML(t.title)}</strong>
       <small>${escapeHTML(t.reason)}</small>
     </div>
     <div class="gov-thread-ops">${(t.actions || []).map((a, idx) => `<button type="button" class="${idx === 0 ? 'primary-button' : 'text-button'}" data-gov-thread-act="${escapeHTML(a.act)}" data-gov-ref="${escapeHTML(t.ref_id)}">${escapeHTML(a.label)}</button>`).join('')}</div>
-  </li>`).join('');
-
+  </li>`;
+  const current = threads.filter(t => !t.carried);
+  const carried = threads.filter(t => t.carried);
+  const rows = current.map(row).join('');
+  const older = carried.length ? `<details class="gov-carried"><summary>上周未竟 · ${carried.length} 条</summary><ul class="gov-thread-list">${carried.map(row).join('')}</ul></details>` : '';
   return `<section class="sc-card gov-threads" aria-label="拾遗清点">
-    <header class="sc-col-head"><div><p class="sc-sec-name">清 点</p><h3>站内悬空的 ${threads.length} 个线头</h3></div><span class="sc-muted">仅计本周 · 静默收集，不发打扰推送</span></header>
-    <ul class="gov-thread-list">${rows}</ul>
+    <header class="sc-col-head"><div><p class="sc-sec-name">清 点</p><h3>本周悬空的 ${current.length} 个线头</h3></div><span class="sc-muted">本周自周一 00:00 起算 · 静默收集，不发打扰推送</span></header>
+    ${rows ? `<ul class="gov-thread-list">${rows}</ul>` : '<p class="sc-muted">本周没有新的悬空线头。</p>'}${older}
   </section>`;
 }
 

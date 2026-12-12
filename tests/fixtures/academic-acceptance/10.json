@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "plan": {
+    "id": "demo-plan",
+    "version": "2026-A",
+    "source": "manual",
+    "groups": [
+      {
+        "id": "core",
+        "label": "专业必修",
+        "kind": "all",
+        "course_ids": [
+          "C1",
+          "C2"
+        ]
+      },
+      {
+        "id": "elective",
+        "label": "实践四选一",
+        "kind": "choose",
+        "min_courses": 1,
+        "course_ids": [
+          "P1",
+          "P2",
+          "P3",
+          "P4"
+        ]
+      },
+      {
+        "id": "breadth",
+        "label": "拓展选修",
+        "kind": "credits",
+        "min_credits": "3.0",
+        "course_ids": [
+          "B1",
+          "B2"
+        ]
+      }
+    ],
+    "courses": [
+      {
+        "id": "C1",
+        "title": "传播学概论",
+        "credits": "2.0"
+      },
+      {
+        "id": "C2",
+        "title": "数据基础",
+        "credits": "3.0"
+      },
+      {
+        "id": "P1",
+        "title": "摄影实践",
+        "credits": "2.0"
+      },
+      {
+        "id": "P2",
+        "title": "影像创作",
+        "credits": "2.0"
+      },
+      {
+        "id": "P3",
+        "title": "录音实践",
+        "credits": "2.0"
+      },
+      {
+        "id": "P4",
+        "title": "媒体实验",
+        "credits": "2.0"
+      },
+      {
+        "id": "B1",
+        "title": "艺术导论",
+        "credits": "1.5"
+      },
+      {
+        "id": "B2",
+        "title": "视觉文化",
+        "credits": "2.0"
+      }
+    ]
+  },
+  "attempts": [
+    {
+      "id": "a1",
+      "course_id": "C1",
+      "term": "第九学期",
+      "status": "failed"
+    },
+    {
+      "id": "a2",
+      "course_id": "C1",
+      "term": "第十学期",
+      "status": "passed"
+    },
+    {
+      "id": "a3",
+      "course_id": "C2",
+      "term": "2026-1",
+      "status": "in_progress"
+    },
+    {
+      "id": "a4",
+      "course_id": "P2",
+      "term": "2026-1",
+      "status": "passed"
+    },
+    {
+      "id": "a5",
+      "course_id": "B1",
+      "term": "2026-1",
+      "status": "passed"
+    }
+  ]
+}

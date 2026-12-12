@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "司序 · 校园端侧同步伴侣",
-  "version": "1.0.0",
+  "version": "1.1.2",
   "description": "纯本机端侧伴侣：仅在你已打开的中传门户（课程任务）、畅课与教务课表页读取已呈现列表，脱敏同步到你的司序云端工作区；绝不读取或上传任何校园密码与 Cookie。",
   "permissions": ["activeTab", "storage"],
   "host_permissions": [
@@ -22,6 +22,11 @@
         "https://bkjw.cuc.edu.cn/*"
       ],
       "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://bkjw.cuc.edu.cn/*"],
+      "js": ["academic-scan.js"],
       "run_at": "document_idle"
     }
   ]
