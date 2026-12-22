@@ -102,7 +102,7 @@ test('detectDroppedThreads detects migrated personal tasks dated in the past 1-7
 });
 
 // 第一阶段稳定性修复改了这条契约：.151 在周一 00:00 把上周的线头整批丢掉（Codex 实测：上周未勾的手札周一凌晨“消失”）。
-// 现在本周仍从周一 00:00 起算，但上周未勾的手札归入「上周未竟」(carried)，待书与草堂拾遗跨周连续计龄。
+// 现在本周仍从周一 00:00 起算，但上周未勾的手札归入「上周未竟」(carried)，待书与拾遗跨周连续计龄。
 test('detectDroppedThreads: the week starts Monday 00:00 Beijing time, earlier unfinished notes fold into 上周未竟, 待书 and 草堂 ages run across weeks', () => {
   const monNow = Date.parse('2026-12-07T15:30:00+08:00');
   const prevSnapshot = {

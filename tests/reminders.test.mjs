@@ -1,4 +1,4 @@
-// Reminders, the .ics export, the bell toggle and the 画卷 additions (weekly brief, model weighing, leave note).
+// Reminders, the .ics export, the bell toggle and the 日历 additions (weekly brief, model weighing, leave note).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

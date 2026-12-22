@@ -251,7 +251,7 @@ export function parseGoalIntent(text) {
   const hit = HORIZON_WORDS.find(([pattern]) => pattern.test(raw));
   const goalWord = /目标|立志|志向/.test(raw);
   if (!GOAL_CUE.test(raw) || (!hit && !goalWord)) return null;
-  const horizon = hit ? hit[1] : 'term'; // 只说「目标是…」没说多久，按学期志立，可在青云之志里挪
+  const horizon = hit ? hit[1] : 'term'; // 只说「目标是…」没说多久，按学期志立，可在青云里挪
   const title = raw
     .replace(/^(?:我|我的)?/, '')
     .replace(/(?:这|本)(?:个)?(?:学期|月|周)|学期内|月底前|期末前|周末前|这个星期/g, '')
@@ -264,7 +264,7 @@ export function parseGoalIntent(text) {
   return { kind: 'goal', horizon, title: title.slice(0, 80) };
 }
 
-/** 「记一下：买牙膏」「待办 洗校服」→ 一件不定时的待办（落进手札烟水的「待定」）。 */
+/** 「记一下：买牙膏」「待办 洗校服」→ 一件不定时的待办（落进当日事的「待定」）。 */
 export function parseTodoIntent(text) {
   const raw = String(text || '').trim();
   const m = raw.match(/^(?:帮我)?(?:记一下|记个|记一笔|待办|备忘|todo)[:：，,\s]*(.+)$/i);
@@ -366,7 +366,7 @@ export function planCardMarkup(plan, id = '') {
   const left = `<p class="pc-left">排完还剩 <b>${span(plan.leftover_minutes ?? plan.available_minutes ?? 0)}</b> 留白 · 最长连续 ${span(plan.longest_free_minutes || 0)}${plan.reserve_rest_minutes ? ` · 已预留休息 ${span(plan.reserve_rest_minutes)}` : ''}</p>`;
   const trade = !ok && plan.tradeoffs?.length ? `<div class="pc-trades"><p>可以这样取舍：</p><ol>${plan.tradeoffs.map(option => `<li><b>${esc(option.title)}</b><span>${esc(option.consequence || '')}</span></li>`).join('')}</ol></div>` : '';
   const warn = plan.warnings?.length ? `<p class="pc-warn">${plan.warnings.map(esc).join(' ')}</p>` : '';
-  const adopt = multi && ok && id ? `<div class="pc-actions"><button type="button" class="primary-button" data-plan-adopt="${esc(id)}">照这样记进日历</button><a href="#/calendar" data-agenda-calendar>看画卷</a></div>` : '<p class="inline-links"><a href="#/calendar" data-agenda-calendar>看画卷</a></p>';
+  const adopt = multi && ok && id ? `<div class="pc-actions"><button type="button" class="primary-button" data-plan-adopt="${esc(id)}">照这样记进日历</button><a href="#/calendar" data-agenda-calendar>看日历</a></div>` : '<p class="inline-links"><a href="#/calendar" data-agenda-calendar>看日历</a></p>';
   return `<section class="plan-card ${ok ? 'is-ok' : 'is-short'}" aria-label="${esc(verdict)}"><header><i aria-hidden="true"></i><strong>${esc(verdict)}</strong></header><ul>${rows}</ul>${left}${trade}${warn}${adopt}</section>`;
 }
 
@@ -399,8 +399,8 @@ const PROPOSAL_KINDS = [
   ['deadline', '截止', '有明确交付节点的任务'],
   ['personal', '个人任务', '给自己定了哪天做的事'],
   ['disruption', '临时打断', '突发插入，按此重算这一周'],
-  ['todo', '手札待办', '点墨：记进手札烟水（晨/午/晡/暮），不占时序精确时段'],
-  ['goal', '目标', '点墨：一周 / 一月 / 一学期的志向，立在青云之志'],
+  ['todo', '当日事', '记在那一天（晨/午/晡/暮），不占钟点'],
+  ['goal', '目标', '一周、一月或一学期的志向，立在青云'],
 ];
 const GOAL_HORIZON = { week: '周志', month: '月志', term: '学期志' };
 const SLOT_SHORT = { chen: '晨 · 上午', wu: '午 · 中午', bu: '晡 · 下午', mu: '暮 · 晚间' };
@@ -414,8 +414,8 @@ export function proposalCardMarkup(proposal, id = '') {
       const layer = item.layer || (item.kind === 'event' ? 'appointment' : 'deadline');
       const badge = PROPOSAL_KIND_LABEL[layer] || (item.kind === 'event' ? '约定' : '截止');
       const todoDay = item.date ? `${Number(item.date.slice(5, 7))}月${Number(item.date.slice(8, 10))}日` : '今天';
-      const when = layer === 'goal' ? `${GOAL_HORIZON[item.horizon] || '月志'} · 立在青云之志`
-        : layer === 'todo' ? `${todoDay} · ${SLOT_SHORT[item.slot] || '手札'} · 记进手札烟水`
+      const when = layer === 'goal' ? `${GOAL_HORIZON[item.horizon] || '月志'} · 立在青云`
+        : layer === 'todo' ? `${todoDay} · ${SLOT_SHORT[item.slot] || '当日'} · 记进当日事`
         : item.kind === 'event'
         ? (item.start_at ? `${fmtBeijing(item.start_at)}${item.end_at ? `–${fmtBeijing(item.end_at).split(' ')[1]}` : ''}` : '时间待书')
         : (item.deadline_at ? `${fmtBeijing(item.deadline_at)} 前` : '时间待书');
@@ -427,13 +427,13 @@ export function proposalCardMarkup(proposal, id = '') {
         .join('');
       return `<li class="pc-row is-placed is-switchable" data-prop-item="${index}"><div class="pc-row-main"><b data-prop-title>${badge} · ${esc(item.title)}</b><span>${esc(when)}${extra ? `（${esc(extra)}）` : ''}</span></div><div class="pc-kind-pills" role="group" aria-label="切换归类">${pills}</div></li>`;
     }).join('');
-    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><p class="pc-hint">归类不准可直接点每项下方标签切换：突发、约定、截止、个人任务是落笔，排进时序山水；手札待办与目标是点墨，分别放进手札烟水与青云之志（草堂拾遗仅在拾遗卷内随手记入）。</p>${impactLine(proposal.impact)}<div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">确认记入清单</button><a href="#/calendar" data-agenda-calendar>看画卷</a></div></section>`;
+    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><p class="pc-hint">归类不准可直接点每项下方标签切换：突发、约定、截止、个人任务排进日历的时间轴；当日事记在那一天的顶上；目标立在青云。</p>${impactLine(proposal.impact)}<div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">确认记入清单</button><a href="#/calendar" data-agenda-calendar>看日历</a></div></section>`;
   }
   if (proposal.kind === 'update_item') {
     const verb = proposal.action === 'cancel' ? '取消' : proposal.action === 'complete' ? '标记完成' : '改动';
     const title = `待确认${verb}「${proposal.target_title || ''}」`;
     const rows = Object.entries(proposal.changes || {}).map(([field, diff]) => `<li class="pc-row is-placed"><b>${esc(PROPOSAL_FIELD[field] || field)}</b><span>${esc(fmtFieldVal(field, diff.from))} → ${esc(fmtFieldVal(field, diff.to))}</span></li>`).join('');
-    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul>${impactLine(proposal.impact)}<div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">采用这项改动</button><a href="#/calendar" data-agenda-calendar>看画卷</a></div></section>`;
+    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul>${impactLine(proposal.impact)}<div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">采用这项改动</button><a href="#/calendar" data-agenda-calendar>看日历</a></div></section>`;
   }
   if (proposal.kind === 'focus_window') {
     const title = '待确认常用专注时段';
@@ -446,7 +446,7 @@ export function proposalCardMarkup(proposal, id = '') {
   if (proposal.kind === 'replan_draft') {
     const title = `按「${proposal.label || '当前状态'}」重排本周`;
     const rows = `<li class="pc-row is-placed"><b>${esc(proposal.label || '状态')}</b><span>${esc(fmtBeijing(proposal.start_at))} – ${esc(fmtBeijing(proposal.end_at))}</span></li>`;
-    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">按此重算这一周</button><a href="#/calendar" data-agenda-calendar>看画卷</a></div></section>`;
+    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">按此重算这一周</button><a href="#/calendar" data-agenda-calendar>看日历</a></div></section>`;
   }
   return '';
 }

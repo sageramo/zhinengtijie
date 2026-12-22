@@ -171,7 +171,7 @@ export function planMarkup({ plan, days, slots, signedIn }) {
     <div class="nb-row"><label>哪一天<input name="day" type="date" required min="${days.min}" value="${esc(plan.day)}"></label>
       <label>什么时段<select name="slot">${slots.map(([key, name]) => `<option value="${key}"${key === plan.slot ? ' selected' : ''}>${esc(name)}</option>`).join('')}<option value="clock"${plan.slot === 'clock' ? ' selected' : ''}>写明钟点</option></select></label></div>
     <div class="nb-row" data-nb-clock${plan.slot === 'clock' ? '' : ' hidden'}><label>开始<input name="start" type="time" value="${esc(plan.start)}"></label><label>结束<input name="end" type="time" value="${esc(plan.end)}"></label></div>
-    <p class="nb-tell">${plan.slot === 'clock' ? '会落进时序山水的这一段。' : '会放进手札烟水的这一格。'}</p>
+    <p class="nb-tell">${plan.slot === 'clock' ? '会放进日历的这一段。' : '会放进那天的当日事。'}</p>
     <p class="nb-tell">确认后，上面这一行会成为一条普通任务，${signedIn ? '并随日程同步到云端' : '登录后会随日程同步到云端'}。笔记的标题、正文和课程不会带过去。</p>
     ${plan.twin ? `<p class="nb-error">这篇里有一行同样的字已经排过（${esc(plan.twin)}），分不清是不是这一行。确认后会多排一件。</p>` : ''}
     ${plan.error ? `<p class="nb-error" role="alert">${esc(plan.error)}</p>` : ''}

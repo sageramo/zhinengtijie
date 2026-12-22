@@ -1,6 +1,6 @@
 /**
- * 「题跋」：独立于「作画（研墨/铺纸/画卷）」与「观澜（专注与学休）」的个人管理代理层。
- * 页面只做「替你盯着」：主动信箱（机会、截止、周报）+ 长期记忆 + 通知订阅；志向拆解与机会成本对照作为「量力」嵌在青云之志。
+ * 「题跋」：独立于研墨、铺纸、日历与观澜的个人管理代理层。
+ * 页面只做「替你盯着」：主动信箱（机会、截止、周报）+ 长期记忆 + 通知订阅；志向拆解与机会成本对照作为「量力」嵌在青云。
  * 纯数据变换与 HTML 片段渲染，不绑定 DOM，可独立单测。
  */
 import { defaultGovernance, normalizeGovernance } from './governance.js';
@@ -237,7 +237,7 @@ export function computeLocalFeedback({ snapshot, xieyiState, calibration = [], p
     recs.push({
       code: 'low_goal_alignment',
       level: 'info',
-      title: `28 天专注仅 ${goalAlignmentPct}% 对齐「青云之志」`,
+      title: `28 天专注仅 ${goalAlignmentPct}% 对齐「青云」`,
       detail: '大量专注流向了琐碎杂务，建议下周锁定「晨/晡」黄金整块留白给核心目标。',
       action_hint: '用「志向拆解」锁定本周核心块',
     });
@@ -370,7 +370,7 @@ export function localWeeklyReport({ xieyiState, feedback, start, now = Date.now(
   const highlights = [
     `近 7 天砚耕专注 ${minutesLabel(fb.study_7d_minutes)}，闲暇休歇 ${minutesLabel(fb.leisure_7d_minutes)}（四周活跃 ${fb.active_days_28d} 天）。`,
     `已完成任务 ${fb.completed_tasks} 项、在途 ${fb.active_tasks} 项、逾期 ${fb.overdue_tasks} 项；实际/预估耗时系数 ×${fb.optimism_factor}。`,
-    `28 天专注时间中约 ${fb.goal_alignment_pct}% 对齐当前「青云之志」。`,
+    `28 天专注时间中约 ${fb.goal_alignment_pct}% 对齐当前「青云」。`,
     ...(rhythm?.focusSummary ? [`个人作息记忆：专注 ${rhythm.focusSummary}${rhythm.lowSummary ? `，易倦 ${rhythm.lowSummary}` : ''}${rhythm.constraints ? `，作息约束「${rhythm.constraints}」` : ''}。`] : []),
   ];
   const md = [
@@ -393,7 +393,8 @@ function syncTone(status = '') {
   return 'ok';
 }
 
-export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, mode = 'login', pwOpen = false } = {}) {
+/** 已登录：账号与同步的小菜单。没登录：一个去登录页的按钮。 */
+export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, pwOpen = false } = {}) {
   if (auth?.user) {
     return `<div class="hdr-acc-wrap">
       <button type="button" class="hdr-account-btn is-signed is-sync-${syncTone(syncStatus)}" id="hdrAccountBtn" data-sice-auth-toggle aria-expanded="${open}" aria-haspopup="dialog" title="${escapeHTML(syncStatus || '云端已连接')}">
@@ -418,23 +419,10 @@ export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, 
     </div>`;
   }
   return `<div class="hdr-acc-wrap">
-    <button type="button" class="hdr-account-btn" id="hdrAccountBtn" data-sice-auth-toggle aria-expanded="${open}" aria-haspopup="dialog">
+    <button type="button" class="hdr-account-btn" id="hdrAccountBtn" data-sice-auth-toggle>
       <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 19.5c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      <span>登录 / 同步</span>
+      <span class="hdr-acc-word">登录 / 同步</span>
     </button>
-    ${open ? `<div class="hdr-account-pop" id="accountPopover" role="dialog" aria-label="云端账号登录与注册">
-      <form class="hdr-pop-form" data-sice-auth-form>
-        <div class="sc-auth-switch" role="group" aria-label="账号操作">
-          <button type="button" data-sice-auth-mode="login" aria-pressed="${mode === 'login'}">登录</button>
-          <button type="button" data-sice-auth-mode="register" aria-pressed="${mode === 'register'}">注册</button>
-        </div>
-        <p class="hdr-pop-why">登录后，清单、手札、专注记录与记忆每次改动都自动存到云端：清浏览记录、换电脑都能找回，后台也能替你巡检、提醒。</p>
-        <label>邮箱<input type="email" name="email" required placeholder="you@edu.cn"></label>
-        <label>密码<input type="password" name="password" minlength="6" required placeholder="至少 6 位"></label>
-        ${mode === 'register' ? '<label>昵称<input type="text" name="display_name" maxlength="40" placeholder="怎么称呼你"></label>' : ''}
-        <button type="submit" class="primary-button hdr-pop-submit">${mode === 'register' ? '注册并同步上云' : '登录并同步'}</button>
-      </form>
-    </div>` : ''}
   </div>`;
 }
 
@@ -461,8 +449,8 @@ function inboxItemMarkup(item) {
     <p class="sc-inbox-sum">${escapeHTML(item.summary)}</p>
     ${item.payload?.markdown ? `<details class="sc-inbox-more"><summary>展开全文</summary><pre class="sc-report-pre">${escapeHTML(item.payload.markdown)}</pre></details>` : ''}
     <footer class="sc-inbox-ops">
-      ${item.status === 'unread' && item.kind === 'opportunity' ? `<button type="button" class="primary-button" data-sice-inbox-accept="${escapeHTML(item.id)}">收入手札</button>` : ''}
-      ${item.status === 'unread' ? `<button type="button" data-sice-inbox-dismiss="${escapeHTML(item.id)}">${item.kind === 'opportunity' ? '不必理会' : '知道了'}</button>` : `<em class="sc-done-tag">${item.status === 'accepted' ? '已收入手札' : '已读'}</em>`}
+      ${item.status === 'unread' && item.kind === 'opportunity' ? `<button type="button" class="primary-button" data-sice-inbox-accept="${escapeHTML(item.id)}">记进当日事</button>` : ''}
+      ${item.status === 'unread' ? `<button type="button" data-sice-inbox-dismiss="${escapeHTML(item.id)}">${item.kind === 'opportunity' ? '不必理会' : '知道了'}</button>` : `<em class="sc-done-tag">${item.status === 'accepted' ? '已记进当日事' : '已读'}</em>`}
     </footer>
   </article>`;
 }
@@ -565,7 +553,7 @@ export function sicePageMarkup({
   inbox = [],
   report = null,
   loading = '',
-  profileOpen = false,
+  profileOpen = false, rhythmOpen = false,
   reachHtml = '',
   calibration = [],
   memory = {},
@@ -608,7 +596,7 @@ export function sicePageMarkup({
   ).join('');
   const portrait = [profile.major, profile.grade, profile.stage].filter(Boolean).join(' · ');
   const subRows = subscriptions.length
-    ? `<ul class="sc-sub-list">${subscriptions.map(s => `<li><div><strong>${escapeHTML(s.name)}</strong><span>${escapeHTML(s.url)}</span><em>${escapeHTML((s.keywords || []).join('、') || '按青云之志自动匹配')} · ${escapeHTML(s.last_status || '待巡检')}</em></div><button type="button" class="xy-del" data-sice-sub-del="${escapeHTML(s.id)}" aria-label="删除订阅">×</button></li>`).join('')}</ul>`
+    ? `<ul class="sc-sub-list">${subscriptions.map(s => `<li><div><strong>${escapeHTML(s.name)}</strong><span>${escapeHTML(s.url)}</span><em>${escapeHTML((s.keywords || []).join('、') || '按青云自动匹配')} · ${escapeHTML(s.last_status || '待巡检')}</em></div><button type="button" class="xy-del" data-sice-sub-del="${escapeHTML(s.id)}" aria-label="删除订阅">×</button></li>`).join('')}</ul>`
     : '<p class="xy-empty-hint">还没有通知源。添加院系公告的 RSS、Atom 或公开通知页，筛中的会放进研墨的「待收」。</p>';
 
   // 校准：有数据时是一整节（一句话 + 一把尺）；没数据时只在侧栏留一张小卡说怎么开始，不占页首。
@@ -633,12 +621,13 @@ export function sicePageMarkup({
       <div><p class="sc-sec-name">作 息</p><h3>记住你的作息与节律</h3></div>
       ${r.learned ? `<span class="sc-rhythm-pill">观澜实测 · ${escapeHTML(r.learned.shichen)}时（${escapeHTML(r.learned.start)}–${escapeHTML(r.learned.end)}）最入定</span>` : ''}
     </div>
-    <p class="sc-muted">选填，不设也完全不影响排期与画卷；若设置了，会同步给研墨建议、时序山水的暖光/灰雾、观澜的今日一线和题跋周报。</p>
+    <p class="sc-muted">可以不设。设了，日历会标出宜专注与易困的时段，建议也会照着来。</p>
     <ul class="sc-rhythm-summary">
       <li><em>起居留白</em><strong>${escapeHTML(r.wakeSleepText || '未设（不影响使用）')}</strong></li>
       <li><em>常用专注</em><strong>${escapeHTML(r.focusSummary || '未设')}</strong>${r.focusSummary ? (r.focusInferred ? '<small>推断</small>' : '<small>自定</small>') : ''}</li>
       <li><em>易倦时段</em><strong>${escapeHTML(r.lowSummary || '未设')}</strong>${r.lowSummary ? '<small>自定</small>' : ''}</li>
     </ul>
+    <details class="sc-rhythm-edit"${rhythmOpen ? ' open' : ''}><summary>${hasSavedRhythm ? '改作息' : '设作息'}</summary>
     <form class="sc-rhythm-form" data-sice-rhythm-form>
       <div class="sc-rhythm-slots" role="group" aria-label="偏好的黄金时段">
         <span>偏好黄金时段</span>
@@ -651,7 +640,7 @@ export function sicePageMarkup({
       </div>
       <label class="sc-rhythm-constraints">作息底线与避开时段<input name="constraints" type="text" maxlength="240" value="${escapeHTML(profile.constraints)}" placeholder="如：23:30 必睡，周三晚不开新坑"></label>
       <div class="sc-form-foot"><a class="text-button" href="#/time">去铺纸改课表与起居</a>${hasSavedRhythm ? '<button type="button" class="text-button" data-sice-rhythm-clear>清空作息记忆</button>' : ''}<button type="submit" class="primary-button">记住作息</button></div>
-    </form>
+    </form></details>
   </section>`;
 
   const title = unread.length ? `有 ${unread.length} 条要留意` : '回头看一眼，下周排得更准';
@@ -665,7 +654,7 @@ export function sicePageMarkup({
       <div class="sc-main">
         <section class="sc-card sc-inbox" aria-label="消息">
           <header class="sc-col-head"><div><p class="sc-sec-name">消 息</p><h3>${unread.length ? `新到 ${unread.length} 条` : '暂无新到'}</h3></div><button type="button" class="sc-col-op" data-sice-run-now ${loading === 'run-now' ? 'disabled' : ''}>${loading === 'run-now' ? '巡检中…' : '现在巡检'}</button></header>
-          ${caught ? `<p class="sc-caught">后台在学院通知里筛到 ${caught} 条机会，放在<a href="#/import">研墨的「待收」</a>里，收进来就能解析、排进画卷。</p>` : ''}
+          ${caught ? `<p class="sc-caught">后台在学院通知里筛到 ${caught} 条机会，放在<a href="#/import">研墨的「待收」</a>里，收进来就能解析、排进日历。</p>` : ''}
           ${timeline}
         </section>
         ${droppedHtml}
@@ -680,7 +669,7 @@ export function sicePageMarkup({
         <section class="sc-card sc-memory" aria-label="它记得的事">
           <p class="sc-sec-name">记 得</p>
           <h3>关于你，它记得这些</h3>
-          <p class="sc-muted">研墨对话、青云之志的量力和巡检筛选都会参照。${portrait ? `当前画像：${escapeHTML(portrait)}。` : ''}</p>
+          <p class="sc-muted">研墨对话、青云的量力和巡检筛选都会参照。${portrait ? `当前画像：${escapeHTML(portrait)}。` : ''}</p>
           ${facts ? `<ul class="sc-fact-list">${facts}</ul>` : '<p class="xy-empty-hint">比如：“周三晚上不开新坑”“论文精读要连续 90 分钟”。</p>'}
           <form class="sc-inline-add" data-sice-fact-form>
             <label class="sr-only" for="siceFactInput">新增一条长期记忆</label>
@@ -720,7 +709,7 @@ export function sicePageMarkup({
 }
 
 /**
- * 「量力」（.112）：青云之志里立一朵云之前先核一核——这个志向每周要多少小时，本周真实留白放不放得下，
+ * 「量力」（.112）：青云里立一朵云之前先核一核——这个志向每周要多少小时，本周真实留白放不放得下，
  * 拆成哪四步；可再填一个与之争时间的承诺，两相对照。数据来自 localDecomposeGoal / localSimulateScenarios 或后端同名接口。
  */
 export function liangliMarkup({ goals = [], decomposition = null, simulation = null, loading = '' } = {}) {
@@ -734,7 +723,7 @@ export function liangliMarkup({ goals = [], decomposition = null, simulation = n
         <header class="sc-verdict-head"><strong>${escapeHTML(decomposition.goal_title)}</strong><span>${unknown ? '待核' : (decomposition.feasible ? '放得下' : '放不下')}</span></header>
         <p>${escapeHTML(decomposition.verdict)}</p>
         <ul class="sc-milestones">${(decomposition.milestones || []).map(m => `<li><b>第 ${m.week_offset + 1} 周 · ${escapeHTML(SLOT_LABELS[m.slot] || m.slot)}</b><strong>${escapeHTML(m.title)}</strong><span>预计 ${minutesLabel(m.estimate_minutes)} · ${escapeHTML(m.rationale || '')}</span></li>`).join('')}</ul>
-        <div class="sc-form-foot"><span class="sc-muted">采纳后：这朵云立上天，四步排进手札与时序。</span><button type="button" class="primary-button" data-yun-plan-adopt>立这朵云，并排进手札</button></div>
+        <div class="sc-form-foot"><span class="sc-muted">采纳后：这朵云立上天，四步排进日历。</span><button type="button" class="primary-button" data-yun-plan-adopt>立这朵云，并排进日历</button></div>
       </div>`
     : '';
   const compare = simulation && (simulation.results || []).length > 1
@@ -753,7 +742,7 @@ export function liangliMarkup({ goals = [], decomposition = null, simulation = n
     : '';
   const busy = loading === 'plan';
   return `<section class="yun-plan sc-card" aria-label="量力 · 立志之前先核一核">
-    <header><p class="sc-sec-name">量 力</p><h3>立一朵云之前，先看本周放不放得下</h3><p class="sc-muted">对照铺纸的作息与时序里已排的事，算出本周真实留白；只是试算，不会改动画卷。</p></header>
+    <header><p class="sc-sec-name">量 力</p><h3>立一朵云之前，先看本周放不放得下</h3><p class="sc-muted">对照铺纸的作息与日历里已排的事，算出本周真实留白；只是试算，不会改动日历。</p></header>
     <form data-yun-plan-form>
       ${picks}
       <div class="sc-form-grid">

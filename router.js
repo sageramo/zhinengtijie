@@ -1,10 +1,12 @@
-// One page per function, addressed by hash: #/ (landing), #/import (研墨), #/items (笔墨), #/time (铺纸), #/calendar (画卷), #/focus (观澜), #/agent (题跋).
+// One page per function, addressed by hash. 日用：#/today 今日、#/calendar 日历、#/notes 拾遗；落笔：#/import 研墨（与 #/items 笔墨）、#/time 铺纸；
+// 取舍：#/council 六司、#/goals 青云；回看：#/focus 观澜、#/agent 题跋。#/ 是首页，#/enter 是登录。
 // Old links #/review and #/plan open their unified replacements.
 // The current page is html[data-current]; CSS shows only that page, so back/forward and reload all work.
 (() => {
   const root = document.documentElement;
-  const titles = { home: '司序 Marshal · 知所先后', time: '铺纸 · 司序', import: '研墨 · 司序', items: '笔墨 · 司序', calendar: '画卷 · 司序', focus: '观澜 · 司序', agent: '题跋 · 司序' };
-  const aliases = { review: 'items', plan: 'calendar' };
+  const NAMES = { today: '今日', calendar: '日历', notes: '拾遗', import: '研墨', items: '笔墨', time: '铺纸', council: '六司', goals: '青云', focus: '观澜', agent: '题跋', enter: '登录' };
+  const titles = { home: '司序 Marshal · 知所先后', ...Object.fromEntries(Object.entries(NAMES).map(([route, name]) => [route, `${name} · 司序`])) };
+  const aliases = { review: 'items', plan: 'calendar', memo: 'notes', login: 'enter' };
   const routeOf = hash => {
     if (!hash.startsWith('#/')) return hash && root.dataset.current ? root.dataset.current : 'home';
     // #/import?text=… (from an iPhone shortcut) and #/import?shared=1 (from the share sheet) open 研墨.
@@ -105,12 +107,9 @@
   }
   window.SixuVeil = { intro: done => (veil && !calm.matches ? playIntro(done) : (done(), () => {})) };
 
-  // 作画 in painting order (研墨 → 铺纸 → 画卷 → 观澜 → 题跋); inside 画卷, arrows also flip the four scrolls, and the last
-  // scroll's 下一页 leads on to 观澜 (.139), 观澜 also enters 题跋 (.141). Only 研墨 / 铺纸 / 画卷 turn like pages; 观澜 and 题跋 just appear.
-  const ORDER = ['import', 'time', 'calendar', 'focus', 'agent'];
+  // 研墨 → 铺纸 → 日历 is the one path that reads as pages of a book, so only these three turn; every other page just appears.
   const TURNING = ['import', 'time', 'calendar'];
-  const WORKBENCH = ['import', 'time', 'calendar', 'focus', 'agent'];
-  const NAMES = { time: '铺纸', import: '研墨', calendar: '画卷', focus: '观澜', agent: '题跋' };
+  const WORKBENCH = Object.keys(NAMES).filter(route => route !== 'enter');
 
   // A link click fires both hashchange and popstate; the veil already on its way absorbs the second.
   let pending = null;
@@ -118,7 +117,7 @@
   function apply(route, options = {}) {
     if (pending === route) return;
     const from = root.dataset.current;
-    if (ready && veil && !calm.matches && from === 'home' && route !== 'home') {
+    if (ready && veil && !calm.matches && from === 'home' && route !== 'home' && route !== 'enter') { // 登录页自己有落墨的开场
       pending = route;
       const enter = () => { pending = null; show(route, options); };
       // 墨鱼入砚 (koi.js): the painting fades into 研墨's background as the fish dives into its inkstone.
@@ -131,7 +130,7 @@
       // 下一页: the page leaves to the left and the next comes in from the right; 上一页 mirrors it.
       // Only the latest turn may clear the direction, so a quick second turn keeps its own.
       const ticket = ++turn;
-      root.dataset.dir = ORDER.indexOf(route) > ORDER.indexOf(from) ? 'next' : 'prev';
+      root.dataset.dir = TURNING.indexOf(route) > TURNING.indexOf(from) ? 'next' : 'prev';
       const transition = document.startViewTransition(() => show(route, options));
       transition.ready.catch(() => { /* a skipped transition (a newer route won) is not an error */ });
       transition.finished.finally(() => { if (ticket === turn) delete root.dataset.dir; });
@@ -139,64 +138,26 @@
     ready = true;
   }
 
-  function updateArrows(route) {
-    const custom = route === 'calendar' && typeof window.SixuCalendarFlip?.arrows === 'function' ? window.SixuCalendarFlip.arrows() : null;
-    const index = ORDER.indexOf(route);
-    for (const button of document.querySelectorAll('[data-page-step]')) {
-      const step = Number(button.dataset.pageStep);
-      if (custom) {
-        const spec = step < 0 ? custom.prev : custom.next;
-        button.hidden = !spec;
-        if (!spec) continue;
-        button.dataset.target = spec.route || 'calendar';
-        button.dataset.flip = spec.flip || '';
-        button.querySelector('.page-arrow-label').textContent = spec.label;
-        button.setAttribute('aria-label', `${step < 0 ? '上一页' : '下一页'}：${spec.label}`);
-        continue;
-      }
-      const target = index < 0 ? null : ORDER[index + step];
-      button.hidden = !target;
-      if (!target) continue;
-      button.dataset.target = target;
-      button.dataset.flip = '';
-      button.querySelector('.page-arrow-label').textContent = NAMES[target];
-      button.setAttribute('aria-label', `${step < 0 ? '上一页' : '下一页'}：${NAMES[target]}`);
-    }
-  }
-  document.addEventListener('click', event => {
-    const button = event.target.closest('[data-page-step]');
-    if (!button) return;
-    const step = Number(button.dataset.pageStep);
-    if (root.dataset.current === 'calendar' && window.SixuCalendarFlip?.step?.(step)) return;
-    if (button.dataset.target) window.SixuRouter.go(button.dataset.target);
-  });
+  // 日历上，← → 换周（或换月）。别的页面不再用方向键翻页：那会把正在读的人带走。
   document.addEventListener('keydown', event => {
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
     const companion = document.getElementById('companionStage');
     if (companion && !companion.hidden) return;
     const target = event.target;
     if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]')) return;
-    const step = event.key === 'ArrowRight' ? 1 : -1;
-    if (root.dataset.current === 'calendar' && window.SixuCalendarFlip?.step?.(step)) { event.preventDefault(); return; }
-    const index = ORDER.indexOf(root.dataset.current);
-    const next = index < 0 ? null : ORDER[index + step];
-    if (!next) return;
-    event.preventDefault();
-    window.SixuRouter.go(next);
+    if (document.querySelector('[aria-modal="true"]:not([hidden])')) return;
+    if (root.dataset.current === 'calendar' && window.SixuCalendarFlip?.step?.(event.key === 'ArrowRight' ? 1 : -1)) event.preventDefault();
   });
 
   function show(route, { focus = false } = {}) {
     const changed = root.dataset.current !== route;
     root.dataset.current = route;
     document.title = titles[route];
-    updateArrows(route);
     for (const tab of document.querySelectorAll('[data-tab]')) {
       // On phones the tab strip scrolls sideways; bring the current tab into it.
-      if (tab.dataset.tab === route || (route === 'items' && tab.dataset.tab === 'import')) { tab.setAttribute('aria-current', 'page'); tab.parentElement.scrollLeft = Math.max(0, tab.offsetLeft - (tab.parentElement.clientWidth - tab.offsetWidth) / 2); }
+      if (tab.dataset.tab === route || (route === 'items' && tab.dataset.tab === 'import')) { tab.setAttribute('aria-current', 'page'); const strip = tab.closest('nav'); if (strip) strip.scrollLeft = Math.max(0, tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2); }
       else tab.removeAttribute('aria-current');
     }
-    const calWrap = document.querySelector('[data-tab-wrap="calendar"]');
-    if (calWrap) calWrap.classList.toggle('is-current', route === 'calendar');
     if (route !== 'calendar') root.classList.remove('cal-mobile-board');
     if (!changed) return;
     window.scrollTo(0, 0);
@@ -215,7 +176,6 @@
       apply(normalized, { focus: true });
     },
     current: () => root.dataset.current,
-    refreshArrows: () => updateArrows(root.dataset.current),
   };
   window.addEventListener('hashchange', () => apply(routeOf(location.hash), { focus: true }));
   window.addEventListener('popstate', () => apply(routeOf(location.hash), { focus: true }));

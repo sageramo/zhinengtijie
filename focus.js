@@ -134,7 +134,7 @@ export function deriveLearnedFocusHours(logs = [], now = Date.now()) {
 
 /**
  * 综合用户显式设置 + 观澜实测宜静时辰 + 题跋画像偏好 + 作息范围，生成当前有效「个人作息节律」。
- * 保证即使未在铺纸专门勾选「专注时段」，只要记住过作息/偏好/焚香记录，画卷/观澜/研墨/题跋都能看见。
+ * 保证即使未在铺纸专门勾选「专注时段」，只要记住过作息/偏好/焚香记录，日历/观澜/研墨/题跋都能看见。
  */
 export function effectiveRhythm({ focus = emptyFocus(), profile = null, snapshot = null, logs = [], now = Date.now() } = {}) {
   const learned = deriveLearnedFocusHours(logs, now);
@@ -431,7 +431,7 @@ export function bandLegend(focus, snapshot, pending = null, rhythm = null) {
   const lowText = rhythm?.lowInferred && !(focus.lowWindows || []).length && !focus.states.some(s => s.level === 'low') ? '精力偏低 · 午后轻倦参考 / 研墨自述' : '精力偏低 · 已记住的易倦时段';
   return `<ul class="fb-legend" aria-label="专注时段带：每天格子上方的细条">${item('focus', focusText)}${item('high', '临时专注 · 研墨里说的')}${item('low', lowText)}${item('rest', '休息 · 研墨里说的')}<li class="fb-note">自述与记忆的作息区间</li></ul>`;
 }
-/** 解析画卷 on a phone: today's state, without the band. */
+/** 解析日历 on a phone: today's state, without the band. */
 export function todayStateMarkup(focus, snapshot, now, pending = null, rhythm = null) {
   const segments = daySegments(focus, snapshot, dayStartOf(now), pending, rhythm).filter(segment => segment.end > now);
   if (!segments.length) return '';

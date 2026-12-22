@@ -22,7 +22,7 @@ test('related notes are pushed to the task they belong to, notes first, done one
   assert.ok(!hits.some(w => w.title === '想去西湖'));
   state.wishes[0].status = 'done';
   assert.ok(!relatedWishes('复习高数第三章', state.wishes).some(w => w.title === '高数第三章易错点'));
-  assert.match(relatedTurnMarkup(['复习高数'], state.wishes), /草堂拾遗里有相关的/);
+  assert.match(relatedTurnMarkup(['复习高数'], state.wishes), /拾遗里有相关的/);
   assert.equal(relatedTurnMarkup(['交物理实验报告'], state.wishes), '');
 });
 
@@ -37,14 +37,15 @@ test('the board offers three ways out for every open line and folds the settled 
   assert.match(html, /data-wy-open="w1:start"/);
   assert.match(html, /data-wy-form="goal" data-wy-id="w1"/);
   assert.match(html, /<option value="term" selected>学期志/, 'a contest defaults to a 学期志');
-  assert.match(html, /data-wy-card="w2"[\s\S]*已落时序/, 'a settled line says where it went, in one row');
+  assert.match(html, /<details class="wy-done"><summary>已有去处的 2 条<\/summary>[\s\S]*data-wy-card="w3"[\s\S]*data-wy-card="w2"/, 'whatever has somewhere to be leaves the open lines');
   assert.doesNotMatch(html, /清单 ·/, 'no 清单 chips (.136)');
-  assert.equal((html.match(/data-wy-open=/g) || []).length, 3, 'the three ways live only in the picked line\'s window');
-  assert.doesNotMatch(woyouBoardMarkup({ state: { wishes, goals: [] } }), /data-wy-open=|wy-modal/, 'nothing picked, no window');
-  assert.match(html, /已了却 1 条/);
+  assert.equal((html.match(/class="wy-ways"[\s\S]*?<\/div>/)[0].match(/data-wy-open=/g) || []).length, 3, 'the three ways live only in the picked line\'s window');
+  assert.doesNotMatch(woyouBoardMarkup({ state: { wishes, goals: [] } }), /wy-ways|wy-modal/, 'nothing picked, no window');
+  assert.ok(html.indexOf('data-wy-card="w1"') < html.indexOf('class="wy-done"'));
+  assert.equal((html.match(/data-wy-put="w1" data-wy-days="[01]"/g) || []).length, 2, '今天、明天 are one click away');
 });
 
-test('the 卧游 cover hangs one vertical slip per wish, seals the settled ones, and never more than it can hold (.123)', async () => {
+test('the 拾遗 painting hangs one vertical slip per line, seals the done ones, and never more than it can hold (.123)', async () => {
   const { woyouSceneMarkup } = await import('../woyou.js');
   const wishes = [
     { id: 'a', title: '电路实验报告还没交', kind: 'homework', status: 'open' },
@@ -52,13 +53,15 @@ test('the 卧游 cover hangs one vertical slip per wish, seals the settled ones,
     { id: 'c', title: '想学 CS231n', kind: 'course', status: 'done' },
   ];
   const html = woyouSceneMarkup({ state: { wishes } });
-  assert.equal((html.match(/<li class="wy-slip /g) || []).length, 3);
-  assert.match(html, /wy-slip-text">电路实验报告还没…</, "long titles keep to one column of eight");
-  assert.match(html, /is-goaled[\s\S]*?wy-slip-seal">志</);
-  assert.match(html, /aria-label="草堂拾遗：挂着 2 条还没定哪天的事，已了却 1 条"/);
-  assert.equal(woyouSceneMarkup({ state: { wishes } }), html, 'the same wishes always hang the same way');
+  assert.equal((html.match(/<li class="wy-slip /g) || []).length, 2, 'one already on 青云 no longer hangs here');
+  assert.doesNotMatch(html, /杭州西湖/);
+  assert.match(html, /wy-slip-text">电路实验报告还没…</, 'long titles keep to one column of eight');
+  assert.match(html, /is-done[\s\S]*?wy-slip-seal">/);
+  assert.match(html, /aria-label="拾遗：挂着 1 条还没定哪天的事，已了却 1 条"/);
+  assert.equal(woyouSceneMarkup({ state: { wishes } }), html, 'the same lines always hang the same way');
   const many = Array.from({ length: 20 }, (_, i) => ({ id: `w${i}`, title: `心愿${i}`, kind: 'other' }));
   assert.match(woyouSceneMarkup({ state: { wishes: many } }), /另有 6 纸/);
+  assert.match(woyouSceneMarkup({ state: { wishes: many }, max: 9 }), /另有 11 纸/);
   assert.match(woyouSceneMarkup({ state: { wishes: [] } }), /没定哪天的事先挂在这里/);
 });
 

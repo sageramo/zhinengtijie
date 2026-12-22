@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { weekStart, weekRange, calendarItems, calendarMarkup, conflictsInWeek, digestChanges, resultDigest, visibleConflicts, scrollsOverviewMarkup } from '../calendar.js';
+import { weekStart, weekRange, calendarItems, calendarMarkup, conflictsInWeek, digestChanges, resultDigest, visibleConflicts } from '../calendar.js';
 
 const { result } = JSON.parse(readFileSync(new URL('./fixtures/calendar-v3.json', import.meta.url), 'utf8'));
 const monday = Date.parse('2026-11-09T00:00:00+08:00');
@@ -72,18 +72,20 @@ test('after a strategy the side lists what the recalculation changed', () => {
   assert.match(changes.find(change => change.kind === 'work').label, /^落笔「/);
   assert.deepEqual(digestChanges(before, before), []);
   const html = calendarMarkup({ result: after, start: monday, now, undo: '不去「讲座」', changes });
-  assert.match(html, /采用后，画卷重算的变化/);
+  assert.match(html, /采用后，日历重算的变化/);
   assert.match(html, /<s>1 处<\/s><i aria-hidden="true">→<\/i><b>0 处<\/b>/);
 });
 
 test('loading, error and no-result states are explained', () => {
   assert.match(calendarMarkup({ result: null, start: monday, now: monday, loading: true }), /正在计算这一周/);
   assert.match(calendarMarkup({ result: null, start: monday, now: monday, error: '连接失败' }), /连接失败/);
-  assert.match(calendarMarkup({ result: null, start: monday, now: monday }), /计算完成后/);
-  // A rolled scroll that cannot be computed says why on the cover instead of "正在铺开".
-  const rolled = calendarMarkup({ result: null, start: monday, now: monday, rolled: true, error: '连不上计算服务' });
-  assert.match(rolled, /class="cover-wait is-error" role="status">连不上计算服务/);
-  assert.doesNotMatch(rolled, /正在铺开这一周/);
+  // No answer yet is no reason for an empty page: the list on this device draws the week, the reason sits above it.
+  const local = calendarItems(result, monday).filter(item => item.type === 'routine');
+  assert.ok(local.length > 0);
+  const offline = calendarMarkup({ result: null, local, start: monday, now: monday, error: '连不上计算服务' });
+  assert.match(offline, /连不上计算服务/);
+  assert.match(offline, /data-cal-retry/);
+  assert.match(offline, new RegExp(`class="cal-block cal-routine[^>]*>[\\s\\S]*?${local[0].title}`));
 });
 
 test('titles are escaped', () => {
@@ -121,7 +123,7 @@ test('work shortage pictures need against free time; a clean week says so', () =
   assert.match(html, /差 30分钟/);
   const clean = structuredClone(result);
   clean.conflicts = [];
-  assert.match(calendarMarkup({ result: clean, start: monday, now: monday }), /这一卷是干净的/);
+  assert.match(calendarMarkup({ result: clean, start: monday, now: monday }), /是干净的/);
 });
 
 test('a week with 叠墨 never claims to be clear', () => {
@@ -135,34 +137,32 @@ test('weekly scoping excludes conflicts from other weeks and solo view hides the
   assert.equal(conflictsInWeek(result.conflicts, nextWeek).length, 0);
   const nextWeekHtml = calendarMarkup({ result, start: nextWeek, now: nextWeek, analyzed: true });
   assert.match(nextWeekHtml, /叠墨 · 对策 <span>0<\/span>/);
-  assert.match(nextWeekHtml, /这一卷是干净的/);
+  assert.match(nextWeekHtml, /是干净的/);
   assert.doesNotMatch(nextWeekHtml, /突发压在底色上/);
-  // Solo mode (default on page open) hides .scroll-side and exposes the 解析画卷 toggle button.
+  // By default 解析 is put away and the week has the whole width; its button sits in the bar and counts the 叠墨.
   const soloHtml = calendarMarkup({ result, start: monday, now: monday, analyzed: false });
-  assert.match(soloHtml, /class="scroll[^"]*is-solo"/);
-  assert.match(soloHtml, /class="scroll-side" aria-label="本周解析" hidden>/);
-  assert.doesNotMatch(soloHtml, /data-cal-analyze/, 'no 解析画卷 on a scroll page: its one entry is on the overview (.139)');
-  assert.match(scrollsOverviewMarkup({ conflicts: 1 }), /data-cal-analyze aria-expanded="false"[^>]*>.*解析画卷.*1 处叠墨/);
+  assert.match(soloHtml, /class="cal-shell[^"]*is-solo/);
+  assert.match(soloHtml, /class="cal-aside is-analysis"[^>]*hidden/);
+  assert.match(soloHtml, /data-cal-analyze[^>]*>[\s\S]{0,60}?解析[\s\S]{0,20}?1/);
 });
 
-test('the 山水 cover shows exactly the 截止 the grid shows: a hidden light to-do deadline is no 金星 (.101)', () => {
+test('a hidden light to-do deadline is drawn nowhere: not in the grid, not as a 金星 on the ridge (.101)', () => {
   const now = Date.parse('2026-11-09T10:00:00+08:00');
-  const stars = html => (html.match(/class="ss-star"/g) || []).length;
-  const all = calendarMarkup({ result, start: monday, now, rolled: true });
   const deadlines = calendarItems(result, monday).filter(item => item.type === 'deadline');
-  assert.ok(deadlines.length > 0 && stars(all) > 0, 'the fixture has 截止 stars to begin with');
-  const hidden = new Set(deadlines.map(item => item.id));
-  const html = calendarMarkup({ result, start: monday, now, rolled: true, hiddenDeadlineIds: hidden });
-  assert.equal(stars(html), 0, 'no star for a deadline the grid hides');
-  assert.doesNotMatch(calendarMarkup({ result, start: monday, now, hiddenDeadlineIds: hidden }), /class="cal-deadline(?! is-start)/);
+  assert.ok(deadlines.length > 0, 'the fixture has 截止 to begin with');
+  const ridge = ({ items }) => `<i data-stars="${items.filter(item => item.type === 'deadline').length}"></i>`;
+  assert.match(calendarMarkup({ result, start: monday, now, ridge }), new RegExp(`data-stars="${deadlines.length}"`));
+  const html = calendarMarkup({ result, start: monday, now, ridge, hiddenDeadlineIds: new Set(deadlines.map(item => item.id)) });
+  assert.match(html, /data-stars="0"/, 'no star for a deadline the grid hides');
+  assert.doesNotMatch(html, /class="cal-deadline(?! is-start)/);
 });
 
-test('本周解析 (.82): a clean week is one line, no second 回到画卷, no repeated counts, 待书 says where it leads', () => {
+test('本周解析 (.82): a clean week is one line, no second 回到日历, no repeated counts, 待书 says where it leads', () => {
   const clean = structuredClone(result);
   clean.conflicts = [];
   const html = calendarMarkup({ result: clean, start: monday, now: monday });
   assert.match(html, /class="cal-side-block cx is-clear"[^>]*><p class="cx-clear-line"><b id="calConflictHeading">叠墨 · 对策 <span>0<\/span><\/b>/);
-  assert.doesNotMatch(html, /side-close/);
+  assert.doesNotMatch(html, /回到日历/);
   assert.doesNotMatch(html, /cal-stats/);
   assert.match(html, /待书 <span>\d+<\/span>/);
   assert.match(html, /class="cal-issue-go">(去补上|去铺纸设置作息|去铺纸确认底色) →<\/em>/);
@@ -193,8 +193,8 @@ test('a light to-do past its slot is no 叠墨: overdue conflicts of hidden dead
   assert.equal(visibleConflicts(conflicts, new Set()).length, 3);
 });
 
-test('时序山水: the layer legend sits under the week grid, so the whole week is the first thing seen (.123)', () => {
-  const html = calendarMarkup({ result, start: monday, now: Date.parse('2026-11-09T10:00:00+08:00'), rolled: false, scrollMode: 'gongbi' });
+test('日历: the layer legend sits under the week grid, so the whole week is the first thing seen (.123)', () => {
+  const html = calendarMarkup({ result, start: monday, now: Date.parse('2026-11-09T10:00:00+08:00') });
   const grid = html.indexOf('class="cal-week');
   const legend = html.indexOf('class="cal-layers is-below"');
   assert.ok(grid > 0 && legend > grid, 'legend after the grid');
@@ -215,9 +215,7 @@ test('mobile 3-day zoom and background selector render compact header & active c
     result,
     start: monday,
     now: Date.parse('2026-11-11T10:00:00+08:00'),
-    rolled: false,
     analyzed: false,
-    scrollMode: 'gongbi',
     calBg: 'clean',
     mobileSpan: '3day',
     mobileDayOffset: 0,

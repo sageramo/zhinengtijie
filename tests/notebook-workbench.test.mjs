@@ -21,13 +21,15 @@ async function boot(t) {
   const original = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   t.after(async () => { await wait(350); window.close(); for (const [key, descriptor] of original) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; } });
+  const visit = route => { window.document.documentElement.dataset.current = route; window.document.dispatchEvent(new window.CustomEvent('sixu:route', { detail: route })); };
   await import(`../agent.js?notebook=${++instance}`); await wait();
   window.document.documentElement.dataset.current = 'calendar';
+  window.SixuRouter = { go: visit };
   const find = selector => window.document.querySelector(selector);
   const click = async selector => { assert.ok(find(selector), selector); find(selector).click(); await wait(30); };
   const logs = () => [...data.values()].filter(value => value.includes('"logs"')).flatMap(value => JSON.parse(value).logs);
   const start = async () => { const open = window.document.createElement('button'); open.dataset.openCompanion = '25'; find('#focusView').append(open); open.click(); await wait(30); };
-  return { window, data, calls, ticks, find, click, logs, start };
+  return { visit, window, data, calls, ticks, find, click, logs, start };
 }
 
 test('收香：账先记好，笔记存不了也不影响；入口只在学习时有，点开不落空笔记', async t => {
@@ -43,13 +45,16 @@ test('收香：账先记好，笔记存不了也不影响；入口只在学习�
   assert.doesNotMatch(JSON.stringify([...app.data]) + app.calls.join(''), /SIXU_PRIVATE_72A/);
 });
 
-test('拾遗和笔记互不打扰：画卷重画时正在写的框还是同一个，切回去随手记都在', async t => {
+test('拾遗和笔记互不打扰：日历重画时正在写的框还是同一个，切回去随手记都在', async t => {
   const app = await boot(t);
-  app.find('[data-nav-scroll="woyou"]').click(); await wait(); if (app.find('[data-scroll-open]')) await app.click('[data-scroll-open]');
+  app.visit('notes'); await wait();
   assert.ok(app.find('[data-wy-add]')); await app.click('[data-wy-view="notes"]'); await app.click('.nb-dir [data-nb="new"]');
   const area = app.find('.nb-text'); area.focus(); area.value = '写到一半';
-  app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'calendar' }));
+  app.window.dispatchEvent(new app.window.StorageEvent('storage', { key: 'sixu.xieyi.v1' })); await wait(30); // 别的标签页改了东西，整页跟着重画
   assert.equal(app.find('.nb-text'), area); assert.equal(app.window.document.activeElement, area);
-  assert.equal(app.window.SixuCalendarFlip.step(1), true); assert.equal(app.find('.nb-text'), area, '写笔记时不翻页');
+  area.value = '写到一半，去看眼日历'; area.dispatchEvent(new app.window.Event('input', { bubbles: true }));
+  app.visit('calendar'); await wait(30); assert.equal(app.find('#notebookView').hidden, true);
+  app.visit('notes'); await wait(30);
+  assert.equal(app.find('.nb-text').value, '写到一半，去看眼日历', '回来还停在这篇，一个字不少');
   await app.click('[data-wy-view="board"]'); assert.ok(app.find('[data-wy-add]')); assert.equal(app.find('#notebookView').hidden, true);
 });

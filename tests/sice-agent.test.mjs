@@ -118,8 +118,7 @@ test('accountMenuMarkup renders the header popover; sicePageMarkup is 省 (校�
   assert.match(guestClosed, /登录 \/ 同步/);
   assert.doesNotMatch(guestClosed, /id="accountPopover"/);
 
-  const guestOpen = accountMenuMarkup({ auth: null, open: true, mode: 'register' });
-  assert.match(guestOpen, /注册并同步上云/);
+  assert.doesNotMatch(accountMenuMarkup({ auth: null, open: true }), /accountPopover|<form/, 'a guest is taken to the sign-in page, never shown a form up here');
 
   const signedOpen = accountMenuMarkup({ auth: { user: { email: 'test@edu.cn', display_name: '阿墨' } }, syncStatus: '云端已同步', open: true });
   assert.match(signedOpen, /阿墨/);
@@ -152,7 +151,7 @@ test('accountMenuMarkup renders the header popover; sicePageMarkup is 省 (校�
   });
   assert.match(plan, /data-yun-plan-form/);
   assert.match(plan, /data-yun-plan-pick="完成论文初稿"/);
-  assert.match(plan, /立这朵云，并排进手札/);
+  assert.match(plan, /立这朵云，并排进日历/);
   assert.equal((plan.match(/class="sc-sim-card"/g) || []).length, 2);
 });
 

@@ -44,7 +44,7 @@ export function companionWhisper({ mode = 'study', progress = 0, running = false
   if (finished) {
     return mode === 'study'
       ? '这一炷香已尽，笔落纸静；记得饮水舒肩，已为你自动记入今日砚耕。'
-      : '这一段听雨休歇刚好收尾，神思清明些了，可回到画卷看看下一件。';
+      : '这一段听雨休歇刚好收尾，神思清明些了，可回到日历看看下一件。';
   }
   if (!running && progress <= 0.001) {
     return mode === 'study'
@@ -66,7 +66,7 @@ export function companionWhisper({ mode = 'study', progress = 0, running = false
 }
 
 /**
- * 依隙定香：结合当前时刻与画卷四层排程，为使用者推算最合适的一炷时长与转场余量。
+ * 依隙定香：结合当前时刻与日历四层排程，为使用者推算最合适的一炷时长与转场余量。
  */
 export function suggestGapSession(calendarResult, nowMs = Date.now(), rhythm = null) {
   const curHm = clockText(nowMs);
@@ -364,9 +364,9 @@ export function companionMarkup({
   return `<div class="cmp-card${sceneClass}${running ? ' is-running' : ''}${raining ? ' is-raining' : ''}" data-active-mode="${mode}" style="--night:${m.night};--dusk:${m.dusk}">
     <div class="cmp-backdrop" aria-hidden="true">
       <div class="cmp-scene">
-        <img class="cmp-art cmp-art-day" src="./assets/study-desk-day.webp?v=2026.12.12.158" alt="" width="1024" height="576">
-        <img class="cmp-art cmp-art-dusk" src="./assets/study-desk-dusk.webp?v=2026.12.12.158" alt="" width="1024" height="576">
-        <img class="cmp-art cmp-art-night" src="./assets/study-desk-night.webp?v=2026.12.12.158" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-day" src="./assets/study-desk-day.webp?v=2026.12.22.2" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-dusk" src="./assets/study-desk-dusk.webp?v=2026.12.22.2" alt="" width="1024" height="576">
+        <img class="cmp-art cmp-art-night" src="./assets/study-desk-night.webp?v=2026.12.22.2" alt="" width="1024" height="576">
         <div class="cmp-live-slot" data-cmp-live></div>
       </div>
       <div class="cmp-light"></div>

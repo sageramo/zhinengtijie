@@ -1,7 +1,7 @@
 /**
- * 草堂拾遗（画卷第四卷，.122 起名卧游，.124 改名）：还没定哪天的一切——没写完的作业、想上的课、想打的比赛、想做的项目、
+ * 拾遗（.122 起名卧游，.124 改名，v4.1 从第四幅画卷变成自己的一页）：还没定哪天的一切——没写完的作业、想上的课、想打的比赛、想做的项目、
  * 想去的地方、一闪的灵感与笔记，以及别处记下、还没定哪天的待办（点墨 · 待办）。不占时间、也还不算承诺。每一条都可以往三处去：
- *   加截止 → 时序山水（落笔 · 截止之事）；排进手札 → 手札烟水（定哪天的晨午晡暮）；定目标 → 青云之志（点墨 · 目标）。
+ *   加截止 → 日历的时间轴（落笔 · 截止之事）；定哪天 → 日历那天顶上的当日事（晨午晡暮）；立成志向 → 青云（点墨 · 目标）。
  * 灵感与笔记是「第二大脑」：自动归类、和清单里的事建立关联，安排相关的事时把它们推到手边（见 relatedWishes）。
  * 纯函数与 HTML 片段，不碰 DOM 与存储；条目存在 xieyi 状态的 wishes 里，随云端同步。
  */
@@ -69,7 +69,7 @@ export function removeWish(state, id) {
   };
 }
 
-/** 按 wishOrder 排布草堂拾遗条目；未记录进 wishOrder 的新条目自然落在前头。 */
+/** 按 wishOrder 排布拾遗条目；未记录进 wishOrder 的新条目自然落在前头。 */
 export function orderWoyouItems(items, wishOrder = []) {
   const order = Array.isArray(wishOrder) ? wishOrder : [];
   if (!order.length) return items;
@@ -147,8 +147,8 @@ export function relatedWishes(text, wishes, { limit = 3, excludeId = null, min =
     .map(entry => entry.wish);
 }
 
-const STATUS_TEXT = { scheduled: '已落进时序山水', started: '已排进手札烟水', goaled: '已立在青云之志', done: '已了却' };
-const STATUS_SHORT = { scheduled: '已落时序', started: '已排手札', goaled: '已立青云', done: '已了却' };
+const STATUS_TEXT = { scheduled: '已记进日历，有截止。', started: '已定在日历上的某一天。', goaled: '已立成志向，在青云里。', done: '已了却。' };
+const STATUS_SHORT = { scheduled: '已有截止', started: '已定日子', goaled: '已立志', done: '已了却' };
 const SLOTS = [['chen', '晨 · 上午'], ['wu', '午 · 中午'], ['bu', '晡 · 下午'], ['mu', '暮 · 晚间']];
 
 function actionForm(wish, open, todayYmd, target = 'wish') {
@@ -158,21 +158,21 @@ function actionForm(wish, open, todayYmd, target = 'wish') {
     return `<form class="wy-act-form" data-wy-form="deadline" data-wy-id="${escapeHTML(wish.id)}"${t}>
       <label>截止<input name="deadline" type="datetime-local" value="${due}" required></label>
       <label>预计用时<select name="estimate"><option value="">先不填</option><option value="30">30 分钟</option><option value="60">1 小时</option><option value="120">2 小时</option><option value="180">3 小时</option><option value="300">5 小时</option></select></label>
-      <button type="submit" class="primary-button">落进时序山水</button><button type="button" class="text-button" data-wy-close>算了</button>
+      <button type="submit" class="primary-button">记下截止</button><button type="button" class="text-button" data-wy-close>算了</button>
     </form>`;
   }
   if (open === 'start') {
     return `<form class="wy-act-form" data-wy-form="start" data-wy-id="${escapeHTML(wish.id)}"${t}>
       <label>哪天<input name="day" type="date" value="${todayYmd}" min="${todayYmd}" required></label>
       <label>时段<select name="slot">${SLOTS.map(([k, n]) => `<option value="${k}"${k === 'bu' ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-      <button type="submit" class="primary-button">排进手札烟水</button><button type="button" class="text-button" data-wy-close>算了</button>
+      <button type="submit" class="primary-button">定在这天</button><button type="button" class="text-button" data-wy-close>算了</button>
     </form>`;
   }
   if (open === 'goal') {
     const horizon = wish.kind === 'course' || wish.kind === 'contest' || wish.kind === 'project' ? 'term' : 'month';
     return `<form class="wy-act-form" data-wy-form="goal" data-wy-id="${escapeHTML(wish.id)}">
       <label>立成<select name="horizon"><option value="week">周志</option><option value="month"${horizon === 'month' ? ' selected' : ''}>月志</option><option value="term"${horizon === 'term' ? ' selected' : ''}>学期志</option></select></label>
-      <button type="submit" class="primary-button">立在青云之志</button><button type="button" class="text-button" data-wy-close>算了</button>
+      <button type="submit" class="primary-button">立成志向</button><button type="button" class="text-button" data-wy-close>算了</button>
     </form>`;
   }
   return '';
@@ -182,12 +182,11 @@ function actionForm(wish, open, todayYmd, target = 'wish') {
 function row({ id, seal, title, kind, cls, del, note = '', struck = false, attr, sortable = false }) {
   const dragAttrs = sortable ? ` draggable="true" data-wy-drag-id="${id}" aria-roledescription="可拖动排序"` : '';
   return `<article class="wy-card ${cls}${struck ? ' is-struck' : ''}${sortable ? ' is-sortable' : ''}" ${attr}="${id}"${dragAttrs}>
-    ${sortable ? `<span class="wy-drag-grip" data-wy-grip="${id}" aria-hidden="true" title="按住拖动排序">⋮⋮</span>` : ''}
     <button type="button" class="wy-card-main" data-wy-pick="${id}">
       <span class="wy-card-head"><i class="wy-seal" aria-hidden="true">${seal}</i><strong>${title}</strong></span>
       ${note ? `<span class="wy-card-note">${note}</span>` : ''}
-      <span class="wy-kind">${kind}</span>
     </button>
+    <div class="wy-card-foot"><span class="wy-kind">${kind}</span>${sortable ? `<span class="wy-put"><button type="button" data-wy-put="${id}" data-wy-days="0">今天</button><button type="button" data-wy-put="${id}" data-wy-days="1">明天</button><button type="button" data-wy-open="${id}:start">选日子</button></span>` : ''}</div>
     <button type="button" class="xy-del wy-card-del" ${del}="${id}" aria-label="删掉这条">×</button>
   </article>`;
 }
@@ -205,7 +204,7 @@ function pickModal(item, { isTask, what, todayYmd }) {
   const id = escapeHTML(item.id);
   const kind = isTask ? { seal: '待', name: '待办' } : KIND_OF[item.kind] || KIND_OF.other;
   const settled = !isTask && item.status !== 'open';
-  const ways = isTask ? [['start', '排哪天', '手札烟水'], ['deadline', '加截止', '时序山水']] : [['deadline', '加截止', '时序山水'], ['start', '排哪天', '手札烟水'], ['goal', '定目标', '青云之志']];
+  const ways = isTask ? [['start', '定哪天', '记在那天'], ['deadline', '加截止', '到点前做完']] : [['start', '定哪天', '记在那天'], ['deadline', '加截止', '到点前做完'], ['goal', '立成志向', '放进青云']];
   const body = settled
     ? `<p class="wy-modal-status">${STATUS_TEXT[item.status] || ''}</p>`
     : `<div class="wy-ways" role="group" aria-label="去处">${ways.map(([k, n, to]) => `<button type="button" data-wy-open="${id}:${k}" aria-pressed="${what === k}">${n}<small>${to}</small></button>`).join('')}</div>
@@ -223,16 +222,16 @@ function pickModal(item, { isTask, what, todayYmd }) {
 }
 
 /** 草堂里的两处：拾遗（随手记与没定日子的事）与笔记（学下来的东西）。 */
-export const woyouTabs = on => `<div class="wy-tabs" role="group" aria-label="草堂里的两处">${[['board', '拾遗'], ['notes', '笔记']].map(([key, name]) => `<button type="button" data-wy-view="${key}" aria-pressed="${key === on}">${name}</button>`).join('')}</div>`;
+export const woyouTabs = on => `<div class="wy-tabs" role="group" aria-label="拾遗里的两处">${[['board', '随手记'], ['notes', '笔记']].map(([key, name]) => `<button type="button" data-wy-view="${key}" aria-pressed="${key === on}">${name}</button>`).join('')}</div>`;
 
-/** 第四卷展开后的版面：一条随手记的输入、按类筛选、条目卡片（每张卡三个去向）、已了却的折叠在下。 */
+/** 拾遗页的版面：一条随手记的输入、按类筛选、条目卡片（每张卡三个去向）、已了却的折叠在下。 */
 export function woyouBoardMarkup({ state, snapshot = null, now = Date.now(), filter = 'all', open = '', draftKind = '', todos = [] } = {}) {
   const wishes = normalizeWishes(state?.wishes);
   const goals = state?.goals || [];
   const todayYmd = new Date(now + 8 * 3600000).toISOString().slice(0, 10);
   const [openId, openWhat] = String(open || '').split(':');
-  const live = wishes.filter(w => w.status !== 'done');
-  const done = wishes.filter(w => w.status === 'done');
+  const live = wishes.filter(w => w.status === 'open');
+  const settled = wishes.filter(w => w.status !== 'open'); // 有了去处的就不再混在「还没定」里
   const counts = Object.fromEntries(WISH_KINDS.map(k => [k.key, live.filter(w => w.kind === k.key).length]));
   const shown = orderWoyouItems(
     (filter === 'all' ? live : live.filter(w => w.kind === filter)).slice().reverse(),
@@ -259,11 +258,7 @@ export function woyouBoardMarkup({ state, snapshot = null, now = Date.now(), fil
   const cards = items.length
     ? `<div class="wy-grid" data-wy-sortable>${items.join('')}</div>`
     : `<p class="xy-empty-hint">${filter === 'all' ? '这里还空着。没定哪天的作业、想上的课、想打的比赛、想做的项目、想去的地方、一闪而过的灵感，先随手记下，不用急着安排。' : '这一类还没有。'}</p>`;
-  return `<section class="wy-board" aria-label="草堂拾遗 · 备忘随记">
-    ${woyouTabs('board')}
-    <header class="wy-head">
-      <div><p class="wy-eyebrow">草 堂 拾 遗 · 备 忘 随 记</p><h2>还没定哪天的，先放在这里</h2><p class="wy-sub">不占时间，也还不算承诺。定了哪天哪个时段，就排进手札烟水；有了截止，就落进时序山水；想长远做，就立在青云之志；卡片可按住拖动排序。</p></div>
-    </header>
+  return `<section class="wy-board" aria-label="拾遗">
     <form class="wy-add" data-wy-add>
       <label class="sr-only" for="wyTitle">随手记一条</label>
       <input id="wyTitle" name="title" type="text" maxlength="120" required placeholder="随手记一条：没定哪天的作业、想上的课、想打的比赛、想做的项目、想去的地方、一闪的灵感……">
@@ -273,12 +268,12 @@ export function woyouBoardMarkup({ state, snapshot = null, now = Date.now(), fil
     </form>
     <div class="wy-chips" role="group" aria-label="按类看">${chips}</div>
     ${cards}
-    ${done.length ? `<details class="wy-done"><summary>已了却 ${done.length} 条</summary><div class="wy-grid">${done.slice().reverse().map(w => wishRow(w, { sortable: false })).join('')}</div></details>` : ''}
+    ${settled.length ? `<details class="wy-done"><summary>已有去处的 ${settled.length} 条</summary><div class="wy-grid">${settled.slice().reverse().map(w => wishRow(w, { sortable: false })).join('')}</div></details>` : ''}
     ${modal}
   </section>`;
 }
 
-/** 封面上的画：临水草堂，卧榻上半卷山水，远山小舟（卧游：宗炳老来不能远行，挂画于室，卧以游之）。
+/** 页头的画：临水草堂，卧榻上半卷山水，远山小舟（卧游：宗炳老来不能远行，挂画于室，卧以游之）。
  * 右侧留白里一根丝绳，每条心愿挂成一纸竖写的题签：签头是类别小印，落了去处的盖一枚朱印（排 / 札 / 志 / 成）。
  * 签的高低、长短与微斜由条目自身决定，所以每次打开都是同一幅，加一条就多挂一纸。 */
 const SETTLED_SEAL = { scheduled: '排', started: '札', goaled: '志', done: '成' };
@@ -289,10 +284,10 @@ function hashOf(text) {
 }
 export function woyouSceneMarkup({ state, max = 14, todos = [] } = {}) {
   const wishes = normalizeWishes(state?.wishes);
-  const liveWishes = orderWoyouItems(wishes.filter(w => w.status !== 'done').slice().reverse(), state?.wishOrder);
+  const liveWishes = orderWoyouItems(wishes.filter(w => w.status === 'open').slice().reverse(), state?.wishOrder);
   const liveTodos = orderWoyouItems((todos || []).map(t => ({ id: t.id, kind: 'todo', title: String(t.title || ''), status: 'open', createdAt: 0 })).reverse(), state?.wishOrder);
-  const live = orderWoyouItems([...liveTodos, ...liveWishes], state?.wishOrder);
   const settledDone = wishes.filter(w => w.status === 'done').slice().reverse();
+  const live = orderWoyouItems([...liveTodos, ...liveWishes], state?.wishOrder);
   // 先挂没了却的（按排序），了却的排在后面、淡一些；挂不下的写「另有 N 纸」
   const hung = [...live, ...settledDone].slice(0, max);
   const more = live.length + settledDone.length - hung.length;
@@ -307,19 +302,15 @@ export function woyouSceneMarkup({ state, max = 14, todos = [] } = {}) {
     const seal = SETTLED_SEAL[w.status];
     return `<li class="wy-slip is-${w.kind}${w.status !== 'open' ? ` is-${w.status}` : ''}" style="left:${left.toFixed(1)}%;--drop:${drop}%;--tilt:${tilt}deg" title="${escapeHTML(`${kind.name} · ${w.title}${seal ? ` · ${STATUS_TEXT[w.status]}` : ''}`)}">
       <i class="wy-slip-cord" aria-hidden="true"></i>
-      <span class="wy-slip-paper"><b class="wy-slip-kind">${kind.seal}</b><span class="wy-slip-text">${escapeHTML(text)}${w.title.replace(/\s+/g, '').length > 8 ? '…' : ''}</span>${seal ? `<em class="wy-slip-seal">${seal}</em>` : ''}</span>
+      <span class="wy-slip-paper" data-wy-pick="${escapeHTML(w.id)}"><b class="wy-slip-kind">${kind.seal}</b><span class="wy-slip-text">${escapeHTML(text)}${w.title.replace(/\s+/g, '').length > 8 ? '…' : ''}</span>${seal ? `<em class="wy-slip-seal">${seal}</em>` : ''}</span>
     </li>`;
   }).join('');
-  const label = n ? `草堂拾遗：挂着 ${live.length} 条还没定哪天的事${settledDone.length ? `，已了却 ${settledDone.length} 条` : ''}` : '草堂拾遗：还空着';
+  const label = n ? `拾遗：挂着 ${live.length} 条还没定哪天的事${settledDone.length ? `，已了却 ${settledDone.length} 条` : ''}` : '拾遗：还空着';
   return `<div class="wy-scene" role="img" aria-label="${escapeHTML(label)}">
     <div class="wy-scene-art" aria-hidden="true"></div>
     ${n ? `<i class="wy-scene-line" aria-hidden="true"></i><ul class="wy-slips" aria-hidden="true">${slips}</ul>${more > 0 ? `<p class="wy-slips-more">另有 ${more} 纸</p>` : ''}` : '<p class="wy-scene-empty">一榻一卷，没定哪天的事先挂在这里</p>'}
   </div>`;
 }
-export const woyouCoverMeta = (state, todos = []) => {
-  const n = normalizeWishes(state?.wishes).filter(w => w.status === 'open').length + (todos || []).length; // 待定 = 还没有去处的
-  return n ? `${n} 条待定` : '';
-};
 
 /** 研墨与笔墨里「推到手边」的一小段：和刚安排的事相关的卧游条目。 */
 export function relatedTurnMarkup(titles, wishes) {
@@ -331,5 +322,5 @@ export function relatedTurnMarkup(titles, wishes) {
     }
   }
   if (!hits.length) return '';
-  return `<section class="wy-handy" aria-label="草堂拾遗里相关的笔记"><h4>草堂拾遗里有相关的<small>安排这件事时顺手看看</small></h4><ul>${hits.slice(0, 4).map(w => `<li><i>${(KIND_OF[w.kind] || KIND_OF.other).seal}</i><strong>${escapeHTML(w.title)}</strong>${w.detail ? `<p>${escapeHTML(w.detail.slice(0, 140))}${w.detail.length > 140 ? '…' : ''}</p>` : ''}</li>`).join('')}</ul><a href="#/calendar" data-goto-scroll="woyou">去草堂拾遗看</a></section>`;
+  return `<section class="wy-handy" aria-label="拾遗里相关的笔记"><h4>拾遗里有相关的<small>安排这件事时顺手看看</small></h4><ul>${hits.slice(0, 4).map(w => `<li><i>${(KIND_OF[w.kind] || KIND_OF.other).seal}</i><strong>${escapeHTML(w.title)}</strong>${w.detail ? `<p>${escapeHTML(w.detail.slice(0, 140))}${w.detail.length > 140 ? '…' : ''}</p>` : ''}</li>`).join('')}</ul><a href="#/notes">去拾遗看</a></section>`;
 }

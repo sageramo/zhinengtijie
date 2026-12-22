@@ -255,11 +255,6 @@ export function periodKeyFor(horizon, weekStartMs) {
   return `${year}-${m >= 2 && m <= 7 ? '春' : '秋'}`;
 }
 
-export function setScrollMode(state, mode) {
-  const page = mode === 'yuanshan' || mode === 'beichen' ? 'xingyun' : mode;
-  return ['gongbi', 'xieyi', 'xingyun', 'woyou'].includes(page) ? { ...state, mode: page } : state;
-}
-
 export function setGoalTab(state, goalTab) {
   return HORIZON_KEYS.has(goalTab) ? { ...state, goalTab } : state;
 }
@@ -324,71 +319,6 @@ function overlapMinutes(aStart, aEnd, bStart, bEnd) {
   return Math.max(0, Math.round((Math.min(aEnd, bEnd) - Math.max(aStart, bStart)) / MINUTE));
 }
 
-function subtractSpans(baseSpans, busySpans) {
-  let out = baseSpans.filter(([s, e]) => e > s);
-  for (const [bs, be] of busySpans) {
-    if (be <= bs) continue;
-    const next = [];
-    for (const [s, e] of out) {
-      if (be <= s || bs >= e) { next.push([s, e]); continue; }
-      if (bs > s) next.push([s, bs]);
-      if (be < e) next.push([be, e]);
-    }
-    out = next;
-  }
-  return out;
-}
-
-/**
- * 从四层工笔结果投影单个四时格的真实余留白与已有底色/突发提示。
- */
-export function slotSummary(result, dayStartMs, slot) {
-  const s = dayStartMs + slot.startHour * HOUR;
-  const e = dayStartMs + slot.endHour * HOUR;
-  const busyItems = [];
-  if (!result?.layers) {
-    return { freeMinutes: null, busyItems, density: 'is-unknown', label: '' };
-  }
-  const pushBusy = (layer, list) => {
-    for (const item of list || []) {
-      const is = Date.parse(item.start);
-      const ie = Date.parse(item.end);
-      if (Number.isFinite(is) && Number.isFinite(ie) && ie > s && is < e) {
-        busyItems.push({ id: item.task_id || item.id || '', layer, title: item.title || '事项', start: is, end: ie });
-      }
-    }
-  };
-  pushBusy('routine', result.layers.routine);
-  pushBusy('temporary', result.layers.temporary);
-  pushBusy('appointment', result.layers.appointment);
-  pushBusy('work', result.layers.work);
-  busyItems.sort((a, b) => a.start - b.start);
-
-  if (result.definition?.free_time !== 'defined') {
-    return { freeMinutes: null, busyItems, density: 'is-unknown', label: '' };
-  }
-  const rawFree = (result.layers.free || [])
-    .map(f => [Math.max(s, Date.parse(f.start)), Math.min(e, Date.parse(f.end))])
-    .filter(([fs, fe]) => fe > fs);
-  const workSpans = (result.layers.work || [])
-    .map(w => [Date.parse(w.start), Date.parse(w.end)])
-    .filter(([ws, we]) => we > ws);
-  const remainSpans = subtractSpans(rawFree, workSpans);
-  const freeMinutes = remainSpans.reduce((sum, [rs, re]) => sum + overlapMinutes(rs, re, s, e), 0);
-
-  let density = 'is-open';
-  let label = `余留白 ${minutesLabel(freeMinutes)}`;
-  if (freeMinutes <= 15) {
-    density = 'is-full';
-    label = busyItems.some(b => b.layer === 'routine') ? '底色已满' : '余暇极少';
-  } else if (freeMinutes < 90) {
-    density = 'is-tight';
-    const hasRoutine = busyItems.some(b => b.layer === 'routine');
-    label = hasRoutine ? `有底色 · 余 ${minutesLabel(freeMinutes)}` : `余 ${minutesLabel(freeMinutes)}`;
-  }
-  return { freeMinutes, busyItems, density, label };
-}
-
 /** 汇总指定周次 [start, start + 7d) 内的砚耕、闲暇与计划落笔。 */
 export function weeklyLedgerStats(state, result, weekStartMs) {
   const days = Array.from({ length: 7 }, (_, idx) => {
@@ -418,7 +348,7 @@ export function weeklyLedgerStats(state, result, weekStartMs) {
 }
 
 /**
- * 渲染「本周学休账卷」（嵌于解析画卷侧栏与焚香抽屉的宋元账帖卡片）。
+ * 渲染「本周学休账卷」（嵌于日历的「解析」侧栏与焚香抽屉的宋元账帖卡片）。
  */
 export function ledgerMarkup({ state, result, start, now = Date.now(), snapshot = null, compact = false } = {}) {
   const stats = weeklyLedgerStats(state, result, start);
@@ -485,142 +415,8 @@ export function ledgerMarkup({ state, result, start, now = Date.now(), snapshot 
   </section>`;
 }
 
-/** 返回本周学休合计的一句简短摘要，放在画卷底部页码旁。 */
-export function weeklyLedgerBrief(state, weekStartMs) {
-  const stats = weeklyLedgerStats(state, null, weekStartMs);
-  if (!stats.studyMinutes && !stats.leisureMinutes) return '';
-  return `本周 砚耕 ${minutesLabel(stats.studyMinutes)} · 闲暇 ${minutesLabel(stats.leisureMinutes)}`;
-}
-
-function smoothCurvePath(points, baseY) {
-  if (!points.length) return '';
-  let d = `M${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const p0 = points[Math.max(0, i - 1)];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[Math.min(points.length - 1, i + 2)];
-    const c1x = p1.x + (p2.x - p0.x) / 6;
-    const c1y = Math.min(baseY, Math.max(8, p1.y + (p2.y - p0.y) / 6));
-    const c2x = p2.x - (p3.x - p1.x) / 6;
-    const c2y = Math.min(baseY, Math.max(8, p2.y - (p3.y - p1.y) / 6));
-    d += ` C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-  }
-  return d;
-}
-
 /**
- * 渲染画卷右侧「专注曲线」面板：七日平滑双曲线（砚耕专注实线 + 闲暇休歇虚线）、峰值摘要与快速手记。
- */
-export function focusCurveMarkup({ state, result, start, now = Date.now(), snapshot = null } = {}) {
-  const stats = weeklyLedgerStats(state, result, start);
-  const totalLogged = stats.studyMinutes + stats.leisureMinutes;
-  const studyPct = totalLogged ? Math.round((stats.studyMinutes / totalLogged) * 100) : 0;
-  const leisurePct = totalLogged ? 100 - studyPct : 0;
-  const todayYmd = dateStr(now);
-  const defaultDate = stats.daily.some(d => d.date === todayYmd) ? todayYmd : stats.daily[0].date;
-
-  const W = 312;
-  const H = 148;
-  const PAD_L = 22;
-  const PAD_R = 16;
-  const PAD_T = 20;
-  const BASE_Y = 122;
-  const PLOT_H = BASE_Y - PAD_T;
-  const stepX = (W - PAD_L - PAD_R) / 6;
-  const maxMin = Math.max(60, ...stats.daily.map(d => Math.max(d.study, d.leisure)));
-  const yOf = val => BASE_Y - (val / maxMin) * PLOT_H;
-
-  const studyPts = stats.daily.map((d, i) => ({ x: PAD_L + i * stepX, y: yOf(d.study), v: d.study, wd: d.weekday, today: d.date === todayYmd }));
-  const leisurePts = stats.daily.map((d, i) => ({ x: PAD_L + i * stepX, y: yOf(d.leisure), v: d.leisure, wd: d.weekday }));
-  const studyLine = smoothCurvePath(studyPts, BASE_Y);
-  const studyArea = studyLine ? `${studyLine} L${studyPts.at(-1).x.toFixed(1)} ${BASE_Y} L${studyPts[0].x.toFixed(1)} ${BASE_Y} Z` : '';
-  const leisureLine = smoothCurvePath(leisurePts, BASE_Y);
-
-  const gridLines = [0, 0.5, 1].map(r => {
-    const y = (BASE_Y - r * PLOT_H).toFixed(1);
-    const val = Math.round(r * maxMin);
-    return `<line x1="${PAD_L}" y1="${y}" x2="${W - PAD_R}" y2="${y}" class="fc-grid"/>${r > 0 ? `<text x="${PAD_L - 4}" y="${Number(y) + 3}" class="fc-ytick">${val}</text>` : ''}`;
-  }).join('');
-
-  const todayIdx = stats.daily.findIndex(d => d.date === todayYmd);
-  const todayGuide = todayIdx >= 0
-    ? `<line x1="${(PAD_L + todayIdx * stepX).toFixed(1)}" y1="${PAD_T - 6}" x2="${(PAD_L + todayIdx * stepX).toFixed(1)}" y2="${BASE_Y}" class="fc-today-line"/>`
-    : '';
-
-  const peakStudy = studyPts.reduce((best, p) => (p.v > best.v ? p : best), { v: 0 });
-  const dots = studyPts.filter(p => p.v > 0).map(p =>
-    `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p === peakStudy ? 4 : 3}" class="fc-dot is-study"><title>${p.wd} 砚耕 ${minutesLabel(p.v)}</title></circle>`
-  ).join('') + leisurePts.filter(p => p.v > 0).map(p =>
-    `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.8" class="fc-dot is-leisure"><title>${p.wd} 闲暇 ${minutesLabel(p.v)}</title></circle>`
-  ).join('');
-  const peakLabel = peakStudy.v > 0
-    ? `<text x="${peakStudy.x.toFixed(1)}" y="${Math.max(11, peakStudy.y - 7).toFixed(1)}" class="fc-peak">${minutesLabel(peakStudy.v)}</text>`
-    : '';
-  const xLabels = stats.daily.map((d, i) =>
-    `<text x="${(PAD_L + i * stepX).toFixed(1)}" y="${H - 6}" class="fc-xtick${d.date === todayYmd ? ' is-today' : ''}">${d.weekday.replace('周', '')}</text>`
-  ).join('');
-
-  const svg = `<svg class="fc-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="本周七日专注与休歇曲线">
-    <defs><linearGradient id="fcStudyGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24465c" stop-opacity=".22"/><stop offset="1" stop-color="#24465c" stop-opacity=".01"/></linearGradient></defs>
-    ${gridLines}${todayGuide}
-    ${studyArea ? `<path d="${studyArea}" fill="url(#fcStudyGrad)"/>` : ''}
-    ${leisureLine ? `<path d="${leisureLine}" class="fc-line is-leisure"/>` : ''}
-    ${studyLine ? `<path d="${studyLine}" class="fc-line is-study"/>` : ''}
-    ${dots}${peakLabel}${xLabels}
-  </svg>`;
-
-  const peakDay = stats.daily.reduce((best, d) => (d.study > best.study ? d : best), { study: 0, weekday: '—' });
-  const activeDays = stats.daily.filter(d => d.study > 0).length || 1;
-  const avgStudy = Math.round(stats.studyMinutes / activeDays);
-  const recentLogs = stats.recentLogs.slice(0, 6);
-  const logList = recentLogs.length
-    ? `<ul class="xy-log-list">${recentLogs.map(log => `<li class="xy-log-item is-${log.kind}"><i class="xy-log-dot" aria-hidden="true"></i><span class="xy-log-title">${escapeHTML(log.title)}</span><b>${minutesLabel(log.minutes)} · ${shortDate(log.date)}</b><button type="button" class="xy-del" data-xy-log-del="${escapeHTML(log.id)}" aria-label="删去此笔记录">×</button></li>`).join('')}</ul>`
-    : '<p class="xy-empty-hint">焚香满 1 分钟记账或下方手记，七日专注曲线会随之起伏。</p>';
-  const activeTasks = (snapshot?.tasks || []).filter(t => t.status === 'active');
-  const taskOptions = activeTasks.length
-    ? `<select name="taskId" class="xy-log-task" aria-label="关联事项（可选）"><option value="">不关联特定事项</option>${activeTasks.map(taskSelectOption).join('')}</select>`
-    : '';
-
-  return `<section class="focus-curve-panel" aria-label="专注曲线">
-    <header class="xy-ledger-head">
-      <div><p class="xy-ledger-eyebrow">七日学休</p><h3>专注曲线</h3></div>
-      ${totalLogged ? `<span class="xy-ratio-pill">专注 ${studyPct}% · 休歇 ${leisurePct}%</span>` : '<span class="xy-ratio-pill is-idle">待记</span>'}
-    </header>
-    <div class="fc-legend"><span><i class="is-study"></i>砚耕专注</span><span><i class="is-leisure"></i>闲暇休歇</span></div>
-    ${svg}
-    <div class="fc-kpis">
-      <div><em>本周砚耕</em><strong class="is-study">${minutesLabel(stats.studyMinutes)}</strong></div>
-      <div><em>本周闲暇</em><strong class="is-leisure">${minutesLabel(stats.leisureMinutes)}</strong></div>
-      <div><em>日均专注</em><strong>${stats.studyMinutes ? minutesLabel(avgStudy) : '0分'}</strong></div>
-      <div><em>峰值日</em><strong>${peakDay.study ? `${peakDay.weekday.replace('周', '周')}` : '—'}</strong></div>
-    </div>
-    ${logList}
-    <details class="xy-log-fold">
-      <summary>+ 手记一笔学休</summary>
-      <form class="xy-log-form" data-xy-log-form>
-        <div class="xy-log-row">
-          <select name="kind" aria-label="记录类型"><option value="study">砚耕（专注）</option><option value="leisure">闲暇（休歇）</option></select>
-          <input name="date" type="date" value="${defaultDate}" aria-label="日期" required>
-        </div>
-        <input name="title" type="text" maxlength="80" placeholder="做了什么（如：算法推导 / 散步听雨）">
-        <div class="xy-log-dur">
-          <div class="xy-presets" role="group" aria-label="常用时长">
-            <button type="button" data-xy-log-preset="25">25分</button>
-            <button type="button" data-xy-log-preset="45">45分</button>
-            <button type="button" data-xy-log-preset="60">1小时</button>
-          </div>
-          <label class="xy-min-input"><input name="minutes" type="number" min="1" max="720" value="45" required><span>分</span></label>
-          <button type="submit" class="primary-button xy-log-submit">记入</button>
-        </div>
-        ${taskOptions}
-      </form>
-    </details>
-  </section>`;
-}
-
-/**
- * 将统一事项池投影到手札卷四时格与行云页的待定队列。
+ * 把统一事项池投影到一周七天、每天四段：日历每天顶上的当日事、四时板和月历都从这里取。
  * 互为表里：个人任务无论是否填预计用时都留在手札卷对应时段中，有预计用时则同步排入时序卷。
  */
 export function weekDayItems(snapshot, state, weekStartMs) {
@@ -664,7 +460,6 @@ export function weekDayItems(snapshot, state, weekStartMs) {
   return { byDay, pendingTasks };
 }
 
-
 const DUR_PRESETS = [
   [15, '15分'],
   [30, '30分'],
@@ -674,129 +469,10 @@ const DUR_PRESETS = [
   [120, '2小时'],
 ];
 
-/**
- * 渲染「手札 · 四时手卷」：七日烟波 + 七日四时格 + 每日底部学休账条（志向在画卷第三页「行云」）。
- */
-export function xieyiBoardMarkup({ state, result, start, now = Date.now(), snapshot = null, openLogDate = '', openDurTaskId = '' } = {}) {
-  const days = Array.from({ length: 7 }, (_, idx) => start + idx * DAY);
-  const todayYmd = dateStr(now);
-  const weekStartYmd = dateStr(start);
-  const targetDropDate = days.some(ms => dateStr(ms) === todayYmd) ? todayYmd : weekStartYmd;
-  const ledgerStats = weeklyLedgerStats(state, result, start);
-  const logsByDay = new Map(ledgerStats.daily.map(d => [d.date, d]));
-  const { byDay, pendingTasks } = weekDayItems(snapshot, state, start);
-
-
-  const dayColumns = days.map((dayMs, idx) => {
-    const ymd = dateStr(dayMs);
-    const isToday = ymd === todayYmd;
-    const slotCards = SLOTS.map(slot => {
-      const info = slotSummary(result, dayMs, slot);
-      const entries = byDay.get(ymd)?.get(slot.key) || [];
-      const entryIds = new Set(entries.map(e => e.id));
-      const busyOnly = info.busyItems.filter(item => !item.id || !entryIds.has(item.id));
-      const fixedTags = busyOnly.slice(0, 3).map(item => `<span class="xy-ref-tag is-${item.layer}">${escapeHTML(item.title)}</span>`).join('');
-      const moreFixed = busyOnly.length > 3 ? `<span class="xy-ref-more">+${busyOnly.length - 3}</span>` : '';
-      const itemRows = entries.map(entry => {
-        const toggleAttr = entry.fromTask ? `data-xy-task-toggle="${escapeHTML(entry.id)}"` : `data-xy-note-toggle="${escapeHTML(entry.id)}"`;
-        const delAttr = entry.fromTask ? `data-xy-task-del="${escapeHTML(entry.id)}"` : `data-xy-note-del="${escapeHTML(entry.id)}"`;
-        const isDurOpen = entry.fromTask && !entry.done && openDurTaskId === entry.id;
-        let ops = '';
-        if (entry.fromTask && !entry.done) {
-          ops = entry.estimateMinutes !== null
-            ? `<button type="button" class="xy-time-badge${isDurOpen ? ' is-open' : ''}" data-xy-dur-toggle="${escapeHTML(entry.id)}" aria-expanded="${isDurOpen}" title="已同步排入时序卷，点此调整用时或撤回">${minutesLabel(entry.estimateMinutes)}</button>`
-            : `<button type="button" class="xy-time-btn${isDurOpen ? ' is-open' : ''}" data-xy-dur-toggle="${escapeHTML(entry.id)}" aria-expanded="${isDurOpen}" aria-label="选填用时并排入时序卷" title="选填用时排入时序卷（可不填）"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.6V8l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>`;
-        } else if (!entry.fromTask) {
-          ops = entry.promotedTaskId ? '<em class="xy-promoted">已入时序卷</em>' : `<button type="button" class="xy-promote" data-xy-promote="${escapeHTML(entry.id)}">入时序卷</button>`;
-        }
-        // 由学业缺口加入的事，能一步回到它的课程组与方案版本。
-        if (entry.fromTask && entry.id.startsWith('t-acad-')) ops = `<button type="button" class="xy-source" data-ac-trace="${escapeHTML(entry.id)}" aria-label="看“${escapeHTML(entry.title)}”的学业来源">来源</button>${ops}`;
-        const durPop = isDurOpen
-          ? `<div class="xy-dur-pop">
-              <p class="xy-dur-hint">排入时序卷「${slot.name}·${slot.gloss}」时段</p>
-              <div class="xy-dur-presets" role="group" aria-label="快捷时长">${DUR_PRESETS.map(([mins, label]) => `<button type="button" data-xy-upgrade="${escapeHTML(entry.id)}:${mins}" aria-pressed="${entry.estimateMinutes === mins}">${label}</button>`).join('')}</div>
-              <form class="xy-dur-custom" data-xy-dur-form="${escapeHTML(entry.id)}"><input name="minutes" type="number" min="5" max="720" step="5" value="${entry.estimateMinutes ?? 45}" aria-label="自定义分钟数" required><span>分</span><button type="submit">排入</button></form>
-              ${entry.estimateMinutes !== null ? `<button type="button" class="xy-dur-clear" data-xy-upgrade="${escapeHTML(entry.id)}:0">撤回为轻记（仅留手札卷）</button>` : ''}
-            </div>`
-          : '';
-        return `<li class="xy-note${entry.done ? ' is-done' : ''}${entry.estimateMinutes !== null ? ' is-scheduled' : ''}">
-          <div class="xy-note-main">
-            <button type="button" class="xy-note-check" ${toggleAttr} aria-pressed="${entry.done}"><i class="xy-seal">${entry.done ? '成' : ''}</i><span>${escapeHTML(entry.title)}</span></button>
-            <span class="xy-note-ops">${ops}<button type="button" class="xy-del" ${delAttr} aria-label="删去此项">×</button></span>
-          </div>
-          ${durPop}
-        </li>`;
-      }).join('');
-      return `<div class="xy-slot xy-slot-${slot.key}">
-        <div class="xy-slot-head">
-          <span class="xy-slot-name"><strong>${slot.name}</strong><small>${slot.gloss}</small></span>
-        </div>
-        ${fixedTags ? `<div class="xy-refs" aria-label="已有底色与突发">${fixedTags}${moreFixed}</div>` : ''}
-        ${itemRows ? `<ul class="xy-notes">${itemRows}</ul>` : ''}
-        <form class="xy-add-form" data-xy-add-form>
-          <input type="hidden" name="date" value="${ymd}">
-          <input type="hidden" name="slot" value="${slot.key}">
-          <input name="title" type="text" maxlength="120" aria-label="${WEEKDAYS[idx]} ${slot.name}（${slot.gloss}）新增安排" placeholder="＋ 记一笔">
-        </form>
-      </div>`;
-    }).join('');
-
-    const dl = logsByDay.get(ymd) || { study: 0, leisure: 0 };
-    const dlTotal = dl.study + dl.leisure;
-    const dlStudyPct = dlTotal ? Math.round((dl.study / dlTotal) * 100) : 0;
-    const dlLeisurePct = dlTotal ? 100 - dlStudyPct : 0;
-    const isLogOpen = openLogDate === ymd;
-    const dayLogs = (state.logs || []).filter(l => l.date === ymd).sort((a, b) => b.at - a.at);
-    const dayLogLabel = dlTotal
-      ? `${dl.study ? `学 ${minutesLabel(dl.study)}` : ''}${dl.study && dl.leisure ? ' · ' : ''}${dl.leisure ? `休 ${minutesLabel(dl.leisure)}` : ''}`
-      : '记学休';
-    const dayLogPop = isLogOpen
-      ? `<div class="xy-day-log-pop">
-          ${dayLogs.length ? `<ul class="xy-day-log-list">${dayLogs.map(log => `<li class="is-${log.kind}"><i aria-hidden="true"></i><span>${escapeHTML(log.title)}</span><b>${minutesLabel(log.minutes)}</b><button type="button" class="xy-del" data-xy-log-del="${escapeHTML(log.id)}" aria-label="删去记录">×</button></li>`).join('')}</ul>` : ''}
-          <form class="xy-day-log-form" data-xy-log-form>
-            <input type="hidden" name="date" value="${ymd}">
-            <div class="xy-day-log-row">
-              <select name="kind" aria-label="类型"><option value="study">砚耕</option><option value="leisure">闲暇</option></select>
-              <label class="xy-min-input"><input name="minutes" type="number" min="1" max="720" value="45" required><span>分</span></label>
-            </div>
-            <input name="title" type="text" maxlength="80" placeholder="做了什么（可选）">
-            <div class="xy-day-log-foot">
-              <div class="xy-presets" role="group" aria-label="常用时长">
-                <button type="button" data-xy-log-preset="25">25</button>
-                <button type="button" data-xy-log-preset="45">45</button>
-                <button type="button" data-xy-log-preset="60">60</button>
-              </div>
-              <button type="submit" class="xy-day-log-save">记入</button>
-            </div>
-          </form>
-        </div>`
-      : '';
-
-    return `<article class="xy-day${isToday ? ' is-today' : ''}" aria-label="${shortDate(ymd)} ${WEEKDAYS[idx]}">
-      <header class="xy-day-head"><strong>${WEEKDAYS[idx].replace('周', '')}</strong><span>${shortDate(ymd)}</span>${isToday ? '<em class="xy-today-seal">今</em>' : ''}</header>
-      <div class="xy-slots">${slotCards}</div>
-      <footer class="xy-day-ledger${isLogOpen ? ' is-open' : ''}">
-        <div class="xy-day-bar" aria-hidden="true"><i class="is-study" style="width:${dlStudyPct}%"></i><i class="is-leisure" style="width:${dlLeisurePct}%"></i></div>
-        <button type="button" class="xy-day-log-btn" data-xy-day-log-toggle="${ymd}" aria-expanded="${isLogOpen}">${escapeHTML(dayLogLabel)}</button>
-        ${dayLogPop}
-      </footer>
-    </article>`;
-  }).join('');
-
-  return `<div class="xy-layout is-solo">
-    <div class="xy-main">
-      <div class="xy-grid" aria-label="手札卷 · 四时轻记">${dayColumns}</div>
-    </div>
-  </div>`;
-}
-
 // ==== 观澜 · 专注与学休（.99）=======================================================================
 // 一页独立的「专注曲线」（.108 起为七日涟漪）：一片平水，每天一处涟漪，砚耕越久圈越阔、圈越多；
 // 闲暇是涟漪下晕开的赭色暖光；上周同日以虚线圈对照。右侧「四周墨痕」每天一突发，看近二十八天哪些天动了笔。
-// 时序是山、手札是竹与烟水、青云之志是云，观澜是水，四页各有其象。
-
-const GL_W = 1200;
-const GL_H = 440;
+// 日历是山，青云是云，观澜是水：各有其象。
 
 function weekDaily(state, weekStartMs) {
   return weeklyLedgerStats(state, null, weekStartMs).daily;
@@ -819,7 +495,6 @@ function studyStreak(state, nowMs) {
 const BEIJING = 8 * 3600000;
 const hourOf = ms => ((ms + BEIJING) % DAY) / 3600000;
 const SHICHEN = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
-const shichenOf = h => SHICHEN[Math.floor(((h + 1) % 24) / 2)];
 const clockOf = ms => new Date(ms + BEIJING).toISOString().slice(11, 16);
 /** 一笔香的起止：伴读记的香，at 是收香那一刻；手记的没有时刻，不进时间轴与时辰。 */
 function sessionSpan(log) {
@@ -883,9 +558,10 @@ function todayLineMarkup(state, dayItems, now, rhythm = null) {
   const ticks = [6, 9, 12, 15, 18, 21, 24].map(h => `<span style="left:${(((h - 6) / 18) * 100).toFixed(2)}%">${h === 24 ? '24' : String(h).padStart(2, '0')}</span>`).join('');
   const nowMark = now >= from && now < to ? `<i class="gl-line-now" style="left:${pct(now)}"><b>${clockOf(now)}</b></i>` : '';
   const focused = spans.reduce((a, sp) => a + sp.minutes, 0);
+  const jotted = (state.logs || []).filter(l => l.kind === 'study' && l.date === todayYmd && !sessionSpan(l)).reduce((sum, l) => sum + l.minutes, 0); // 手记的专注没有起止，画不到线上，但不能说成没有
   const hasRhythm = Boolean(rhythmBands);
   return `<section class="gx-card gl-today" aria-label="今日一线">
-    <header class="gx-card-head"><div><p class="gl-eyebrow">今 日 一 线</p><h3>${focused ? `今天已专注 ${minutesLabel(focused)}` : '今天还没焚香'}</h3></div>
+    <header class="gx-card-head"><div><p class="gl-eyebrow">今 日 一 线</p><h3>${focused ? `今天已专注 ${minutesLabel(focused)}` : jotted ? `今天手记了 ${minutesLabel(jotted)}，没有时刻` : '今天还没焚香'}</h3></div>
       <ul class="gl-legend"><li class="is-fixed">课与约定</li><li class="is-work">排好的落笔</li><li class="is-incense">焚过的香</li>${hasRhythm ? '<li class="is-rfocus">记住的专注</li><li class="is-rlow">易倦参考</li>' : ''}</ul></header>
     <div class="gl-line"><div class="gl-line-track">${rhythmBands}${blocks}${incense}${nowMark}</div><div class="gl-line-ticks">${ticks}</div></div>
     ${dayItems ? '' : '<p class="gl-line-note">连上计算服务后，这里会把今天的课与落笔一并画出。</p>'}
@@ -924,6 +600,8 @@ function hoursMarkup(state, now, rhythm = null) {
   </section>`;
 }
 
+/** 圈的半径，以一天那一栏的宽为 1：开方，免得一天独大。 */
+export const ringOf = (minutes, most) => (minutes > 0 ? 0.22 + 0.76 * Math.sqrt(minutes / Math.max(60, most)) : 0);
 export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day', sceneSrc = '', snapshot = null, suggestion = null, dayItems = null, taskChoices = [], selectedTask = '', rhythm = null } = {}) {
   const start = weekStart;
   const daily = weekDaily(state, start);
@@ -936,57 +614,16 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
   const leisureTotal = leisure.reduce((a, b) => a + b, 0);
   const lastTotal = last.reduce((a, d) => a + d.study, 0);
   const empty = studyTotal + leisureTotal === 0;
-  const max = Math.max(60, ...study, ...last.map(d => d.study), ...leisure);
 
-  const x0 = 150;
-  const step = (GL_W - 300) / 6;
-  const HORIZON = 112;  // 远水与天的交界（画里远岸约在此）；水面、远山与芦苇柳梢是绢本画 assets/guanlan-lake.webp，代码只画澜、晕与字（.140）
-  const WATER = 258;    // 涟漪的圆心所在
-  // 圈的大小只看砚耕时长（开方，免得一天独大）；圈数随时长增多，像一炷香落进水里荡开的澜。
-  const R = v => (v > 0 ? 24 + Math.sqrt(v / max) * 74 : 0);
-  const ringsFor = v => Math.min(7, Math.max(2, Math.round(v / 20)));
-  const ripple = (cx, v, cls, i) => {
-    const r = R(v);
-    const n = ringsFor(v);
-    const rings = Array.from({ length: n }, (_, k) => {
-      const rx = (r * (k + 1)) / n;
-      return `<ellipse cx="${cx.toFixed(1)}" cy="${WATER}" rx="${rx.toFixed(1)}" ry="${(rx * 0.3).toFixed(1)}" style="stroke-width:${Math.max(0.7, 2.2 - k * 0.22).toFixed(2)};opacity:${(0.92 - (k / n) * 0.62).toFixed(2)}"/>`;
-    }).join('');
-    return `<g class="gl-ripple ${cls}" style="--i:${i}">${rings}<ellipse cx="${cx.toFixed(1)}" cy="${WATER}" rx="3.2" ry="1.6" class="gl-ripple-core"/></g>`;
-  };
-  // 无记录时，水面只留几圈极淡的示意澜，等第一炷香。
-  const shown = empty ? [0, 30, 0, 50, 0, 25, 0] : study;
-  const ripples = shown.map((v, i) => (v > 0 ? ripple(x0 + i * step, v, empty ? 'is-empty' : (i === todayIdx ? 'is-today' : ''), i) : '')).join('');
-  const ghosts = lastTotal ? last.map((d, i) => (d.study > 0 ? `<ellipse cx="${(x0 + i * step).toFixed(1)}" cy="${WATER}" rx="${R(d.study).toFixed(1)}" ry="${(R(d.study) * 0.3).toFixed(1)}" class="gl-ghost-ring"/>` : '')).join('') : '';
-  // 闲暇：涟漪下一团晕开的赭色暖光。
-  const leisureMax = Math.max(45, ...leisure);
-  const warmth = leisure.map((v, i) => {
-    if (!(v > 0)) return '';
-    const rx = 16 + Math.sqrt(v / leisureMax) * 52;
-    return `<ellipse cx="${(x0 + i * step).toFixed(1)}" cy="${WATER + 4}" rx="${rx.toFixed(1)}" ry="${(rx * 0.32).toFixed(1)}" class="gl-warm"/>`;
-  }).join('');
+  // 七日之澜：圈的大小只看砚耕时长；水面由 lake.js 画，这里给出每天的数字，也留一份静态圈线垫底。
+  const leisureMax = Math.max(60, ...leisure);
+  const most = Math.max(60, ...study, ...last.map(d => d.study));
   const peakIdx = study.reduce((best, v, i) => (v > study[best] ? i : best), 0);
-  const peakX = x0 + peakIdx * step;
-  const peakSeal = !empty && study[peakIdx] > 0
-    ? `<g class="gl-peak-seal" transform="translate(${peakX.toFixed(1)} ${(WATER - R(study[peakIdx]) * 0.3 - 26).toFixed(1)})"><rect x="-38" y="-15" width="76" height="26" rx="3"/><text y="3">${minutesLabel(study[peakIdx])}</text></g>`
-    : '';
-  const dayVal = d => (d.study || d.leisure ? `${d.study ? `学 ${minutesLabel(d.study)}` : ''}${d.study && d.leisure ? ' · ' : ''}${d.leisure ? `休 ${minutesLabel(d.leisure)}` : ''}` : '—');
-  const dayLabels = daily.map((d, i) => `<g class="gl-day${i === todayIdx ? ' is-today' : ''}"><text x="${(x0 + i * step).toFixed(1)}" y="${GL_H - 40}" class="gl-day-name">${d.weekday.replace('周', '')}</text><text x="${(x0 + i * step).toFixed(1)}" y="${GL_H - 16}" class="gl-day-val">${dayVal(d)}</text></g>`).join('');
+  const lake = daily.map((d, i) => ({ ring: ringOf(d.study, most), lamp: d.leisure > 0 ? 0.3 + 0.7 * Math.sqrt(d.leisure / leisureMax) : 0, today: i === todayIdx }));
+  const brief = minutes => (minutes >= 60 ? `${Number((minutes / 60).toFixed(1))} 时` : `${minutes} 分`);
+  const span = (word, minutes) => (minutes ? `<span class="is-${word === '学' ? 'study' : 'rest'}"><i>${word}</i><b>${minutesLabel(minutes)}</b><b class="is-brief">${brief(minutes)}</b></span>` : '');
   const summary = `本周七日砚耕：${daily.map(d => `${d.weekday}${minutesLabel(d.study)}`).join('，')}；闲暇共${minutesLabel(leisureTotal)}。`;
-
-  const hero = `<svg class="gl-panorama" viewBox="0 40 ${GL_W} ${GL_H - 40}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHTML(summary)}">
-    <defs>
-      <filter id="glSoft" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="9"/></filter>
-    </defs>
-    <rect width="${GL_W}" height="${GL_H}" fill="#f3ecdd"/>
-    <image class="gl-lake" href="./assets/guanlan-lake.webp" x="0" y="40" width="${GL_W}" height="${GL_H - 40}" preserveAspectRatio="xMidYMid slice"/>
-    <g filter="url(#glSoft)">${warmth}</g>
-    ${ghosts}
-    ${ripples}
-    ${peakSeal}
-    ${dayLabels}
-    ${empty ? `<text x="${GL_W / 2}" y="${HORIZON - 34}" class="gl-empty-note">开一炷香，水面自起微澜</text>` : ''}
-  </svg>`;
+  const days = daily.map((d, i) => `<li data-lake-day class="${i === todayIdx ? 'is-today' : i > todayIdx && todayIdx >= 0 ? 'is-ahead' : ''}">${lake[i].ring ? `<i class="gw-ring" style="--r:${lake[i].ring.toFixed(3)}"></i>` : ''}${last[i].study ? `<i class="gw-ghost" style="--r:${ringOf(last[i].study, most).toFixed(3)}"></i>` : ''}<strong>${d.weekday.replace('周', '')}</strong>${span('学', d.study)}${span('休', d.leisure)}</li>`).join('');
 
   // 四周墨痕：近二十八天每天一突发，墨越大越浓砚耕越久；看的是「哪些天动了笔」，与上面的七日涟漪不重复。
   const RW = 520;
@@ -1027,7 +664,6 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
     ? '<h2 class="gl-title">这一周的水，还很平静</h2><p class="gl-sub">在案头焚一炷香，或手记一笔学休，水面便随你的专注荡开涟漪。</p>'
     : `<h2 class="gl-title">本周砚耕 <b>${minutesLabel(studyTotal)}</b></h2><p class="gl-sub">闲暇 ${minutesLabel(leisureTotal)} · 专注占 ${pct}%${study[peakIdx] ? ` · 澜最阔在${daily[peakIdx].weekday}` : ''}${delta !== null ? ` · 较上周${delta >= 0 ? '增' : '减'} ${Math.abs(delta)}%` : ''}</p>`;
 
-  const presets = [25, 45, 60].map(min => `<button type="button" class="gl-preset" data-open-companion="${min}">${min} 分</button>`).join('');
   const todayLine = todayIdx >= 0 ? `今日砚耕 ${minutesLabel(daily[todayIdx].study)} · 闲暇 ${minutesLabel(daily[todayIdx].leisure)}` : '';
   const incense = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21c-3.3 0-5-2-5-4.4 0-2.7 2.4-3.7 2.4-6.4 2 1.1 2.7 2.6 2.6 4.1 1-.8 1.5-2.2 1.3-4.1 2.4 1.6 3.7 3.8 3.7 6.4 0 2.4-1.7 4.4-5 4.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
   // 此刻：司序看着今天的日程替你挑好时长与事项（suggestGapSession），你只需确认、开香。
@@ -1093,15 +729,11 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
 
   // .139 版式：页头 → 七日之澜（整幅）→ 此刻 · 焚香（书房实景作底）→ 今日一线 | 宜静时辰 → 四周墨痕 → 手记。
   return `<div class="guanlan gx${empty ? ' is-empty' : ''}">
-    <header class="gl-hero gx-head" aria-labelledby="glHeading">
-      <div><p class="gl-eyebrow">观 澜 · 专 注 与 学 休</p><div id="glHeading" class="gl-headline">${headline}</div></div>
-      ${empty ? '' : kpis}
-    </header>
-    <section class="gx-card gx-week" aria-label="七日之澜">
-      <header class="gx-card-head"><div><p class="gl-eyebrow">七 日 之 澜</p><h3>每天的专注，荡成一圈澜</h3></div>
-        <ul class="gl-legend" aria-label="图例"><li class="is-peak">圈越阔，砚耕越久</li><li class="is-refl">暖晕 · 闲暇</li>${lastTotal ? '<li class="is-ghost">虚圈 · 上周同日</li>' : ''}</ul></header>
-      <div class="gl-stage">${hero}</div>
+    <section class="gw" aria-label="${escapeHTML(summary)}">
+      <div class="gw-water" data-lake="${escapeHTML(JSON.stringify(lake))}"><ol class="gw-days">${days}</ol></div>
+      <header class="gw-head"><div class="gl-headline">${headline}</div>${empty ? '' : kpis}</header>
     </section>
+    <p class="gw-key">圈越阔，那天砚耕越久；挨着的两天会叠出纹来。河灯是闲暇。${lastTotal ? '虚圈是上周同一天。' : ''}</p>
     ${desk}
     <div class="gx-row is-day">
       ${todayLineMarkup(state, dayItems, now, rhythm)}
@@ -1112,19 +744,15 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
         <header class="gx-card-head"><div><p class="gl-eyebrow">四 周 墨 痕</p><h3>${lastTotal || studyTotal ? '近四周哪天动了笔' : '近四周还没有记录'}</h3></div></header>
         ${ridgeline}
       </section>
+      ${journal}
     </div>
-    ${journal}
-    <a class="gl-next-tiba" href="#/agent">
-      <span class="gl-next-tiba-main"><strong>题跋 · 复盘与提醒</strong><span>查看近四周预估校准、记住的作息节律与周报复盘</span></span>
-      <span class="gl-next-tiba-go" aria-hidden="true">前往题跋 →</span>
-    </a>
   </div>`;
 }
 
-// ==== 行云 · 画卷第三页（.104）====================================================================
+// ==== 青云（.104 起名行云，v4.1 独立成页）====================================================================
 // 山水、烟水都在地上，志向在其上：一片天，三层祥云。学期志是最高最远的云，月志居中，周志是低而近的云；
 // 每条志向一朵如意云头，未成者白云勾青线，已成者染作霞云、钤一点朱。三层云的中心自左下而右上（青云直上），
-// 层内按云数铺开。天色、云海与三朵云都是绢本设色的画（assets/xingyun-*.webp、yun-*.webp），代码只定位置与数量。封面与卷面共用这片天（卷面在云下题写志名），卷面下方三栏题写、勾成、删改，另列「待定 · 未落哪天」。
+// 层内按云数铺开。天色、云海与三朵云都是绢本设色的画（assets/xingyun-*.webp、yun-*.webp），代码只定位置与数量。页头用的就是这片天（卷面在云下题写志名），卷面下方三栏题写、勾成、删改，另列「待定 · 未落哪天」。
 
 const YUN_W = 1000;
 const YUN_H = 420;
@@ -1191,7 +819,7 @@ export function xingyunSceneMarkup({ state, start, now = Date.now(), id = 'yun',
   const all = YUN_LAYERS.flatMap(layer => goalsFor(state, layer.key, start));
   const done = all.filter(g => g.done).length;
   const summary = `行云：周志、月志、学期志共 ${all.length} 条，已成 ${done} 条。`;
-  return `<svg class="xingyun" viewBox="0 0 ${YUN_W} ${YUN_H}" preserveAspectRatio="xMidYMid meet" overflow="visible" role="img" aria-label="${escapeHTML(summary)}">
+  return `<svg class="xingyun" viewBox="0 0 ${YUN_W} ${YUN_H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${escapeHTML(summary)}">
     <defs>
       <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c6c0"/><stop offset=".5" stop-color="#e6dcc4"/><stop offset="1" stop-color="#f0d3a0"/></linearGradient>
       <filter id="${id}-soft" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="6"/></filter>
@@ -1202,12 +830,6 @@ export function xingyunSceneMarkup({ state, start, now = Date.now(), id = 'yun',
     ${labels.join('')}
     <g class="ss-seal is-xingyun" transform="translate(${YUN_W - 58} 26)"><rect width="30" height="44" rx="3"/><text x="15" y="19">行</text><text x="15" y="37">云</text></g>
   </svg>`;
-}
-
-export function xingyunCoverMeta(state, start) {
-  const all = YUN_LAYERS.flatMap(ring => goalsFor(state, ring.key, start));
-  if (!all.length) return '';
-  return `${all.filter(g => g.done).length} / ${all.length} 已成`;
 }
 
 export function xingyunBoardMarkup({ state, start, now = Date.now(), snapshot = null, planHtml = '' } = {}) {
@@ -1222,24 +844,24 @@ export function xingyunBoardMarkup({ state, start, now = Date.now(), snapshot = 
     const list = goals.length
       ? `<ul class="xy-goal-list">${goals.map(g => `<li class="xy-goal-chip${g.done ? ' is-done' : ''}">
           <button type="button" class="xy-goal-check" data-xy-goal-toggle="${escapeHTML(g.id)}" aria-pressed="${g.done}"><i class="xy-seal">${g.done ? '成' : ''}</i><span>${escapeHTML(g.title)}</span></button>
-          <span class="xy-goal-ops">${layer.key === 'week' ? `<button type="button" class="xy-goal-drop" data-xy-goal-drop="${escapeHTML(g.id)}" title="落入 ${shortDate(targetDropDate)} 晡（下午）">落今日</button>` : ''}<button type="button" class="xy-del" data-xy-goal-del="${escapeHTML(g.id)}" aria-label="删除目标">×</button></span>
+          <span class="xy-goal-ops">${layer.key === 'week' ? `<button type="button" class="xy-goal-drop" data-xy-goal-drop="${escapeHTML(g.id)}" title="记进${shortDate(targetDropDate)}的当日事">今天做</button>` : ''}<button type="button" class="xy-del" data-xy-goal-del="${escapeHTML(g.id)}" aria-label="删除目标">×</button></span>
         </li>`).join('')}</ul>`
-      : `<p class="xy-empty-hint">${escapeHTML(horizon.name)}尚未题写</p>`;
+      : `<p class="xy-empty-hint">还没立${escapeHTML(horizon.name)}。</p>`;
     return `<section class="ys-col is-${layer.key}" aria-label="${escapeHTML(horizon.name)}">
-      <header class="ys-col-head"><div><p class="ys-col-name">${escapeHTML(horizon.name)} · ${layer.label}</p><small>${escapeHTML(horizon.gloss)} · ${escapeHTML(pKey)}</small></div><p class="ys-col-count"><b>${done}</b><span>/ ${goals.length}</span></p></header>
+      <header class="ys-col-head"><div><p class="ys-col-name">${escapeHTML(horizon.name)}</p><small>${escapeHTML(pKey)}</small></div><p class="ys-col-count"><b>${done}</b><span>/ ${goals.length}</span></p></header>
       <i class="xy-colo-bar"><b style="width:${pct}%"></b></i>
       ${list}
       <form class="xy-goal-form" data-xy-goal-form>
         <input type="hidden" name="horizon" value="${layer.key}">
         <input type="hidden" name="periodKey" value="${escapeHTML(pKey)}">
-        <input name="title" type="text" maxlength="80" aria-label="题写${escapeHTML(horizon.name)}" placeholder="＋ 题${escapeHTML(horizon.name)}" required>
+        <input name="title" type="text" maxlength="80" aria-label="题写${escapeHTML(horizon.name)}" placeholder="＋ 立一条${escapeHTML(horizon.name)}" required>
         <button type="submit">立志</button>
       </form>
     </section>`;
   }).join('');
-  // 「待定 · 未落哪天」已搬到草堂拾遗（.124）：没定哪天的事是备忘，不是目标。
+  // 「待定 · 未落哪天」已搬到拾遗（.124）：没定哪天的事是备忘，不是目标。
   return `<div class="ys-board">
-    <section class="ys-hero" aria-label="行云 · 三层云">${xingyunSceneMarkup({ state, start, now, id: 'yun-board-hero', titles: true })}</section>
+    <section class="ys-hero" aria-label="青云：周志、月志、学期志">${xingyunSceneMarkup({ state, start, now, id: 'yun-board-hero', titles: true })}</section>
     <div class="ys-columns">${columns}</div>
     ${planHtml}
   </div>`;

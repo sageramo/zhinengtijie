@@ -3,7 +3,7 @@
  * - 静默路径与打断代价 C(t) 门控（对照作息、课表、事件、观澜常用专注时段与休整状态）
  * - 可解释的意图筛选与静默过滤审计（展示拦截原因、支持「这条该推给我」与屏蔽关键词）
  * - 渐进式信任阶梯（L1 见习 / L2 熟手，永久锁死高风险红线）
- * - 站内悬空线头清点（48h 临近待收、搁置待书、过期未勾手札、久置草堂拾遗）
+ * - 站内悬空线头清点（48h 临近待收、搁置待书、过期未勾手札、久置拾遗）
  * 纯数据计算与 HTML 片段渲染，不绑定 DOM，可独立单测。
  */
 import { itemOrigin } from './item-meta.js';
@@ -18,8 +18,8 @@ export const QUIET_MODES = [
 ];
 export const TRUST_LABELS = {
   opportunity_capture: { name: '机会捕获', desc: '从订阅通知中筛出匹配你方向的机会' },
-  light_todo: { name: '轻记待办', desc: '研墨识别「记一下…」写入草堂或手札' },
-  goal_cloud: { name: '立云目标', desc: '研墨识别长远打算立入青云之志' },
+  light_todo: { name: '轻记待办', desc: '研墨识别「记一下…」记进拾遗或当日事' },
+  goal_cloud: { name: '立云目标', desc: '研墨识别长远打算立入青云' },
 };
 export const HARD_GATES = ['改动已有约定', '制造叠墨冲突', '压缩睡眠底线', '自动删除事项'];
 
@@ -260,7 +260,7 @@ function sharedBigrams(a, b) {
 
 /**
  * 拾遗清点（第一阶段稳定性修复）：本周按自然周（北京时间周一 00:00）起算；更早未勾的手札不会在周一凌晨“消失”，
- * 而是带 carried=true 归入「上周未竟」；待书与草堂拾遗的搁置天数跨周连续计算；48h 机会窗口始终滚动。
+ * 而是带 carried=true 归入「上周未竟」；待书与拾遗的搁置天数跨周连续计算；48h 机会窗口始终滚动。
  * 只读，不删除任何记录。待书的起始时间来自 item-meta（created_at，或旧数据的 first_seen_at，后者措辞为「至少」）。
  */
 export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = [], now = Date.now() } = {}) {
@@ -303,7 +303,7 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
         kind: 'stale_handnote',
         ref_id: String(note.id),
         title: String(note.title || '').slice(0, 80),
-        reason: `${carried ? '上周未竟 · ' : ''}手札 ${ndate} 记下后尚未勾选，也未顺延`,
+        reason: `${carried ? '上周未竟 · ' : ''}${ndate} 记下后尚未勾选，也未顺延`,
         urgency: carried ? 50 : 75,
         carried, bucket: carried ? 'carryover' : 'this_week', age_days: Math.max(0, Math.floor((Date.parse(`${todayYmd}T00:00:00+08:00`) - Date.parse(`${ndate}T00:00:00+08:00`)) / DAY)),
         actions: [
@@ -330,7 +330,7 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
         kind: 'stale_handnote',
         ref_id: String(task.id),
         title: String(task.title || '').slice(0, 80),
-        reason: `${carried ? '上周未竟 · ' : ''}手札 ${ndate} 记下后尚未勾选，也未顺延`,
+        reason: `${carried ? '上周未竟 · ' : ''}${ndate} 记下后尚未勾选，也未顺延`,
         urgency: carried ? 50 : 75,
         carried, bucket: carried ? 'carryover' : 'this_week', age_days: Math.max(0, Math.floor((Date.parse(`${todayYmd}T00:00:00+08:00`) - Date.parse(`${ndate}T00:00:00+08:00`)) / DAY)),
         actions: [
@@ -372,7 +372,7 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
         kind: 'dormant_wish',
         ref_id: String(wish.id),
         title: String(wish.title || '').slice(0, 80),
-        reason: (createdMs < weekStartMs ? '上周未竟 · ' : '') + (goalHit ? `与青云之志「${goalHit.slice(0, 18)}」相关，已放 ${Math.max(1, Math.floor(ageDays))} 天` : `在「草堂拾遗」放了 ${Math.floor(ageDays)} 天，尚未安排`),
+        reason: (createdMs < weekStartMs ? '上周未竟 · ' : '') + (goalHit ? `与青云「${goalHit.slice(0, 18)}」相关，已放 ${Math.max(1, Math.floor(ageDays))} 天` : `在「拾遗」放了 ${Math.floor(ageDays)} 天，尚未安排`),
         urgency: goalHit ? 55 : 40,
         actions: [{ act: 'schedule_wish', label: '明天开始做' }, { act: 'done_wish', label: '了却' }],
       }, createdMs < weekStartMs, createdMs));
@@ -392,7 +392,7 @@ export function unionThreads(local = [], server = []) {
 
 const THREAD_KIND_LABEL = {
   urgent_catch: '临近待收',
-  stale_handnote: '手札线头',
+  stale_handnote: '当日事线头',
   pending_meta: '待书半截',
   dormant_wish: '拾遗关联',
 };

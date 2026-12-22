@@ -1,7 +1,7 @@
 // Service worker with three jobs:
 // 1. Share target: Android's share sheet POSTs text and screenshots to ./share-target. They are parked
 //    in a one-shot cache and the page opens 研墨, which reads them (OCR runs in the page) and clears it.
-// 2. Notifications: a click on a reminder brings the workbench back to 画卷.
+// 2. Notifications: a click on a reminder brings the workbench back to 日历.
 // 3. A static cache, so a second visit does not wait on the network for files it already has:
 //    - files whose URL carries ?v= never change under that URL: served from the cache, fetched once;
 //      a new release has new URLs, and the older copies of the same file are dropped when it lands;

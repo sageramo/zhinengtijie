@@ -1,4 +1,4 @@
-// Shared by 研墨 and 画卷 on the web and in the mini program.
+// Shared by 研墨 and 日历 on the web and in the mini program.
 import { minutesLabel, remainingCapacity, weekStart, weekRange } from './calendar.js';
 import { isPersonal, isRoughPersonalBounds, setPersonalDay, setReferenceTime, updateTask } from './time-state.js';
 
@@ -76,7 +76,7 @@ function capacityQuestion(text) {
     || [...needed, ...reserved].some(value => !Number.isSafeInteger(value))
     || /(?:预留|保留|留(?:出|下|够)?)\s*[^，,。]{0,10}(?:休息|缓冲|小时|钟头|分钟|个钟)/.test(masked) && !reserved.length
     || /[\d半一二两三四五六七八九十几]+\s*(?:个\s*)?(?:小时|钟头|分钟|个钟|天|个半小时)/.test(masked);
-  // Specific clock times or calendar dates still need visual checking on 画卷;
+  // Specific clock times or calendar dates still need visual checking on 日历;
   // day-level scopes (今天/明天/周末/下周末/本周X/下周X/本周/下周) are computed directly here!
   const fixed = /(?:上午|下午|中午|晚上|早上)|\d{1,2}(?:月|日|号|点|[:：]\d{2})/.test(text);
   const { scope, weekdayIndex, weekdayNext } = questionScope(text);
@@ -118,7 +118,7 @@ export async function answerCapacity(snapshot, question, now, calculate) {
   const bounds = capacityBounds(question, now);
   const { start, from, to, label } = bounds;
   if (question.ambiguous) return { text: '请分别写清新增用时和想预留的时间，例如「再接90分钟，留30分钟休息」。' };
-  if (question.fixed) return { text: '这次试算支持今天、明天、周末、具体某天或整周的总量和连续空档。你提到了具体钟点或日期，可以到画卷核对那一段是否有安排。', action: 'calendar', week: start };
+  if (question.fixed) return { text: '这次试算支持今天、明天、周末、具体某天或整周的总量和连续空档。你提到了具体钟点或日期，可以到日历核对那一段是否有安排。', action: 'calendar', week: start };
   if (!snapshot.daily_window) return { text: '先设置作息，再把课表和固定例会补进来，我才能估算还有多少时间。', action: 'setup' };
   if (question.needed === 0) return { text: '新承诺至少需要 1 分钟，请再告诉我预计用时。' };
   const nowMinute = Math.ceil(now / MINUTE) * MINUTE;

@@ -134,7 +134,7 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
       store.update(state => ({ ...state, actions: [...state.actions.filter(entry => entry.task_id !== taskId), { task_id: taskId, plan_id: plan.id, plan_version: plan.version, group_id: group.id, kind: item.kind, course_id: item.course_id, at: now() }] }));
     } catch { /* 来源另有一份写在任务备注里，仍能追溯 */ }
     render();
-    tell('已加入手札烟水，可随时撤下。');
+    tell('已加入当日事，可随时撤下。');
   }
   function traceView(state) {
     const task = ui.trace && tasks.get(ui.trace);
@@ -338,7 +338,7 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
       const plan = activePlan(load().state);
       return (plan?.courses || []).map(course => ({ planId: plan.id, version: plan.version, courseId: course.id, title: course.title }));
     },
-    /** 铺纸封面上的一行概况。 */
+    /** 铺纸「方案」那一幅上的一行概况。 */
     faceLines() {
       sync();
       const { state } = load();

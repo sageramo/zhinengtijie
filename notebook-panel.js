@@ -1,6 +1,6 @@
 /**
  * 草堂笔记的控制器（第三阶段）：接住点击与输入，调 notebook-core / notebook-store，再更新画面的那一小块。
- * 界面住在自己的宿主节点里，画卷整块重画时不会碰到它，所以光标、选区和输入法都不会被打断。
+ * 界面住在自己的宿主节点里，拾遗页整块重画时不会碰到它，所以光标、选区和输入法都不会被打断。
  * 这里没有网络。唯一离开笔记分区的，是用户选中、预览并确认的那一行，经 deps.tasks（既有个人任务入口）成为普通任务。
  *
  * 每个账号分区对应一个 session 对象：换账号就换一个 session，旧 session 迟到的结果只会落在它自己身上。
@@ -259,7 +259,7 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
     if (!active(s)) return;
     paintTodos();
     if (!stored) { tell('已排进日程，但浏览器没能存下清单。先别关页面，请导出清单备份。', 'error'); return; }
-    tell(task?.status === 'active' ? '这件事已经在日程里了，没有重复添加。' : `已排进${clock ? '时序山水' : '手札烟水'}。做完后会回到笔记里勾上。`);
+    tell(task?.status === 'active' ? '这件事已经在日程里了，没有重复添加。' : `已排进${clock ? '日历' : '当日事'}。做完后会回到笔记里勾上。`);
   }
 
   // ---- 任务做完 → 回到笔记里勾上 ----

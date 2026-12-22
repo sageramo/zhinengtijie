@@ -1,4 +1,4 @@
-/** 学业的两处界面：铺纸里的「方案」（整理数据），青云之志里的「学业进度」（看缺口、加行动）。只产出 HTML。 */
+/** 学业的两处界面：铺纸里的「方案」（整理数据），青云里的「学业进度」（看缺口、加行动）。只产出 HTML。 */
 import { DRAFT_KIND_LABEL, KIND_LABEL, STATUS_LABEL, SUBSTITUTION_LABEL, compareTerms, designated, groupsForAttempt, planKey } from './academic-import.js';
 import { GROUP_STATES, termColumns } from './academic-progress.js';
 
@@ -90,7 +90,7 @@ function conflictMarkup(plan, conflicts) {
 }
 
 export function academicPlanMarkup({ state, plan, conflicts = [], error, owner, guestWaiting, ui, draftHtml, left }) {
-  const head = `<section class="ac-panel"><header class="ac-head"><div><h2>方案 <span class="layer-gloss">培养方案与修读记录</span></h2><p class="ac-muted">这里放学校的要求和你的修读情况；缺什么，去青云之志看。</p></div></header>
+  const head = `<section class="ac-panel"><header class="ac-head"><div><h2>方案 <span class="layer-gloss">培养方案与修读记录</span></h2><p class="ac-muted">这里放学校的要求和你的修读情况；缺什么，去青云看。</p></div></header>
     <p class="ac-local"><b>只存在这台设备 · 暂不同步</b><span>${esc(owner)}。换账号看到的是各自的一份；不随清单备份和恢复码带走，请单独导出。</span></p>`;
   if (error) return `${head}<p class="ac-issue is-error">${esc(error)}</p><div class="ac-bar"><button type="button" data-ac="export-raw">导出原始内容</button><button type="button" class="danger-text" data-ac="delete-all">删除重来</button></div></section>`;
   if (draftHtml) return `${head}</section>${draftHtml}`;
@@ -103,7 +103,7 @@ export function academicPlanMarkup({ state, plan, conflicts = [], error, owner, 
     ${guestWaiting ? '<p class="ac-note">这台设备上有未登录时整理的学业内容。<button type="button" class="text-button" data-ac="adopt-guest">搬到当前账号</button></p>' : ''}
     ${state.plans.length > 1 ? `<div class="ac-plans" role="group" aria-label="切换方案">${state.plans.map(entry => `<button type="button" data-ac="switch-plan" data-id="${esc(planKey(entry.plan))}" aria-pressed="${planKey(entry.plan) === state.active}">${esc(planName(entry.plan))}</button>`).join('')}</div>` : ''}
     ${form?.type === 'plan' ? planForm(plan, form.isNew) : plan ? `<div class="ac-current"><div><strong>${esc(plan.label)}</strong><small>版本 ${esc(plan.version)} · ${plan.groups.length} 个课程组 · ${plan.courses.length} 门课</small></div><span class="ac-ops"><button type="button" class="text-button" data-ac="edit-plan">改名或版本</button><button type="button" class="text-button is-danger" data-ac="delete-plan">删除方案</button></span></div>` : '<p class="ac-empty">还没有培养方案。可以手动建一份，也可以导入 JSON。</p>'}
-    <div class="ac-bar">${form?.type === 'plan' ? '' : '<button type="button" data-ac="new-plan">手动新建方案</button>'}<button type="button" data-ac="toggle-import" aria-expanded="${Boolean(ui.importOpen)}">导入 JSON</button>${plan || state.attempts.length ? '<button type="button" data-ac="export">导出 JSON</button>' : ''}${plan ? '<a class="primary-button button-link" href="#/calendar" data-ac-goto="xingyun">去青云之志看进度</a>' : ''}</div>
+    <div class="ac-bar">${form?.type === 'plan' ? '' : '<button type="button" data-ac="new-plan">手动新建方案</button>'}<button type="button" data-ac="toggle-import" aria-expanded="${Boolean(ui.importOpen)}">导入 JSON</button>${plan || state.attempts.length ? '<button type="button" data-ac="export">导出 JSON</button>' : ''}${plan ? '<a class="primary-button button-link" href="#/calendar" data-ac-goto="xingyun">去青云看进度</a>' : ''}</div>
     ${ui.importOpen ? `<div class="ac-import"><label for="acImportText">粘贴结构化内容</label><textarea id="acImportText" rows="5" data-ac-import spellcheck="false" placeholder='{"schema_version": 1, "plan": …}'>${esc(ui.importText)}</textarea>
       <p class="ac-muted">接受司序导出的 JSON、浏览器扩展从教务页读出的内容，或照样板填好的文件。文件只在本机读取，不上传。成绩单 PDF 和截图目前读不了。</p>
       ${ui.importError ? `<p class="ac-issue is-error" role="alert">${esc(ui.importError)}</p>` : ''}
@@ -134,7 +134,7 @@ function readableMessage(message, plan, attempts) {
   });
 }
 
-// ---- 青云之志 · 学业进度 -------------------------------------------------------------------------
+// ---- 青云 · 学业进度 -------------------------------------------------------------------------
 const PEAKS = ['M0 84 C10 76 16 54 27 43 C33 37 37 22 44 19 C51 17 55 34 62 41 C70 49 82 74 100 84 Z', 'M0 84 C12 72 20 64 30 47 C36 36 45 31 52 22 C59 14 64 33 72 45 C80 57 88 76 100 84 Z', 'M0 84 C9 78 19 61 29 53 C38 46 43 26 53 24 C62 23 67 43 76 53 C84 62 92 78 100 84 Z'];
 /** 浅蓝山脊：一峰一项，墨色只表示状态、不表示比例；每座峰下面都有文字与数字。 */
 function ridgeMarkup(peaks) {
@@ -174,10 +174,10 @@ function suggestionMarkup({ item, action, ui, weekDays, slots, group, plan }) {
   if (ui.todo?.key === action.key) {
     return `<form class="ac-todo" data-ac-form="todo"><p><strong>${esc(item.title)}</strong></p>
       <div class="ac-cells"><label>哪一天<select name="day">${weekDays.map(day => `<option value="${day.value}"${day.value === ui.todo.day ? ' selected' : ''}>${esc(day.label)}</option>`).join('')}</select></label><label>时段<select name="slot">${slots.map(([key, label]) => `<option value="${key}"${key === ui.todo.slot ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label></div>
-      <p class="ac-note">确认后成为一条普通待办，放进手札烟水。登录时它会随日程同步到云端，内容只有：标题、日期时段、来源“${esc(group.label)} · ${esc(plan.version)}”。修读记录、成绩和完整方案不会写进去。</p>
+      <p class="ac-note">确认后成为一条普通待办，放进当日事。登录时它会随日程同步到云端，内容只有：标题、日期时段、来源“${esc(group.label)} · ${esc(plan.version)}”。修读记录、成绩和完整方案不会写进去。</p>
       <div class="ac-form-foot"><button type="submit" class="primary-button">确认加入本周</button><button type="button" data-ac="cancel-todo">取消</button></div></form>`;
   }
-  if (action.task?.status === 'active') return `<div class="ac-todo is-added"><p><strong>${esc(item.title)}</strong><small>已加入 ${esc(action.when)}</small></p><div class="ac-form-foot"><a class="button-link" href="#/calendar" data-ac-goto="xieyi">去手札看</a><button type="button" class="text-button" data-ac="remove-todo" data-id="${esc(action.task.id)}">不做了，撤下</button></div></div>`;
+  if (action.task?.status === 'active') return `<div class="ac-todo is-added"><p><strong>${esc(item.title)}</strong><small>已加入 ${esc(action.when)}</small></p><div class="ac-form-foot"><a class="button-link" href="#/calendar" data-ac-goto="xieyi">去日历看</a><button type="button" class="text-button" data-ac="remove-todo" data-id="${esc(action.task.id)}">不做了，撤下</button></div></div>`;
   return `<div class="ac-todo"><p><strong>${esc(item.title)}</strong><small>${action.task?.status === 'completed' ? '上次已经查过' : '建议，还没有加入日程'}</small></p><button type="button" class="primary-button" data-ac="preview-todo" data-key="${esc(action.key)}">${action.task?.status === 'completed' ? '再查一次…' : '加入本周…'}</button></div>`;
 }
 
@@ -191,7 +191,7 @@ function scopeMarkup({ plan, payload, left, server, ui }) {
 export function academicBoardMarkup(view) {
   const { plan, state, payload, blocks, result, entryAt, stale, signedIn, loading, error, ui, left, states, trace } = view;
   const head = (text = '') => `<section class="ac-board" id="academicBoard" aria-label="学业进度"><header class="ac-head"><div><p class="ac-eyebrow">学 业 进 度</p><h3>${plan ? esc(planName(plan)) : '从培养方案到本周的一步'}</h3>${text}</div><a class="text-button" href="#/time" data-ac-goto="plan">${plan ? '去铺纸改方案' : '去铺纸添加方案'}</a></header>`;
-  const traceCard = trace ? `<div class="ac-trace" id="acTrace" tabindex="-1" role="status"><p><b>${esc(trace.title)}</b></p><p>来源：${esc(trace.source)}${trace.at ? `，${esc(trace.at)} 加入` : ''}</p>${trace.note ? `<p class="ac-muted">${esc(trace.note)}</p>` : ''}<div class="ac-bar">${trace.switchKey ? `<button type="button" data-ac="switch-trace" data-id="${esc(trace.switchKey)}">切到这份方案</button>` : ''}<a class="button-link" href="#/calendar" data-ac-goto="xieyi">返回手札</a><button type="button" class="text-button" data-ac="close-trace">关闭</button></div></div>` : '';
+  const traceCard = trace ? `<div class="ac-trace" id="acTrace" tabindex="-1" role="status"><p><b>${esc(trace.title)}</b></p><p>来源：${esc(trace.source)}${trace.at ? `，${esc(trace.at)} 加入` : ''}</p>${trace.note ? `<p class="ac-muted">${esc(trace.note)}</p>` : ''}<div class="ac-bar">${trace.switchKey ? `<button type="button" data-ac="switch-trace" data-id="${esc(trace.switchKey)}">切到这份方案</button>` : ''}<a class="button-link" href="#/calendar" data-ac-goto="xieyi">返回日历</a><button type="button" class="text-button" data-ac="close-trace">关闭</button></div></div>` : '';
   if (!plan) return `${head('<p class="ac-muted">把学校的要求和修读情况放进来，看清还缺什么，再挑一件这周能做的事。</p>')}${traceCard}</section>`;
   const shown = result && !stale;
   const terms = shown ? termColumns(plan, states) : { columns: [], untimed: [] };

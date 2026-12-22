@@ -1,4 +1,4 @@
-// Router behaviour that needs no service: page arrows and arrow keys across the four workbench pages.
+// Router behaviour that needs no service: addresses, titles, the lit tab, arrow keys and the ink veil.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,42 +18,51 @@ function boot(hash) {
   return { window, doc, key, current: () => doc.documentElement.dataset.current, find: selector => doc.querySelector(selector) };
 }
 
-test('side arrows step through 研墨 → 铺纸 → 画卷 and hide at the ends', () => {
-  const app = boot('#/import');
-  assert.equal(app.current(), 'import');
-  assert.equal(app.find('.page-arrow.is-prev').hidden, true, 'no page before 研墨');
-  assert.equal(app.find('.page-arrow.is-next').getAttribute('aria-label'), '下一页：铺纸');
-  assert.equal(app.find('.page-arrow.is-next .page-arrow-label').textContent, '铺纸');
-  app.find('.page-arrow.is-next').click();
-  assert.equal(app.current(), 'time');
-  assert.equal(app.find('.page-arrow.is-prev').getAttribute('aria-label'), '上一页：研墨');
+test('every page in the nav has its own address, its own title and lights its own tab', () => {
+  const app = boot('#/today');
+  for (const [route, name] of Object.entries({ calendar: '日历', notes: '拾遗', import: '研墨', time: '铺纸', council: '六司', goals: '青云', focus: '观澜', agent: '题跋' })) {
+    app.window.SixuRouter.go(route);
+    assert.equal(app.current(), route);
+    assert.equal(app.window.location.hash, `#/${route}`);
+    assert.equal(app.doc.title, `${name} · 司序`);
+    assert.deepEqual([...app.doc.querySelectorAll('.page-tabs [aria-current="page"]')].map(tab => tab.dataset.tab), [route]);
+  }
+  app.window.SixuRouter.go('enter');
+  assert.equal(app.doc.title, '登录 · 司序');
+  assert.equal(app.find('.page-arrow'), null, 'no side arrows left to trip over');
 });
 
-test('the arrow keys turn pages across 3 primary routes, #/items maps to 研墨, and SixuCalendarFlip intercepts on 画卷', () => {
+test('← → turn weeks on 日历 and nothing anywhere else; #/items keeps 研墨 lit; old addresses still open', () => {
   const app = boot('#/time');
-  let flipped = [];
-  app.window.SixuCalendarFlip = {
-    arrows: () => ({ prev: { label: '铺纸', route: 'time' }, next: { label: '写意 · 四时', flip: 'xieyi', route: 'calendar' } }),
-    step: s => { flipped.push(s); return s > 0; },
-  };
+  const flipped = [];
+  app.window.SixuCalendarFlip = { step: s => { flipped.push(s); return true; } };
   app.key(app.doc.body, 'ArrowRight');
-  assert.equal(app.current(), 'calendar');
-  assert.equal(app.find('.page-arrow.is-next').hidden, false, 'custom book-flip arrow points to 写意');
-  assert.equal(app.find('.page-arrow.is-next .page-arrow-label').textContent, '写意 · 四时');
+  assert.equal(app.current(), 'time', 'a reader on 铺纸 is not carried off');
+  app.window.SixuRouter.go('calendar');
+  app.key(app.doc.body, 'ArrowRight');
   app.key(app.find('#noticeText'), 'ArrowLeft');
-  assert.equal(app.current(), 'calendar', 'inside a text box the arrow keys move the caret');
   app.doc.body.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true }));
-  assert.equal(app.current(), 'calendar');
-  app.key(app.doc.body, 'ArrowRight');
-  assert.deepEqual(flipped, [1], 'ArrowRight on 工笔 invokes SixuCalendarFlip.step(1)');
-  assert.equal(app.current(), 'calendar');
   app.key(app.doc.body, 'ArrowLeft');
-  assert.equal(app.current(), 'time');
+  assert.deepEqual(flipped, [1, -1], 'not while typing, not with a modifier');
+  assert.equal(app.current(), 'calendar');
 
   app.window.SixuRouter.go('items');
   assert.equal(app.current(), 'items');
   assert.equal(app.find('[data-tab="import"]').getAttribute('aria-current'), 'page', 'items keeps 研墨 highlighted');
-  assert.ok([...app.doc.querySelectorAll('.page-arrow')].every(button => button.hidden), 'subpage hides side arrows');
+  for (const [old, now] of [['plan', 'calendar'], ['review', 'items'], ['memo', 'notes'], ['login', 'enter']]) assert.equal(boot(`#/${old}`).current(), now);
+});
+
+test('the line of script in <head> knows every page the router knows, so opening one directly never flashes the landing', () => {
+  const head = HTML.match(/<script>(\{ const h = location\.hash;[\s\S]*?)<\/script>/)[1];
+  const names = ROUTER.match(/const NAMES = \{([^}]*)\}/)[1].match(/(\w+):/g).map(name => name.slice(0, -1));
+  assert.ok(names.includes('calendar') && names.includes('enter'));
+  for (const [hash, expected] of [...names.map(name => [name, name]), ['plan', 'calendar'], ['review', 'items'], ['memo', 'notes'], ['login', 'enter'], ['nowhere', 'home']]) {
+    const { window } = new JSDOM('<!doctype html>', { url: `http://localhost:8873/#/${hash}`, runScripts: 'outside-only' });
+    window.matchMedia = () => ({ matches: false });
+    window.eval(head);
+    assert.equal(window.document.documentElement.dataset.current, expected, hash);
+    assert.equal(window.document.documentElement.classList.contains('intro'), expected === 'home');
+  }
 });
 
 test('the root URL opens the landing page (home)', () => {
@@ -62,24 +71,18 @@ test('the root URL opens the landing page (home)', () => {
   app.window.close();
 });
 
-test('the landing page has no page arrows and the keys do nothing there', () => {
+test('on the landing the arrow keys do nothing', () => {
   const app = boot('#/');
   assert.equal(app.current(), 'home');
-  assert.ok([...app.doc.querySelectorAll('.page-arrow')].every(button => button.hidden));
   app.key(app.doc.body, 'ArrowRight');
   assert.equal(app.current(), 'home');
 });
 
-test('观澜 can step forward into 题跋, and 题跋 steps back to 观澜 without a next arrow', () => {
-  const focusApp = boot('#/focus');
-  assert.equal(focusApp.current(), 'focus');
-  assert.equal(focusApp.find('.page-arrow.is-next').hidden, false);
-  focusApp.find('.page-arrow.is-next').click();
-  assert.equal(focusApp.current(), 'agent');
-  assert.equal(focusApp.doc.title, '题跋 · 司序');
-  assert.equal(focusApp.find('[data-tab="agent"]').getAttribute('aria-current'), 'page');
-  assert.equal(focusApp.find('.page-arrow.is-prev').hidden, false);
-  assert.equal(focusApp.find('.page-arrow.is-next').hidden, true);
+test('from the landing, 登录 opens at once: that page has an opening of its own', () => {
+  const app = boot('#/');
+  app.window.SixuRouter.go('enter');
+  assert.equal(app.current(), 'enter');
+  assert.equal(app.find('#routeVeil').className.includes('is-on'), false);
 });
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
