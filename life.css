@@ -42,7 +42,7 @@ html:is([data-current="today"], [data-current="council"]) .workspace > :is(.sett
 .lf-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin: 0 0 32px; padding: 14px 20px; border-left: 3px solid var(--red); background: rgba(168, 55, 44, .06); }
 .lf-banner .lf-actions { margin: 0; }
 /* ---- 今日：长卷 ---- */
-.td-scene { position: relative; isolation: isolate; overflow: hidden; height: clamp(430px, 62vh, 620px); background: linear-gradient(var(--sky-top, #dbe5e1), var(--sky-low, #f5eddc) 72%, var(--paper)); touch-action: pan-y; }
+.td-scene { position: relative; isolation: isolate; overflow: hidden; --tall: clamp(430px, 62vh, 620px); height: var(--tall); background: linear-gradient(var(--sky-top, #dbe5e1), var(--sky-low, #f5eddc) 72%, var(--paper)); touch-action: pan-y; }
 .td-stage { position: absolute; inset: var(--stage, 0px) 0 0; isolation: isolate; }
 .td-still { position: absolute; inset: 0; z-index: -2; background: url("./assets/life/scene-near.webp") 50% 104% / 100% auto no-repeat, url("./assets/life/scene-middle.webp") 50% 72% / 100% auto no-repeat, url("./assets/life/scene-far.webp") 50% 44% / 100% auto no-repeat; opacity: 0; transition: opacity .6s ease; }
 .td-scene.is-still .td-still { opacity: .92; }
@@ -66,9 +66,10 @@ html:is([data-current="today"], [data-current="council"]) .workspace > :is(.sett
 .td-sky small { display: block; font-size: .86rem; font-weight: 500; }
 .td-temp { font: 400 2.1rem/1 var(--font-serif); }
 .td-city { grid-column: 1 / -1; text-align: right; opacity: .8; }
-.td-pop { position: absolute; z-index: 6; top: 76px; right: clamp(16px, 4vw, 56px); width: min(420px, calc(100% - 32px)); max-height: calc(100% - 100px); overflow: auto; padding: 14px 18px 18px; border-radius: 8px; background: #fbf6ea; color: #1e2a35; box-shadow: 0 18px 50px -18px rgba(20, 32, 44, .5); }
+/* 高度跟着整幅画走：它的外层只是标题那一小块，按百分比算会被压成一条，城市全看不见 */
+.td-pop { position: absolute; z-index: 6; top: 76px; right: clamp(16px, 4vw, 56px); width: min(560px, calc(100% - 32px)); max-height: calc(var(--tall) - 124px); overflow: auto; padding: 14px 18px 18px; border-radius: 8px; background: #fbf6ea; color: #1e2a35; box-shadow: 0 18px 50px -18px rgba(20, 32, 44, .5); }
 .td-pop header { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-serif); }
-.td-pop .lf-chips { margin: 10px 0; }
+.td-pop .lf-chips { gap: 7px; margin: 10px 0 0; }
 .td-pop .lf-chips button { min-height: 36px; padding: 0 11px; }
 .td-pins { position: absolute; inset: 0; pointer-events: none; }
 .td-hours i { position: absolute; left: var(--x); bottom: 54px; transform: translateX(-50%); font: 500 .8rem/1 var(--font-serif); color: rgba(30, 42, 53, .86); font-style: normal; }
@@ -341,7 +342,7 @@ html:is([data-current="today"], [data-current="council"]) .workspace > :is(.sett
 }
 @container (max-width: 560px) {
   /* 手机：上面一截只留天空给题头，画从下面开始；画布顶边化进同色的天 */
-  .td-scene { --stage: calc(var(--hdr-h, 52px) + 62px); height: calc(var(--stage) + clamp(400px, 54vh, 470px)); background: linear-gradient(var(--sky-top, #dbe5e1) calc(var(--stage) + 60px), var(--paper)); }
+  .td-scene { --stage: calc(var(--hdr-h, 52px) + 62px); --tall: calc(var(--stage) + clamp(400px, 54vh, 470px)); height: var(--tall); background: linear-gradient(var(--sky-top, #dbe5e1) calc(var(--stage) + 60px), var(--paper)); }
   .td-canvas { -webkit-mask-image: linear-gradient(transparent, #000 56px, #000 calc(100% - 90px), transparent calc(100% - 6px)); mask-image: linear-gradient(transparent, #000 56px, #000 calc(100% - 90px), transparent calc(100% - 6px)); }
   .page-today .td-head { flex-direction: column; gap: 4px; padding-top: calc(var(--hdr-h, 52px) + 12px); }
   .td-date h1 { font-size: 1.62rem; }
@@ -349,7 +350,8 @@ html:is([data-current="today"], [data-current="council"]) .workspace > :is(.sett
   .page-today .td-sky { grid-template-columns: auto auto; justify-content: start; padding: 0; gap: 0 10px; }
   .td-temp { font-size: 1.5rem; }
   .td-sky .td-city { display: none; }
-  .td-pop { top: 20px; }
+  .td-pop { top: calc(var(--hdr-h, 52px) + 8px); max-height: calc(var(--tall) - var(--hdr-h, 52px) - 52px); }
+  .td-pop .lf-chips button { padding: 0 9px; }
   .td-pin b { font-size: .84rem; }
   .td-paper { width: calc(100% - 32px); }
   .page-today .td-say .lf-primary { padding: 0 14px; }

@@ -84,3 +84,13 @@ test('the button for this moment fits what is on: no “start focusing” in the
   assert.doesNotMatch(during('appointment'), /data-td="focus"/);
   assert.match(during('work'), /data-td="focus"/);
 });
+
+test('七天以外的截止在「再往后」里看得见，写着还有几天；没有就不占地方', async () => {
+  const { bodyMarkup } = await import('../today-view.js'); const { deadlinesAhead, deadlinesLater, nowCard } = await import('../day-plan.js');
+  const task = (id, deadline_at, status = 'active') => ({ id, title: `虚构作业${id}`, status, deadline_at, estimate_minutes: null });
+  const snapshot = { tasks: [task('远', '2027-02-20T23:59:00+08:00'), task('近', '2026-12-25T18:00:00+08:00'), task('交了', '2027-01-10T18:00:00+08:00', 'completed'), task('下月', '2027-01-08T18:00:00+08:00'), task('没定', null)] };
+  assert.deepEqual([deadlinesAhead(snapshot, NOW), deadlinesLater(snapshot, NOW)].map(list => list.map(item => item.id)), [['近'], ['下月', '远']]);
+  const draw = later => { const page = new JSDOM(bodyMarkup({ card: nowCard({ items: [], now: NOW }), hasWindow: true, items: [], loose: [], deadlines: [], later, now: NOW, offline: false, today: [], habits: [], slept: true, wakeGuess: { from: '23:30', to: '07:30' }, states: [], wendao: { papers: [], topics: [], state: 'idle', open: 0 } })); return page.window.document.querySelector('.td-plan').textContent.replace(/\s+/g, ' '); };
+  assert.match(draw(deadlinesLater(snapshot, NOW)), /再往后 ?虚构作业下月还有 17 天，一月八日 18:00 前虚构作业远还有 60 天，二月二十日 23:59 前/);
+  assert.doesNotMatch(draw([]), /再往后/);
+});

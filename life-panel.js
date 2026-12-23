@@ -9,7 +9,7 @@ import { entryText, parseLife as parseLine } from './life-parse.js';
 import { energyCurve, estimateLife, habits as habitsOf, ledger, nights } from './life-state.js';
 import { auditDraft, holdCouncil, settleArrears, voices, weighOffer } from './council.js';
 import { weekStripMarkup } from './calendar-parts.js';
-import { dayItems, dayLine, deadlinesAhead, freeSpans, isPinned, looseTasks, nowCard, closing } from './day-plan.js';
+import { dayItems, dayLine, deadlinesAhead, deadlinesLater, freeSpans, isPinned, looseTasks, nowCard, closing } from './day-plan.js';
 import { lightAt, lunarDate, moonPhase, nines, solarTerm, sunAltitude, sunTimes, weatherOf } from './almanac.js';
 import { createCranes, createScene, hourToX } from './life-scene.js';
 import { calendarItems } from './calendar.js';
@@ -171,7 +171,7 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     const today = entriesOf(life).filter(record => beijingDay(record.at) === beijingDay(now) && !(record.kind === 'read' && record.data.verdict !== 'read'));
     const card = nowCard({ items, tasks: [...loose, ...deadlines], first, need: view.settings.sleepNeed, now, energy: curve.at(beijingHour(now)), until: closing(host.snapshot(), now) });
     const days = Array.from({ length: 7 }, (_, index) => { const at = day + index * DAY; const list = dayItems({ result, snapshot, day: at }); const placed = new Set(list.filter(item => item.type === 'work').map(item => item.id)); return { day: at, items: list.filter(item => !(item.type === 'deadline' && placed.has(item.id) && isPinned(snapshot.tasks.find(task => task.id === item.id)))), light: looseTasks(snapshot, at).filter(task => !placed.has(task.id)) }; });
-    paint(body, bodyMarkup({ week: weekStripMarkup({ now, days }), card, hasWindow: Boolean(snapshot.daily_window), items, loose, deadlines, now, offline: !result && Boolean(items.length), today, habits: habitsOf(life, now), slept: nights(life, now, 2).some(night => night.day === day), wakeGuess: { from: '23:30', to: `${String(Math.floor(wake)).padStart(2, '0')}:${wake % 1 >= 0.5 ? '30' : '00'}` }, states: view.states, banner: bannerMarkup(),
+    paint(body, bodyMarkup({ week: weekStripMarkup({ now, days }), card, hasWindow: Boolean(snapshot.daily_window), items, loose, deadlines, later: deadlinesLater(snapshot, now), now, offline: !result && Boolean(items.length), today, habits: habitsOf(life, now), slept: nights(life, now, 2).some(night => night.day === day), wakeGuess: { from: '23:30', to: `${String(Math.floor(wake)).padStart(2, '0')}:${wake % 1 >= 0.5 ? '30' : '00'}` }, states: view.states, banner: bannerMarkup(),
       wendao: { papers: papers.picked || [], topics: view.settings.topics, state: popover === 'topics' ? 'choosing' : papers.state, open: papers.open || 0 } }));
   }
   /** 登录后，未登录时记的那些要不要并进来，由用户说。 */

@@ -18,6 +18,8 @@ const clock = value => { const d = local(value); return `${String(d.getUTCHours(
 const ymdOf = ms => local(ms).toISOString().slice(0, 10);
 const monthDay = value => { const d = local(value); return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`; };
 // On screen the layers use the 书画 names: 底色 routine, 留白 free, 落笔 work and appointments, 突发 temporary.
+/** 日期旁的小字，和放假调休的「休」「班」。part 可只要其中一样。 */
+export const wordMarkup = (word, part = '') => (!word ? '' : `${part !== 'mark' && word.text ? `<em${word.strong ? ' class="is-term"' : ''}>${word.text}</em>` : ''}${part !== 'text' && word.off ? `<i class="day-off is-${word.off}" title="${word.about}">${word.off === 'rest' ? '休' : '班'}</i>` : ''}`);
 export const LAYER_LABEL = { routine: '底色', temporary: '突发', work: '落笔', appointment: '落笔·约定', free: '留白', deadline: '截止', start: '开始' };
 const TASK_STATE = { time_invalid: '任务时间待核对', scheduled: '已落笔', estimate_undefined: '只标截止', deadline_undefined: '截止未填', free_time_undefined: '留白未设定',
   short: '留白不够', overdue: '已过截止', beyond_horizon: '超出31天', not_attempted: '暂未安排', completed: '已完成', cancelled: '已取消' };
@@ -453,7 +455,7 @@ export function calendarMarkup({ result, local: localItems = null, start, now, v
     const state = `${index === today ? ' is-today' : dayStart + DAY <= now ? ' is-past' : ''}${activeDays?.has(index) ? ' is-span-active' : ''}`;
     const wd = WEEKDAYS[index];
     const word = headNote?.(dayStart) || (d.getUTCDate() === 1 || index === 0 ? { text: `${d.getUTCMonth() + 1}月` } : null);
-    return `<div class="cal-head-day${state}${band ? ' has-band' : ''}" data-day-index="${index}"><span><i class="cal-wd-pre">${wd.slice(0, 1)}</i>${wd.slice(1)}</span><strong>${d.getUTCDate()}</strong>${word ? `<em${word.strong ? ' class="is-term"' : ''}>${escape(word.text)}</em>` : ''}${band ? band(dayStart, first, last) : ''}</div>`;
+    return `<div class="cal-head-day${state}${band ? ' has-band' : ''}" data-day-index="${index}"><span><i class="cal-wd-pre">${wd.slice(0, 1)}</i>${wd.slice(1)}</span><strong>${d.getUTCDate()}</strong>${wordMarkup(word)}${band ? band(dayStart, first, last) : ''}</div>`;
   }).join('');
   const alldayRow = allday ? `<div class="cal-all-label" aria-hidden="true">当日</div>${days.map((dayStart, index) => {
     const activeDays = spanDaysSet(mobileSpan, today, mobileDayOffset);

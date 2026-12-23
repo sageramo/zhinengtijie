@@ -83,16 +83,17 @@ export function dueText(task, now = Date.now()) {
   const days = Math.round((dayStart(due) - dayStart(now)) / DAY); const when = days === 0 ? '今天' : days === 1 ? '明天' : days === 2 ? '后天' : days < 0 ? `${-days} 天前` : days < 7 ? weekdayText(due) : cnDate(due).replace(/日$/, '日');
   return due < now ? `${days === 0 ? '今天' : when} ${beijingClock(due)} 已过` : `${when} ${beijingClock(due)} 前${task.estimate_minutes ? `，约 ${minutesText(task.estimate_minutes)}` : ''}`;
 }
-function planMarkup({ items, loose, deadlines, now, offline }) {
+function planMarkup({ items, loose, deadlines, later = [], now, offline }) {
   const rows = items.map(item => {
     const past = item.end <= now && item.type !== 'deadline'; const on = item.start <= now && item.end > now;
     return `<li class="is-${item.type}${past ? ' is-past' : ''}${on ? ' is-on' : ''}"><time>${beijingClock(item.start)}${item.end > item.start ? `<small>${beijingClock(item.end)}</small>` : ''}</time><i class="td-dot" aria-hidden="true">${PIN[item.type]}</i><span><b>${esc(item.title)}</b>${item.location ? `<small>${esc(item.location)}</small>` : ''}</span></li>`;
   }).join('');
-  const check = task => `<li><button type="button" class="td-check" data-td="done" data-id="${esc(task.id)}" aria-label="完成：${esc(task.title)}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span><b>${esc(task.title)}</b><small class="${(task.due ?? Infinity) < now ? 'is-late' : ''}">${esc(task.deadline_at && task.due !== undefined ? dueText(task, now) : '今天，几点都行')}</small></span></li>`;
+  const check = task => `<li><button type="button" class="td-check" data-td="done" data-id="${esc(task.id)}" aria-label="完成：${esc(task.title)}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span><b>${esc(task.title)}</b><small class="${(task.due ?? Infinity) < now ? 'is-late' : ''}">${task.due > now + 7 * DAY ? `还有 ${Math.round((dayStart(task.due) - dayStart(now)) / DAY)} 天，` : ''}${esc(task.deadline_at && task.due !== undefined ? dueText(task, now) : '今天，几点都行')}</small></span></li>`;
   const todo = [...loose, ...deadlines.slice(0, 6)];
   return `<section class="td-plan" aria-labelledby="tdPlanTitle"><header><h2 id="tdPlanTitle">今日行程</h2><a class="lf-link" href="#/calendar">看整周${arrow}</a></header>
     ${rows ? `<ol class="td-rows">${rows}</ol>` : '<p class="lf-empty">今天没有定了时间的事。</p>'}${offline ? '<p class="lf-hint">按本机清单列出，计算服务醒来后会补上自动排入的段落。</p>' : ''}
-    ${todo.length ? `<h3>要做完的</h3><ul class="td-todo">${todo.map(check).join('')}</ul>${deadlines.length > 6 ? `<a class="lf-link" href="#/items">还有 ${deadlines.length - 6} 件${arrow}</a>` : ''}` : ''}</section>`;
+    ${todo.length ? `<h3>要做完的</h3><ul class="td-todo">${todo.map(check).join('')}</ul>${deadlines.length > 6 ? `<a class="lf-link" href="#/items">还有 ${deadlines.length - 6} 件${arrow}</a>` : ''}` : ''}
+    ${later.length ? `<h3>再往后</h3><ul class="td-todo">${later.slice(0, 3).map(check).join('')}</ul>${later.length > 3 ? `<a class="lf-link" href="#/items">还有 ${later.length - 3} 件${arrow}</a>` : ''}` : ''}</section>`;
 }
 
 const dots = (name, words) => `<div class="lf-dots" role="group" aria-label="${name}">${words.map((word, i) => `<button type="button" data-td="score" data-kind="${name === '心情' ? 'mood' : 'energy'}" data-score="${i + 1}" style="--i:${i}"><i aria-hidden="true"></i><span>${word}</span></button>`).join('')}</div>`;

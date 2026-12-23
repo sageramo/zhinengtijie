@@ -138,6 +138,14 @@ html[data-current="calendar"] [data-app] .workspace { max-width: none; padding: 
 .cal-head-day strong { grid-area: 1 / 1 / 3; display: grid; place-items: center; min-width: 34px; height: 34px; font: 700 1.36rem/1 var(--font-serif); font-variant-numeric: lining-nums; }
 .cal-head-day em { grid-area: 2 / 2; align-self: start; padding-top: 2px; overflow: hidden; font: 400 .78rem/1 var(--font-ui); color: var(--bd-ink-3); white-space: nowrap; }
 .cal-head-day em.is-term, .mo-open em.is-term, .ws em.is-term { color: var(--bd-red); font-weight: 600; }
+/* 放假的「休」、调休上班的「班」 */
+.day-off { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 4px; font: 600 .78rem/1 var(--font-ui); }
+.day-off.is-rest { background: #f5dcd4; color: #93291f; }
+.day-off.is-work { background: rgba(30, 42, 53, .12); color: var(--bd-ink); }
+.cal-head-day .day-off { position: absolute; top: 5px; right: 5px; }
+:is(.mo-open, .qt-head) .day-off { margin-left: auto; }
+.ws-date .day-off { align-self: center; }
+.mo-day.is-rest:not(.is-out) { background: rgba(168, 55, 44, .05); }
 .cal-head-day.is-today strong { border-radius: 6px; background: var(--bd-red); color: #fbf6ea; }
 .cal-head-day.is-past { color: var(--bd-ink-3); }
 .cal-head-day .cal-fb { position: absolute; left: 6px; right: 6px; bottom: 1px; height: 3px; border-radius: 2px; overflow: hidden; background: none; }

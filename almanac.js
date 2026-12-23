@@ -49,8 +49,16 @@ export function nines(ms) {
 
 const LUNAR_DAY = ['初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十', '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十'];
 const LUNAR_MONTH = { 1: '正月', 2: '二月', 3: '三月', 4: '四月', 5: '五月', 6: '六月', 7: '七月', 8: '八月', 9: '九月', 10: '十月', 11: '冬月', 12: '腊月' };
+/** 这两个正月的朔日离半夜只差几分钟（2027-02-06 23:56，2030-02-03 00:07），浏览器自带的中国历差了一天，
+ * 连春节都报错。按天文算法核过 2025 到 2036 年，只有这两处；照历书写死：正月初一、这个月几天、除夕。 */
+const NEW_YEARS = [['2027-02-06', 30, '廿九'], ['2030-02-03', 29, '三十']];
 /** 农历；浏览器不支持中国历时返回空串，不硬凑。 */
 export function lunarDate(ms) {
+  for (const [first, length, eve] of NEW_YEARS) {
+    const nth = Math.round((dayStart(ms) - Date.parse(`${first}T00:00:00+08:00`)) / DAY);
+    if (nth === -1) return `腊月${eve}`;
+    if (nth >= 0 && nth < length) return `正月${LUNAR_DAY[nth]}`;
+  }
   try {
     const parts = new Intl.DateTimeFormat('en-u-ca-chinese', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric' }).formatToParts(ms);
     const month = parts.find(part => part.type === 'month')?.value || '';
@@ -60,6 +68,41 @@ export function lunarDate(ms) {
     return `${/bis|闰/.test(month) ? '闰' : ''}${LUNAR_MONTH[number]}${LUNAR_DAY[day - 1]}`;
   } catch { return ''; }
 }
+
+/**
+ * 放假与调休，抄自国务院办公厅每年 11 月初发的通知：〔2025〕7 号、〔2026〕10 号。
+ * 每行：节名，放假首日，末日，调休上班的日子。没有通知的年份什么都不标，不推算。
+ */
+const HOLIDAYS = [
+  ['元旦', '2026-01-01', '2026-01-03', '2026-01-04'],
+  ['春节', '2026-02-15', '2026-02-23', '2026-02-14', '2026-02-28'],
+  ['清明', '2026-04-04', '2026-04-06'],
+  ['劳动节', '2026-05-01', '2026-05-05', '2026-05-09'],
+  ['端午', '2026-06-19', '2026-06-21'],
+  ['中秋', '2026-09-25', '2026-09-27'],
+  ['国庆', '2026-10-01', '2026-10-07', '2026-09-20', '2026-10-10'],
+  ['元旦', '2027-01-01', '2027-01-03'],
+  ['春节', '2027-02-05', '2027-02-13', '2027-01-31', '2027-02-14'],
+  ['清明', '2027-04-03', '2027-04-05'],
+  ['劳动节', '2027-05-01', '2027-05-05', '2027-05-08'],
+  ['端午', '2027-06-09', '2027-06-09'],
+  ['中秋', '2027-09-15', '2027-09-15'],
+  ['国庆', '2027-10-01', '2027-10-07', '2027-09-26', '2027-10-09'],
+];
+/** 这天放不放假：off 是 rest（休）或 work（调休上班）；平常日子返回 null。 */
+export function publicHoliday(ms) {
+  const day = beijingDay(ms);
+  for (const [name, from, to, ...work] of HOLIDAYS) {
+    if (work.includes(day)) return { name, off: 'work', about: `${name}调休，这天上班` };
+    if (day < from || day > to) continue;
+    const nth = Math.round((Date.parse(day) - Date.parse(from)) / DAY) + 1; const all = Math.round((Date.parse(to) - Date.parse(from)) / DAY) + 1;
+    return { name, off: 'rest', about: all > 1 ? `${name}放假第 ${nth} 天，共 ${all} 天` : `${name}放假` };
+  }
+  return null;
+}
+const FEASTS = { '01-01': '元旦', '05-01': '劳动节', '10-01': '国庆', 正月初一: '春节', 正月十五: '元宵', 五月初五: '端午', 七月初七: '七夕', 八月十五: '中秋', 九月初九: '重阳' };
+/** 节日正日子的名字；不放假的传统节日也报。 */
+export const festivalName = ms => FEASTS[beijingDay(ms).slice(5)] || FEASTS[lunarDate(ms)] || (lunarDate(ms + DAY) === '正月初一' ? '除夕' : '');
 
 /** 太阳高度角（度）。没有选城市时按北京算，只用来给画面上色。 */
 export const BEIJING = { lat: 39.9, lon: 116.4 };

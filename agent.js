@@ -97,6 +97,7 @@ let calendarWeek = null;
 let strategyUndo = null; // { before, label, note, digest, changes } of the last 叠墨 strategy applied
 let calendarFocus = ''; // one layer of the week shown alone ('' = all)
 let lastImport = null; // the latest import reply, so its estimate chips can redraw it
+const held = new Map(); // 见 isPast：正在这一页上动着的事，先留在原处
 const openCards = new Set(); // item cards whose editor the user opened; kept across re-renders
 let solveState = null; // 精确重排 for the shown week: { loading } | { error } | { result }
 let pendingDiff = null; // a change notice waiting for the user's word: { text, revision, result }
@@ -259,6 +260,7 @@ function openRoll(key) {
   for (const face of group.querySelectorAll('[data-roll-open]')) face.setAttribute('aria-expanded', String(face.dataset.rollOpen === key));
 }
 function closeRolls(group) {
+  settleHeld();
   delete group.dataset.open;
   for (const item of group.querySelectorAll('[data-roll]')) item.classList.remove('is-open');
   for (const face of group.querySelectorAll('[data-roll-open]')) face.setAttribute('aria-expanded', 'false');
@@ -284,6 +286,8 @@ function renderRollFaces() {
     const el = $(`rollSummary-${key}`);
     if (el) el.innerHTML = lines.filter(Boolean).map(line => `<span>${line}</span>`).join('');
   };
+  const piles = pastPiles();
+  set('past', [Object.values(piles).some(list => list.length) ? `<b>${piles.missed.length}</b> 件过了没勾 · <b>${piles.done.length}</b> 件做完` : '眼下没有旧事']);
   const routines = snapshot.routines;
   set('routine', [routines.length ? `<b>${routines.length}</b> 处每周照例` : '没有底色也能算，铺了更准',
     routines.slice(0, 3).map(item => escapeHTML(item.title)).join('、') + (routines.length > 3 ? ' 等' : '')]);
@@ -291,7 +295,7 @@ function renderRollFaces() {
   const ranges = windows ? [...new Set(windows.filter(Boolean).map(window => `${window.start}–${window.end}`))] : [];
   const adds = snapshot.free_adjustments.length;
   set('free', [windows ? `作息 ${ranges.slice(0, 2).join('、')}${ranges.length > 2 ? ' 等' : ''}` : '<em>作息未设定，留白待书</em>', adds ? `<b>${adds}</b> 处临时调整` : '']);
-  const active = list => list.filter(item => item.status === 'active');
+  const active = list => list.filter(item => item.status === 'active' && !isPast(item));
   const appointments = active(snapshot.events).filter(item => item.kind === 'appointment');
   const events = active(snapshot.events).filter(item => item.kind !== 'appointment');
   const tasks = active(snapshot.tasks).filter(task => !inMemo(task));
@@ -545,6 +549,7 @@ function showOnPage(element, block = 'start') {
   if (roll) openRoll(roll.dataset.roll);
   const group = element.closest?.('[data-group]');
   if (group) { workGroup = group.dataset.group; spreadWorkGroup(workGroup); }
+  for (let fold = element.parentElement?.closest('details'); fold; fold = fold.parentElement.closest('details')) fold.open = true;
   const editor = element.querySelector?.(':scope > .item-edit');
   if (editor) { editor.open = true; openCards.add(element.dataset.itemId); }
   const page = element.closest('[data-page]')?.dataset.page;
@@ -1009,9 +1014,9 @@ function renderBadges() {
   const summaryNote = $('itemsSummaryNote');
   if (summaryNote) {
     // 与笔墨两卷同一口径：落笔 = 定了时间的（约定、突发、截止之事、填了用时的个人任务）；点墨 = 没填用时的个人待办 + 未成的目标。
-    const live = snapshot.tasks.filter(t => t.status === 'active' && !inMemo(t));
+    const live = snapshot.tasks.filter(t => t.status === 'active' && !inMemo(t) && !isPast(t));
     const todos = live.filter(t => isPersonal(t) && t.estimate_minutes === null).length;
-    const luobi = live.length - todos + snapshot.events.filter(e => e.status === 'active').length;
+    const luobi = live.length - todos + snapshot.events.filter(e => e.status === 'active' && !isPast(e)).length;
     const dianmo = todos + currentGoals().length;
     summaryNote.textContent = luobi + dianmo > 0 ? `落笔 ${luobi} 件 · 点墨 ${dianmo} 件` : '查看与管理导入事项';
   }
@@ -1124,8 +1129,19 @@ function eventMarkup(event) {
 // 点墨（.116）：不定时的待办（没填预计用时的个人事项，在日历每天顶上）与目标（青云）。只读列表，编辑回到各自的页面。
 // 笔墨的口径（.135）：落笔 = 定时之事（约定、个人任务、截止之事、突发）；点墨 = 定天之事（定了哪天、没定几点的待办）与当期的志向。
 // 拾遗里的一切（还没定哪天的待办、导入时没给时间的事、随手记）都不进笔墨——它们在拾遗里，定了日子才出来。
+/** 旧墨：做完的、不做的、过了日子的，不再占着落笔和点墨。个人的事按天算，今天上午的到晚上还算今天的。
+ * 正在这一页上动着的那件先不挪：日期改到一半、刚勾掉还想撤回时，卡片不该从手底下跑掉。收起这一卷或离开这一页再归位。 */
+const isPast = item => held.get(item.id) ?? isOver(item);
+function isOver(item, now = Date.now()) {
+  if (item.status !== 'active') return true;
+  if (item.deadline_at === undefined) return Date.parse(item.end_at || '') < now;
+  const due = Date.parse(item.deadline_at || '');
+  return isPersonal(item) && Number.isFinite(due) ? localDate(due) < localDate(now) : due < now;
+}
+function hold(item) { if (!held.has(item.id)) held.set(item.id, isPast(item)); }
+function settleHeld() { if (!held.size) return; held.clear(); renderItems(); renderBadges(); }
 function inMemo(task) { return itemTier(task, 'task') === 'pending'; }
-function dayTodos() { return snapshot.tasks.filter(task => task.status === 'active' && isPersonal(task) && task.estimate_minutes === null && !inMemo(task)); }
+function dayTodos() { return snapshot.tasks.filter(task => task.status === 'active' && !isPast(task) && isPersonal(task) && task.estimate_minutes === null && !inMemo(task)); }
 /** 当期的志向：本周的周志、本月的月志、本学期的学期志，与青云卷上看到的一致（往期的不再出现）。 */
 function currentGoals(now = Date.now()) { return (xieyiState.goals || []).filter(goal => !goal.done && goal.periodKey === periodKeyFor(goal.horizon, now)); }
 function renderDianmo() {
@@ -1151,20 +1167,43 @@ document.addEventListener('click', event => {
 });
 
 function renderItems() {
-  const points = snapshot.events.filter(event => event.kind !== 'appointment');
-  const appointments = snapshot.events.filter(event => event.kind === 'appointment');
+  const current = snapshot.events.filter(event => !isPast(event));
+  const points = current.filter(event => event.kind !== 'appointment');
+  const appointments = current.filter(event => event.kind === 'appointment');
   $('eventList').innerHTML = points.length ? points.map(eventMarkup).join('') : '<p class="empty-note">还没有突发事项。导入通知或手动添加。</p>';
   $('appointmentList').innerHTML = appointments.length ? appointments.map(eventMarkup).join('') : '<p class="empty-note">还没有约定。和别人约好的事可以加在这里。</p>';
   renderDianmo();
   // 落笔只收定了时间的个人任务（填了预计用时）；没填用时的是点墨里的待办，在点墨卷与日历的当日栏里。
-  const personal = snapshot.tasks.filter(task => isPersonal(task) && task.estimate_minutes !== null && !inMemo(task));
-  const deadlines = snapshot.tasks.filter(task => !isPersonal(task) && !inMemo(task));
+  const personal = snapshot.tasks.filter(task => isPersonal(task) && task.estimate_minutes !== null && !inMemo(task) && !isPast(task));
+  // 先到的排前，没填截止的随后：按添加先后排，新来的作业会压在一串旧事下面。
+  const dueRank = task => Date.parse(task.deadline_at || '') || Number.MAX_SAFE_INTEGER;
+  const deadlines = snapshot.tasks.filter(task => !isPersonal(task) && !inMemo(task) && !isPast(task)).sort((a, b) => dueRank(a) - dueRank(b));
   $('personalList').innerHTML = personal.length ? personal.map(taskMarkup).join('') : '<p class="empty-note">还没有定了时间的个人任务。点“添加个人任务”，或在日历的当日事里给一件事补上预计用时。</p>';
   $('taskList').innerHTML = deadlines.length ? deadlines.map(taskMarkup).join('') : '<p class="empty-note">还没有截止之事。导入通知或手动添加。</p>';
   for (const [id, list] of [['eventCount', points], ['appointmentCount', appointments], ['personalCount', personal], ['deadlineCount', deadlines]]) $(id).textContent = String(list.length);
   const sizes = { appointment: appointments.length, personal: personal.length, deadline: deadlines.length, temporary: points.length };
   for (const [key, size] of Object.entries(sizes)) document.querySelector(`[data-group-count="${key}"]`)?.replaceChildren(document.createTextNode(String(size)));
   spreadWorkGroup(workGroup || ['deadline', 'personal', 'appointment', 'temporary'].find(key => sizes[key]) || 'deadline');
+  renderPast();
+}
+/** 旧墨里的四堆，都是近的在前。 */
+function pastPiles() {
+  const when = item => Date.parse(item.deadline_at || item.end_at || item.start_at || '') || 0;
+  const olds = [...snapshot.tasks.filter(task => !inMemo(task)), ...snapshot.events].filter(item => isPast(item)).sort((a, b) => when(b) - when(a));
+  const isEvent = item => item.deadline_at === undefined;
+  return { missed: olds.filter(item => item.status === 'active' && !isEvent(item)), done: olds.filter(item => item.status === 'completed'), over: olds.filter(item => item.status === 'active' && isEvent(item)), dropped: olds.filter(item => item.status === 'cancelled') };
+}
+let pastShown = '';
+const pastSign = piles => Object.values(piles).map(list => list.map(item => item.id).join()).join('|');
+function renderPast() {
+  const piles = pastPiles(); pastShown = pastSign(piles);
+  for (const [key, list] of Object.entries(piles)) {
+    $(`${key}Count`).textContent = String(list.length);
+    $(`${key}List`).innerHTML = list.map(item => (item.deadline_at === undefined ? eventMarkup(item) : taskMarkup(item))).join('');
+    const fold = $(`${key}List`).closest('details'); if (fold) fold.hidden = !list.length;
+  }
+  if (!piles.missed.length) $('missedList').innerHTML = '<p class="empty-note">没有落下的，都勾掉了。</p>';
+  $('missedAllDone').hidden = piles.missed.length < 2;
 }
 /** Spread one 落笔 group open when strips exist; inside flat 笔墨 pool all groups stay legible. */
 function spreadWorkGroup(key) {
@@ -2076,6 +2115,9 @@ function onItemChange(event) {
       : next.events.find(e => e.id === card.dataset.itemId);
     const afterTier = updated ? itemTier(updated, card.dataset.kind) : beforeTier;
     const tierChanged = beforeTier !== afterTier;
+    const was = (card.dataset.kind === 'task' ? snapshot.tasks : snapshot.events).find(entry => entry.id === card.dataset.itemId);
+    hold(was);
+    if (updated?.status === 'active' && isPast(was) && isOver(was) && !isOver(updated)) tell('日子改好了，收起旧墨，它就回到原处。');
     // Changing 突发/约定 or upgrading between 定日/定期限/定时 moves or updates the badge immediately.
     commit(next, { render: (input.dataset.field === 'kind' || input.dataset.field === 'personal_day' || tierChanged) ? 'all' : 'none' });
     if (card.dataset.kind === 'task' && ['title', 'estimate_minutes'].includes(input.dataset.field) && !tierChanged) refreshLearned(card);
@@ -2181,6 +2223,8 @@ function onItemClick(event) {
     }
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (!action) return;
+    const old = Boolean(card.closest('[data-roll="past"]'));
+    if (!old && action !== 'delete') hold(item);
     if (action === 'delete') {
       if (!window.confirm(`删除「${item.title}」？`)) return;
       if (isTask && xieyiState.slots?.[id]) {
@@ -2191,7 +2235,7 @@ function onItemClick(event) {
     } else if (action === 'complete') {
       const finishing = item.status !== 'completed';
       commit(updateTask(snapshot, id, { status: finishing ? 'completed' : 'active' }));
-      if (finishing) askActual(id);
+      if (finishing && !old) askActual(id); // 隔了些天的旧事，用时已经记不准了
     } else if (action === 'cancel') {
       const status = item.status === 'cancelled' ? 'active' : 'cancelled';
       commit(isTask ? updateTask(snapshot, id, { status }) : updateEvent(snapshot, id, { status }));
@@ -2228,7 +2272,7 @@ function saveActual(id, value) {
   tell(estimateMemory === before ? '记下了；这类事还没有归类，暂不用于估时。' : '记下了，下次同类的事会参考这次的实际用时。');
 }
 
-for (const list of ['eventList', 'appointmentList', 'personalList', 'taskList']) {
+for (const list of ['eventList', 'appointmentList', 'personalList', 'taskList', 'missedList', 'doneList', 'overList', 'droppedList']) {
   $(list).addEventListener('change', onItemChange);
   $(list).addEventListener('click', onItemClick);
   // Only a click on the summary counts as the user's choice: a card rendered open (because something is
@@ -2240,6 +2284,18 @@ for (const list of ['eventList', 'appointmentList', 'personalList', 'taskList'])
     if (summary.parentElement.open) openCards.delete(id); else openCards.add(id); // the click flips it right after
   });
 }
+$('missedAllDone').addEventListener('click', () => {
+  const ids = pastPiles().missed.filter(task => isOver(task)).map(task => task.id); // 刚改好日子、还没归位的不算
+  const mark = (from, to) => ids.reduce((next, id) => (next.tasks.some(task => task.id === id && task.status === from) ? updateTask(next, id, { status: to }) : next), snapshot);
+  commit(mark('active', 'completed'));
+  tell(`${ids.length} 件都勾掉了。`, '', { label: '撤回', run() { commit(mark('completed', 'active')); tell(''); } });
+});
+document.addEventListener('sixu:route', event => { if (event.detail !== 'items') settleHeld(); });
+// 页面开着时到了点的，也收过去；正在这一页上写字就等一等
+window.setInterval(() => {
+  const busyHere = document.documentElement.dataset.current === 'items' && document.activeElement?.closest?.('[data-item-id]');
+  if (!busyHere && !document.hidden && pastSign(pastPiles()) !== pastShown) { renderItems(); renderBadges(); }
+}, 60000);
 $('taskSection').addEventListener('submit', prepareTaskStarter);
 $('taskSection').addEventListener('input', event => {
   if (event.target.name === 'material') clearStarterResult(event.target.closest('[data-task-starter]'));
@@ -2266,7 +2322,7 @@ $('addPersonal').addEventListener('click', () => {
 });
 $('addTask').addEventListener('click', () => {
   commit(addTask(snapshot, { title: '新的截止之事' }));
-  const title = $('taskList').lastElementChild.querySelector('[data-field="title"]');
+  const title = document.getElementById(`item-${snapshot.tasks.at(-1).id}`).querySelector('[data-field="title"]');
   title.focus(); title.select();
 });
 $('addEvent').addEventListener('click', () => {

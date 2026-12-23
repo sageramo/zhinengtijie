@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { beijingClock } from '../life-core.js';
-import { lightAt, lunarDate, moonPhase, nines, solarTerm, sunAltitude, sunTimes, weatherOf } from '../almanac.js';
+import { festivalName, lightAt, lunarDate, moonPhase, nines, publicHoliday, solarTerm, sunAltitude, sunTimes, weatherOf } from '../almanac.js';
 const at = text => Date.parse(`${text}+08:00`);
 
 test('solar terms land on the published Beijing dates', () => {
@@ -49,4 +49,19 @@ test('light darkens with the sun and greys under cloud', () => {
   assert.ok(spread(lightAt(-1, 1).low) < spread(lightAt(-1, 0).low));
   assert.equal(weatherOf(null), null);
   assert.ok(weatherOf(65).rain > weatherOf(61).rain && weatherOf(73).snow > 0 && weatherOf(0).word === '晴');
+});
+
+test('放假与调休按国务院办公厅的通知标；没有通知的年份不标', () => {
+  const at = day => Date.parse(`${day}T12:00:00+08:00`); const off = day => publicHoliday(at(day))?.off || '';
+  const days = (year, kind) => Array.from({ length: 366 }, (_, i) => new Date(Date.UTC(year, 0, 1 + i)).toISOString().slice(0, 10)).filter(day => day.startsWith(String(year)) && off(day) === kind);
+  // 两份通知写明的天数：3+9+3+5+3+3+7 与 3+9+3+5+1+1+7
+  assert.deepEqual([2026, 2027, 2028].map(year => days(year, 'rest').length), [33, 29, 0]);
+  assert.deepEqual(days(2026, 'work'), ['2026-01-04', '2026-02-14', '2026-02-28', '2026-05-09', '2026-09-20', '2026-10-10']);
+  assert.deepEqual(days(2027, 'work'), ['2027-01-31', '2027-02-14', '2027-05-08', '2027-09-26', '2027-10-09']);
+  for (const day of [...days(2026, 'work'), ...days(2027, 'work')]) assert.ok([0, 6].includes(new Date(day).getUTCDay()), `${day} 调休上班的都是周末`);
+  assert.equal(publicHoliday(at('2027-02-05')).about, '春节放假第 1 天，共 9 天'); assert.equal(publicHoliday(at('2027-06-09')).about, '端午放假'); assert.equal(publicHoliday(at('2027-01-31')).about, '春节调休，这天上班');
+  // 浏览器自带的中国历把这两个春节报错了一天，照历书改过；前后的月份仍接得上
+  assert.deepEqual(['2027-02-05', '2027-02-06', '2027-02-20', '2027-03-07', '2027-03-08', '2030-02-02', '2030-02-03', '2030-03-03', '2030-03-04'].map(day => lunarDate(at(day))), ['腊月廿九', '正月初一', '正月十五', '正月三十', '二月初一', '腊月三十', '正月初一', '正月廿九', '二月初一']);
+  // 历书算出的正日子，与通知里的假期对得上
+  assert.deepEqual(['2027-01-01', '2027-02-05', '2027-02-06', '2027-05-01', '2027-06-09', '2027-09-15', '2027-10-01', '2026-12-23'].map(day => festivalName(at(day))), ['元旦', '除夕', '春节', '劳动节', '端午', '中秋', '国庆', '']);
 });

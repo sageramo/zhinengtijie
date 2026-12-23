@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 import { STORAGE_KEY as V2_KEY } from '../task-state.js';
-import { TIME_STORAGE_KEY, createTimeSnapshot, addImported, addTask, addPersonalTask, serializeTimeSnapshot } from '../time-state.js';
+import { TIME_STORAGE_KEY, createTimeSnapshot, addImported, addTask, addEvent, addPersonalTask, serializeTimeSnapshot, updateEvent, updateTask } from '../time-state.js';
 import { weekRange, weekStart } from '../calendar.js';
 
 const HTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -38,7 +38,14 @@ function calendarAnswer(body) {
   return answer;
 }
 
-async function boot(t, { routes = {}, health = {}, initial = {}, ocrEngine = null } = {}) {
+/** 样例通知里的日子都在 2026 年 11 月。过了日子的事会收进旧墨，所以这类测试把钟拨回那时，走得和真的一样快。 */
+function setClock(t, at) {
+  const Real = globalThis.Date; const shift = Real.parse(at) - Real.now();
+  globalThis.Date = class extends Real { constructor(...args) { super(...(args.length ? args : [Real.now() + shift])); } static now() { return Real.now() + shift; } };
+  t.after(() => { globalThis.Date = Real; });
+}
+async function boot(t, { routes = {}, health = {}, initial = {}, ocrEngine = null, now = null } = {}) {
+  if (now) setClock(t, now);
   const dom = new JSDOM(HTML, { url: 'http://localhost:8873/', runScripts: 'outside-only' });
   const { window } = dom;
   window.CAMPUS_AGENT_API = BASE;
@@ -117,7 +124,7 @@ async function signIn(app, { mode = 'login', clicks = 1 } = {}) {
 
 const extractRoute = (status = 200, payload = API.extract) => ({ '/api/v3/extract': async () => [status, structuredClone(payload)] });
 async function imported(t, options = {}) {
-  const app = await boot(t, { routes: extractRoute(), ...options });
+  const app = await boot(t, { routes: extractRoute(), now: '2026-11-07T09:00:00+08:00', ...options });
   app.set('#noticeText', API.notice, 'input');
   app.submit('#noticeForm');
   await settle();
@@ -139,6 +146,7 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
   const snapshot = addTask(createTimeSnapshot({ referenceTime: '2026-11-22T09:00:00+08:00' }), { title: '写摄影分析报告', deadline_at: '2026-11-25T18:00:00+08:00' });
   const material = '至少选两张照片。<em>提交 PDF</em>';
   const app = await boot(t, {
+    now: '2026-11-22T09:30:00+08:00',
     health: { capabilities: [...CAPABILITIES, 'starter_material_v1'] },
     initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(snapshot) },
     routes: { '/api/v3/starter': async () => [200, { action: '选一条原文作为小节标题。', material_brief: { excerpts: [material] } }] },
@@ -494,6 +502,46 @@ test('estimate chips, field edits and invalid input on a work card', async t => 
   assert.deepEqual(task.evidence.filter(item => item.field === 'deadline_at').map(item => item.origin), ['user_input']);
 });
 
+test('落笔只留还没到的，先到的排前；做完的、过了日子的收进旧墨，改好日子又回来', async t => {
+  let snap = createTimeSnapshot({ referenceTime: '2026-11-07T09:00:00+08:00' });
+  const task = (title, deadline_at, status = 'active') => { snap = addTask(snap, { title, deadline_at }); const id = snap.tasks.at(-1).id; if (status !== 'active') snap = updateTask(snap, id, { status }); return id; };
+  const far = task('虚构远的', '2027-02-20T23:59:00+08:00'); const near = task('虚构近的', '2026-11-20T20:00:00+08:00');
+  const late = task('虚构过了的', '2026-11-06T20:00:00+08:00'); task('虚构交了的', '2026-11-05T20:00:00+08:00', 'completed'); task('虚构不做的', '2026-12-05T20:00:00+08:00', 'cancelled');
+  snap = addPersonalTask(snap, { title: '虚构昨天的待办', day: '2026-11-06', slot: 'chen' }); snap = addPersonalTask(snap, { title: '虚构今早的待办', day: '2026-11-07', slot: 'chen' });
+  snap = addEvent(snap, { title: '虚构讲座' }); snap = updateEvent(snap, snap.events.at(-1).id, { start_at: '2026-11-03T14:00:00+08:00', end_at: '2026-11-03T16:00:00+08:00' });
+  const app = await boot(t, { now: '2026-11-07T20:00:00+08:00', initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(snap) } });
+  await visit(app, 'items');
+  const titles = list => app.all(`#${list} [data-field="title"]`).map(input => input.value);
+  const card = id => app.find(`#item-${id}`); const press = async (id, action) => { card(id).querySelector(`[data-action="${action}"]`).click(); await settle(); };
+  assert.deepEqual([titles('taskList'), titles('eventList')], [['虚构近的', '虚构远的'], []]);
+  assert.match(app.find('#todoList').textContent, /今早的待办/, '今天上午的，到晚上还算今天的'); assert.doesNotMatch(app.find('#todoList').textContent, /昨天的待办/);
+  assert.deepEqual(['missedList', 'doneList', 'overList', 'droppedList'].map(titles), [['虚构过了的', '虚构昨天的待办'], ['虚构交了的'], ['虚构讲座'], ['虚构不做的']]);
+  assert.match(app.find('#rollSummary-work').textContent, /2 件截止之事 · 0 件突发/); assert.match(app.find('#rollSummary-past').textContent, /2 件过了没勾 · 1 件做完/);
+  // 刚勾掉的先留在手边，还能记用时、能恢复；离开这一页才收走
+  await press(near, 'complete'); assert.deepEqual(titles('taskList'), ['虚构近的', '虚构远的']); assert.ok(card(near).querySelector('.actual-ask'));
+  await visit(app, 'calendar'); assert.deepEqual([titles('taskList'), titles('doneList')], [['虚构远的'], ['虚构近的', '虚构交了的']]);
+  // 旧墨里改日子：改到一半不挪走，收起再回去
+  await visit(app, 'items'); app.click('[data-roll-open="past"]');
+  const due = card(late).querySelector('[data-field="deadline_at"]'); due.value = '2026-12-01T20:00'; due.dispatchEvent(new app.window.Event('change', { bubbles: true })); await settle();
+  assert.match(app.message(), /回到原处/); assert.ok(app.find(`#missedList #item-${late}`));
+  app.click('#roll-past [data-roll-close]'); await settle(); assert.deepEqual(titles('taskList'), ['虚构过了的', '虚构远的']);
+  // 一次勾掉，也能撤回
+  snap = app.stored(); app.click('#addTask'); await settle(); assert.equal(app.window.document.activeElement.value, '新的截止之事'); assert.deepEqual(titles('taskList').slice(-1), ['新的截止之事']);
+  await press(far, 'cancel'); await visit(app, 'calendar'); await visit(app, 'items'); assert.ok(app.find(`#droppedList #item-${far}`));
+  await press(far, 'cancel'); assert.ok(app.find(`#taskList #item-${far}`), '没过日子的，恢复了直接回到原处');
+  assert.equal(app.find('#missedAllDone').hidden, true, '只剩一件，用不着一次勾掉');
+});
+
+test('旧墨里过了没勾的，可以一次勾掉，也能撤回', async t => {
+  let snap = createTimeSnapshot({ referenceTime: '2026-11-07T09:00:00+08:00' });
+  for (const day of ['2026-11-01', '2026-11-02', '2026-11-03']) snap = addPersonalTask(snap, { title: `虚构${day}`, day, slot: 'bu' });
+  const app = await boot(t, { now: '2026-11-07T09:00:00+08:00', initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(snap) } });
+  const counts = () => ['missedCount', 'doneCount', 'todoCount'].map(id => app.find(`#${id}`).textContent);
+  assert.deepEqual(counts(), ['3', '0', '0']);
+  app.click('#missedAllDone'); await settle(); assert.deepEqual(counts(), ['0', '3', '0']); assert.match(app.message(), /3 件都勾掉了/);
+  app.click('#appMessage .toast-action'); await settle(); assert.deepEqual(counts(), ['3', '0', '0']); assert.ok(app.stored().tasks.every(task => task.status === 'active'));
+});
+
 test('complete, cancel, delete and manual add on the items page', async t => {
   const app = await imported(t);
   const [first, second] = app.all('#taskList [data-item-id]').map(card => card.dataset.itemId);
@@ -682,7 +730,7 @@ test('timetable period lines that cannot be read are reported before sending', a
 test('the calendar marks conflicts on the tab and a click opens the matching item', async t => {
   const snapshot = addImported(createTimeSnapshot({ referenceTime: '2026-11-09T08:00:00+08:00' }), {
     events: [{ id: 'e1', title: '讲座', start_at: '2026-11-09T09:00:00+08:00', end_at: '2026-11-09T11:00:00+08:00', location: null, status: 'active', source_id: null, evidence: [], notes: [] }] });
-  const app = await boot(t, { initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(snapshot) } });
+  const app = await boot(t, { now: '2026-11-09T08:10:00+08:00', initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(snapshot) } });
   assert.equal(app.find('#conflictCount').textContent, '1');
   assert.match(app.find('#eventList').textContent, /叠墨：与他事相撞/);
   const card = app.find('#item-e1');
@@ -1256,7 +1304,7 @@ test('encrypted recovery code seals in-browser snapshot, survives clear, and res
 });
 
 test('日历 is one board: 案头 takes a 周志, 四时 takes a line for a part of a day, its menu gives it minutes, and the vault brings it all back', async t => {
-  const app = await imported(t);
+  const app = await imported(t, { now: '2026-11-02T09:00:00+08:00' });
   await visit(app, 'calendar');
   assert.ok(app.find('#calendarView .cal-week .cal-ridge'), 'the week\'s hills sit on the heads of its days');
   assert.equal(app.find('.scroll, .scroll-cover, .ov, [data-scroll-open]'), null, 'no cover, no scroll to unroll');
@@ -1680,7 +1728,7 @@ test('落笔 is everything with a time (约定 · 个人任务 · 截止之事 �
   snap = addPersonalTask(snap, { title: '整理读书笔记', day: '2026-12-01', slot: 'mu', estimate_minutes: null });
   snap = addPersonalTask(snap, { title: '写实验报告', day: '2026-12-01', slot: 'chen', estimate_minutes: 90 });
   const xieyi = { version: 1, goals: [{ id: 'g1', horizon: 'month', periodKey: '2026-12', title: '六级 550', done: false }], notes: [], logs: [], slots: {} };
-  const app = await boot(t, { initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(snap), 'sixu.xieyi.v1': JSON.stringify(xieyi) } });
+  const app = await boot(t, { now: '2026-11-30T09:10:00+08:00', initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(snap), 'sixu.xieyi.v1': JSON.stringify(xieyi) } });
   const workRoll = app.find('[data-roll="work"]');
   assert.ok(workRoll.querySelector('#eventList'), '突发 now sits inside the 落笔 roll');
   assert.match(workRoll.querySelector('#rollGloss-work').textContent, /突发事项/);

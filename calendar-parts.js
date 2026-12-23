@@ -6,7 +6,8 @@
  * 纯标记，不碰状态；同样的数据永远画出同样的山。
  */
 import { DAY, HOUR, beijingDay, clamp, dayStart, weekStartOf } from './life-core.js';
-import { lunarDate, solarTerm } from './almanac.js';
+import { festivalName, lunarDate, publicHoliday, solarTerm } from './almanac.js';
+import { wordMarkup } from './calendar.js';
 import { dayItems } from './day-plan.js';
 import { GOAL_HORIZONS, SLOTS, periodKeyFor, weekDayItems } from './xieyi-scroll.js';
 
@@ -20,13 +21,15 @@ const monthOf = ms => new Date(ms + OFFSET).getUTCMonth() + 1;
 const clock = ms => new Date(ms + OFFSET).toISOString().slice(11, 16);
 const hoursText = hours => (hours >= 10 ? String(Math.round(hours)) : String(Number(hours.toFixed(1))));
 
-/** 列头与月历格子里的那个小字：交节的日子写节气，初一写月份，其余写农历日。 */
+/** 列头与月历格子里的那个小字：过节写节名，交节的日子写节气，初一写月份，其余写农历日。放假、调休的日子再带一个「休」或「班」。 */
 export function dayWord(day) {
+  const { off = '', about = '' } = publicHoliday(day) || {};
   const term = solarTerm(day);
-  if (term.isToday) return { text: term.name, strong: true };
+  const name = festivalName(day) || (term.isToday ? term.name : '');
+  if (name) return { text: name, strong: true, off, about };
   const lunar = lunarDate(day);
-  if (!lunar) return null;
-  return { text: lunar.endsWith('初一') ? lunar.slice(0, -2) : lunar.slice(-2) };
+  if (!lunar) return off ? { text: '', off, about } : null;
+  return { off, about, text: lunar.endsWith('初一') ? lunar.slice(0, -2) : lunar.slice(-2) };
 }
 
 // ---- 活山水：七天就是七座山 --------------------------------------------------------------------------
@@ -141,7 +144,7 @@ export function quarterMarkup({ items, entriesOf, ledger = [], start, now, openI
   const days = WEEK.map((_, index) => start + index * DAY);
   const hour = ((now + OFFSET) % DAY) / HOUR;
   const state = index => (index === today ? ' is-today' : index < today ? ' is-past' : '');
-  const heads = days.map((day, index) => { const word = headNote(day); return `<div class="qt-head${state(index)}"><b>${dateOf(day)}</b><span>周${WEEK[index]}${word ? `<em${word.strong ? ' class="is-term"' : ''}>${esc(word.text)}</em>` : ''}</span></div>`; }).join('');
+  const heads = days.map((day, index) => { const word = headNote(day); return `<div class="qt-head${state(index)}"><b>${dateOf(day)}</b><span>周${WEEK[index]}${wordMarkup(word, 'text')}</span>${wordMarkup(word, 'mark')}</div>`; }).join('');
   const entries = days.map(day => entriesOf(day));
   const bands = SLOTS.map(slot => {
     const cells = days.map((day, index) => {
@@ -209,8 +212,8 @@ export function monthMarkup({ first, days, today }, { limit = 3 } = {}) {
       ...light.map(entry => `<li class="mo-light${entry.done ? ' is-done' : ''}" ${entry.done ? '' : `data-drag="${entry.fromTask ? 'task' : 'note'}:${esc(entry.id)}" data-drag-title="${esc(entry.title)}"`} title="${esc(entry.title)}">${esc(entry.title)}</li>`),
     ];
     const shown = rows.length > limit + 1 ? rows.slice(0, limit) : rows;
-    const about = [`${monthOf(day)}月${dateOf(day)}日`, classes.length && `${classes.length} 处底色`, events.length && `${events.length} 件安排`, dues.length && `${dues.length} 个截止`, light.length && `${light.length} 件当日事`].filter(Boolean).join('，');
-    return `<div class="mo-day${inside ? '' : ' is-out'}${day === today ? ' is-today' : day < today ? ' is-past' : ''}" data-drop-day="${beijingDay(day)}" style="--ink:${(inside ? clamp(hours / most) : 0).toFixed(2)}"><button type="button" class="mo-open" data-mo-day="${beijingDay(day)}" aria-label="${esc(about)}，打开这一周"><b>${dateOf(day)}</b>${word ? `<em${word.strong ? ' class="is-term"' : ''}>${esc(word.text)}</em>` : ''}</button>${shown.length ? `<ul>${shown.join('')}</ul>` : ''}${rows.length > shown.length ? `<small class="mo-rest">还有 ${rows.length - shown.length} 件</small>` : ''}${classes.length ? `<small class="mo-class">${classes.length} 节 · ${hoursText(classes.reduce((sum, item) => sum + (item.end - item.start) / HOUR, 0))} 小时</small>` : ''}</div>`;
+    const about = [`${monthOf(day)}月${dateOf(day)}日`, word?.about, classes.length && `${classes.length} 处底色`, events.length && `${events.length} 件安排`, dues.length && `${dues.length} 个截止`, light.length && `${light.length} 件当日事`].filter(Boolean).join('，');
+    return `<div class="mo-day${inside ? '' : ' is-out'}${word?.off === 'rest' ? ' is-rest' : ''}${day === today ? ' is-today' : day < today ? ' is-past' : ''}" data-drop-day="${beijingDay(day)}" style="--ink:${(inside ? clamp(hours / most) : 0).toFixed(2)}"><button type="button" class="mo-open" data-mo-day="${beijingDay(day)}" aria-label="${esc(about)}，打开这一周"><b>${dateOf(day)}</b>${wordMarkup(word)}</button>${shown.length ? `<ul>${shown.join('')}</ul>` : ''}${rows.length > shown.length ? `<small class="mo-rest">还有 ${rows.length - shown.length} 件</small>` : ''}${classes.length ? `<small class="mo-class">${classes.length} 节 · ${hoursText(classes.reduce((sum, item) => sum + (item.end - item.start) / HOUR, 0))} 小时</small>` : ''}</div>`;
   }).join('');
   const date = new Date(first + OFFSET);
   const busiest = days.filter(day => day.inside && day.hours > 0).sort((a, b) => b.hours - a.hours)[0];
@@ -236,7 +239,7 @@ export function weekStripMarkup({ now, days }) {
     const lead = dues[0] ? `交 ${dues[0].title}` : events[0] ? events[0].title : light[0]?.title || (classes ? `${classes} 节课` : '空着');
     const rest = dues.length + events.length + light.length - 1;
     const needle = day === today ? `<u style="top:${(clamp(((now - day) / HOUR - STRIP_FROM) / span) * 100).toFixed(2)}%"></u>` : '';
-    return `<li><a href="#/calendar" data-ws-day="${beijingDay(day)}" class="${day === today ? 'is-today' : day < today ? 'is-past' : ''}"${day === today ? ' aria-current="date"' : ''} aria-label="${name} ${dateOf(day)}日：${classes} 节课，${events.length} 件安排，${dues.length} 个截止，${light.length} 件当日事"><span class="ws-date"><small>${name}</small><b>${dateOf(day)}</b><em${word?.strong ? ' class="is-term"' : ''}>${esc(word?.text || '')}</em></span><span class="ws-bar" aria-hidden="true">${blocks}${needle}</span><span class="ws-lead${dues[0] ? ' is-due' : ''}">${esc(lead)}</span><span class="ws-rest">${rest > 0 ? `另 ${rest} 件` : ''}</span></a></li>`;
+    return `<li><a href="#/calendar" data-ws-day="${beijingDay(day)}" class="${day === today ? 'is-today' : day < today ? 'is-past' : ''}"${day === today ? ' aria-current="date"' : ''} aria-label="${name} ${dateOf(day)}日：${word?.about ? `${word.about}，` : ''}${classes} 节课，${events.length} 件安排，${dues.length} 个截止，${light.length} 件当日事"><span class="ws-date"><small>${name}</small><b>${dateOf(day)}</b>${wordMarkup(word)}</span><span class="ws-bar" aria-hidden="true">${blocks}${needle}</span><span class="ws-lead${dues[0] ? ' is-due' : ''}">${esc(lead)}</span><span class="ws-rest">${rest > 0 ? `另 ${rest} 件` : ''}</span></a></li>`;
   }).join('');
   return `<section class="ws" aria-labelledby="wsTitle"><header><h2 id="wsTitle">这七天</h2><a class="lf-link" href="#/calendar">打开日历</a></header><ol>${cells}</ol></section>`;
 }

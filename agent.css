@@ -573,6 +573,33 @@ html:not([data-current="home"]) body::after { content: ""; position: fixed; righ
 @media (hover: hover) and (pointer: fine) {
   .roll-face:hover::before { transform: scale(1.045); }
 }
+/* 旧墨：两卷下面窄窄一条，不与它们争；进去后每件一行 */
+.rolls:has(> .is-strip) .roll:not(.is-strip) .roll-face { min-height: max(440px, calc(100svh - 112px)); }
+.roll.is-strip { grid-column: 1 / -1; }
+.is-strip .roll-face { --layer-base: #e9e4d8; min-height: 112px; padding: 18px clamp(24px, 6vw, 116px); align-items: center; }
+.is-strip .roll-face::before { content: none; }
+.is-strip .roll-intro { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px 28px; width: 100%; }
+.is-strip .roll-name { font-size: clamp(1.8rem, 2.6vw, 2.4rem); }
+.is-strip .roll-gloss { font-size: clamp(1rem, 1.3vw, 1.15rem); letter-spacing: .04em; }
+.is-strip .roll-hint { margin-top: 0; }
+.item-group.is-past, .past-more { padding-inline: 0; border: 0; background: none; box-shadow: none; }
+.past-more { margin-top: 18px; border-top: 1px solid var(--line); }
+.past-more > summary { display: flex; align-items: center; gap: 10px; min-height: 52px; font: 600 1.05rem/1.5 var(--font-serif); cursor: pointer; }
+.past-more > summary::after { content: "展开"; margin-left: auto; color: var(--muted); font: 400 .86rem/1 var(--font-ui); }
+.past-more[open] > summary::after { content: "收起"; }
+#pastSection .item-list { gap: 0; }
+#pastSection .item-list > .item-card { padding: 10px 2px; border-radius: 0; border-bottom: 1px solid var(--line); background: none; box-shadow: none; opacity: 1; }
+#pastSection .item-card :is(.item-glyph, .pool-tier-badge, .item-state, .task-starter, .evidence) { display: none; }
+#pastSection .item-card .item-top { flex: 1 1 320px; grid-template-columns: auto minmax(0, 1fr); }
+#pastSection .item-card :is(.item-edit, .item-actions) { margin: 0; }
+@media (max-width: 1099px) { .rolls:has(> .is-strip) .roll:not(.is-strip) .roll-face { min-height: max(400px, calc(100svh - 170px)); } }
+@media (max-width: 760px) {
+  .rolls:has(> .is-strip) .roll:not(.is-strip) .roll-face { min-height: clamp(255px, 34svh, 340px); }
+  .is-strip .roll-face { padding: 18px clamp(24px, 7vw, 48px); }
+  .is-strip .roll-intro { grid-template-columns: minmax(0, 1fr) auto; }
+  .is-strip .roll-gloss, .is-strip .roll-summary { grid-column: 1; }
+  .is-strip .roll-hint { grid-column: 2; grid-row: 1 / 4; }
+}
 /* Unrolled: paper between a top rod and a bottom rod that travels down as the paper opens. */
 .roll-body { position: relative; padding: 34px clamp(16px, 3vw, 36px) 40px; background: var(--paper); box-shadow: inset 0 0 0 1px rgba(201, 154, 75, .3), 0 18px 40px rgba(29, 42, 56, .08); }
 .roll-body::before, .roll-body::after { content: ""; position: absolute; left: -12px; right: -12px; z-index: 2; height: 22px; border-radius: 6px; background: linear-gradient(90deg, transparent 2px, #c99042 2px 14px, transparent 14px calc(100% - 14px), #c99042 calc(100% - 14px) calc(100% - 2px), transparent calc(100% - 2px)), linear-gradient(90deg, transparent 40px, rgba(217, 162, 76, .75) 40px 43px, transparent 43px calc(100% - 43px), rgba(217, 162, 76, .75) calc(100% - 43px) calc(100% - 40px), transparent calc(100% - 40px)), var(--roller-y); box-shadow: 0 5px 10px rgba(120, 90, 40, .2); }
@@ -2719,7 +2746,7 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .gov-carried { margin-top: 10px; }
 .gov-carried > summary { cursor: pointer; color: var(--muted); font-size: .8125rem; }
 /* ==== UI .155 · 学业规划：铺纸「方案」整理数据，青云之志看进度 ============================================== */
-.roll[data-roll="plan"] { --layer-art: url("./assets/layer-entrances/plan.webp?v=2026.12.23.3"); }
+.roll[data-roll="plan"] { --layer-art: url("./assets/layer-entrances/plan.webp?v=2026.12.23.4"); }
 @media (min-width: 761px) {
   [data-page="time"] > .rolls:not([data-open]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   [data-page="time"] .roll-face { padding-inline: clamp(24px, 4.4vw, 84px); }

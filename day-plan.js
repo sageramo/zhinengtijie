@@ -54,6 +54,8 @@ export const isPinned = task => Boolean(task?.earliest_start_at && task.deadline
 export const ownDeadline = task => (task?.deadline_at && !isPinned(task) && !isRoughPersonalBounds(task) ? Date.parse(task.deadline_at) : null);
 /** 今天要做、没定几点的个人任务。 */
 export const looseTasks = (snapshot, day) => (snapshot?.tasks || []).filter(task => task.status === 'active' && isPersonal(task) && isRoughPersonalBounds(task) && Date.parse(task.earliest_start_at || task.deadline_at || '') < day + DAY && Date.parse(task.deadline_at || task.earliest_start_at || '') >= day);
+/** 七天以外、一年以内的截止：不催，但得看得见——大作业往往几周前就该开工。 */
+export const deadlinesLater = (snapshot, now) => deadlinesAhead(snapshot, now, 366).filter(task => task.due > now + 7 * DAY);
 export const deadlinesAhead = (snapshot, now, days = 7) => (snapshot?.tasks || []).filter(task => { const due = Date.parse(task.deadline_at || ''); return task.status === 'active' && due > now - 14 * DAY && due <= now + days * DAY && !(isPersonal(task) && isRoughPersonalBounds(task)); }).map(task => ({ ...task, due: Date.parse(task.deadline_at) })).sort((a, b) => a.due - b.due);
 
 /** 空闲：优先用日历的；没有就用作息范围减去已占的。作息没定时如实返回 null。 */
