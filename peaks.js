@@ -140,7 +140,7 @@ export function boardMarkup({ goals = [], tasks = null, logs = [], picked = '', 
 }
 
 // ---- 控制器 ----------------------------------------------------------------------------------------------
-/** host: { root(), xieyi(), commitXieyi(next), snapshot(), place(title, day, minutes) -> taskId, setTask(id, done), plan(goal), planning(), decompose(form), clearPlan(), adopt(goal, toCalendar), below(), tell } */
+/** host: { root(), xieyi(), commitXieyi(next), snapshot(), place(title, day, minutes) -> taskId, setTask(id, done), plan(goal), planning(), decompose(form), clearPlan(), adopt(goal, toCalendar), tell } */
 export function createPeaks(host) {
   let picked = ''; let seed = 'month'; let renaming = false; const covers = new Map(); let wired = false;
   const goals = () => host.xieyi().goals || [];
@@ -148,7 +148,7 @@ export function createPeaks(host) {
   const put = (node, html) => { if (node._html === html) return false; const field = node.contains(document.activeElement) && document.activeElement.matches('input:not([type="radio"]), select') ? document.activeElement : null; const keep = field && { form: field.form && [...field.form.attributes].find(attr => attr.name.startsWith('data-pk')), name: field.name, value: field.value }; node._html = html; node.innerHTML = html; if (keep?.form && keep.name) { const again = node.querySelector(`form[${keep.form.name}] [name="${keep.name}"]:not([type="radio"])`); if (again) { again.value = keep.value; again.focus({ preventScroll: true }); } } return true; };
   function render() {
     const root = host.root(); if (!root) return;
-    if (!root.querySelector('.pk-page')) { root.innerHTML = '<div class="pk-page"><section class="pk-hero" data-part="scene" aria-label="青云"></section><div data-part="board"></div><div data-part="below"></div></div>'; covers.clear(); }
+    if (!root.querySelector('.pk-page')) { root.innerHTML = '<div class="pk-page"><section class="pk-hero" data-part="scene" aria-label="青云"></section><div data-part="board"></div></div>'; covers.clear(); }
     wire(root);
     const now = Date.now(); const { now: here } = sortGoals(goals(), now); const tasks = taskMap();
     if (!here.some(goal => goal.id === picked)) picked = (here.find(goal => !goal.done && progressOf(goal, tasks).next) || here.find(goal => !goal.done) || here[0])?.id || '';
@@ -164,7 +164,6 @@ export function createPeaks(host) {
     }
     const goal = here.find(item => item.id === picked);
     put(part('board'), boardMarkup({ goals: goals(), tasks, logs: host.xieyi().logs, picked, seed, renaming, plan: goal ? host.plan(goal) : '', now }));
-    put(part('below'), host.below());
   }
   const save = next => host.commitXieyi(next);
   const split = value => { const [goalId, stepId, more] = String(value).split('|'); return { goalId, stepId, more, goal: goals().find(item => item.id === goalId), step: goals().find(item => item.id === goalId)?.steps.find(item => item.id === stepId) }; };

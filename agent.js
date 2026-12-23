@@ -1,5 +1,7 @@
 import { createAcademicPanel } from './academic-panel.js';
-import { aboutMarkup, answerMarkup } from './about-view.js';
+import { aboutMarkup } from './about-view.js';
+import { createPlanPage } from './plan-page.js';
+import { entryMarkup } from './plan-view.js';
 import { cnDay, countdown, createDaysPanel, dayList, daysOn, saveDay } from './days.js';
 import { examsAhead } from './exams.js';
 import { normalizeCard, shrinkAvatar } from './card.js';
@@ -735,11 +737,12 @@ const academicPanel = createAcademicPanel({
   confirm: message => window.confirm(message),
   login() { showEnter(); },
   go(where) {
-    if (where !== 'plan') return openBoard(where);
-    window.SixuRouter?.go('agent');
-    showPlan(true);
+    if (!['plan', 'audit'].includes(where)) return openBoard(where);
+    planPage.show(where === 'plan' ? 'manage' : 'audit');
+    window.SixuRouter?.go('courses');
   },
   render: () => renderAcademic(),
+  imported() { planPage.show('term'); planPage.open(); },
   download: downloadText,
   slots: Object.entries(SLOT_NAMES),
   tasks: {
@@ -762,24 +765,26 @@ const academicPanel = createAcademicPanel({
     },
   },
 });
-/** 只在学业数据、账号或服务变了时重画方案那一处：别的刷新不会打断正在填的表单。 */
+/** 培养方案单独一页（plan-page.js）。课表里眼下正在上的课，用来认出哪些在修。 */
+const planPage = createPlanPage({
+  root: () => $('planView'), panel: academicPanel, tell, paint,
+  classes: () => { const today = localDate(Date.now()); return snapshot.routines.filter(routine => routine.from <= today && (!routine.until || routine.until >= today)).map(routine => routine.title); },
+});
+/** 只在学业数据、账号或服务变了时重画方案那一页：别的刷新不会打断正在填的表单。没翻到那一页就先不画。 */
 function renderAcademic() {
-  $('academicPlan').innerHTML = academicPanel.planMarkup();
+  if (['courses', '', undefined].includes(document.documentElement.dataset.current)) planPage.render();
   renderAbout();
-  renderGoals();
 }
-/** 知己里整理方案的那一叠平时收着，查课用不着它。 */
-function showPlan(open) {
-  const box = $('academicPlan');
-  box.hidden = !open;
-  renderAbout();
-  if (open) { box.focus({ preventScroll: true }); box.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }); }
-}
+document.addEventListener('sixu:route', event => { if (event.detail === 'courses') planPage.open(); });
+document.addEventListener('click', event => planPage.onClick(event));
+document.addEventListener('input', event => planPage.onInput(event));
+document.addEventListener('keydown', event => planPage.onKeydown(event));
 document.addEventListener('click', event => academicPanel.onClick(event));
 document.addEventListener('submit', event => academicPanel.onSubmit(event));
 document.addEventListener('input', event => academicPanel.onInput(event));
 document.addEventListener('change', event => { void academicPanel.onChange(event); });
 window.addEventListener('storage', event => { if (academicPanel.onStorage(event)) renderAcademic(); });
+if (document.documentElement.dataset.current === 'courses') planPage.open();
 
 // ---- 草堂笔记（第三阶段）：笔记正文不经过这里；只有用户确认过的那一行，从 tasks.save 进既有的个人任务入口 ------------
 notebook = createNotebookPanel({
@@ -966,7 +971,7 @@ function renderGoals() {
     setTask: (id, done) => commit(updateTask(snapshot, id, { status: done ? 'completed' : 'active' })),
     plan: goal => liangliMarkup({ goal, decomposition: siceState.decomposition, simulation: siceState.simulation, loading: siceState.loading }),
     clearPlan() { siceState.decomposition = null; siceState.simulation = null; siceState.loading = siceState.loading === 'plan' ? '' : siceState.loading; },
-    decompose: decomposeGoal, adopt: adoptSteps, below: () => academicPanel.boardMarkup(),
+    decompose: decomposeGoal, adopt: adoptSteps,
   });
   peaks.render();
 }
@@ -4808,23 +4813,14 @@ function renderAbout() {
   if (cardUi?.editing && !cardUi.redraw && host.querySelector('[data-card-form]')) return; // 正写着名帖，后台刷新不来打断
   if (cardUi) delete cardUi.redraw;
   const open = name => Boolean(host.querySelector(name)?.open);
-  const asked = host.querySelector('[data-about-ask]')?.value || '';
   const html = aboutMarkup({
     card: xieyiState.card, account: authSession?.user?.display_name || '', cardUi,
-    profile: userProfile, rhythm: currentRhythm(), focus: focusSettings, windows: snapshot.daily_window, academic: academicPanel.overview(),
-    profileOpen: open('.sc-profile'), rhythmOpen: open('.sc-rhythm-edit'), planOpen: !$('academicPlan').hidden,
+    profile: userProfile, rhythm: currentRhythm(), focus: focusSettings, windows: snapshot.daily_window, plan: entryMarkup(planPage.model(), planPage.error()),
+    profileOpen: open('.sc-profile'), rhythmOpen: open('.sc-rhythm-edit'),
   });
   if (html === aboutHtml && host.firstElementChild) return;
   aboutHtml = html;
   paint(host, html);
-  const box = host.querySelector('[data-about-ask]');
-  if (box && asked) { box.value = asked; answerAbout(asked); }
-}
-function answerAbout(query) {
-  const box = $('siceAbout').querySelector('[data-about-answer]'); if (!box) return;
-  const { plan, attempts, substitutions } = academicPanel.overview();
-  box.innerHTML = answerMarkup(plan, attempts, substitutions, query);
-  box.closest('.ab-plan').classList.toggle('is-asked', Boolean(String(query).trim()));
 }
 
 // ---- 提醒：日历订阅地址与推送设置（后端 /api/v3/reach + Web Push）--------------------------------------
@@ -5212,7 +5208,6 @@ $('siceView')?.addEventListener('change', event => {
   const toggle = event.target.closest('[data-reach-toggle]');
   if (toggle) saveReach({ [toggle.dataset.reachToggle]: toggle.checked }, 'toggle', '');
 });
-$('siceView')?.addEventListener('input', event => { if (event.target.matches('[data-about-ask]')) answerAbout(event.target.value); });
 /** 名帖表单里现在写着的（还没收好）；换头像要重画表单，别把刚写的字冲掉。 */
 function cardDraft() {
   const form = $('siceAbout').querySelector('[data-card-form]'); if (!form) return { ...xieyiState.card };
@@ -5236,14 +5231,6 @@ $('siceView')?.addEventListener('submit', event => {
   tell('名帖收好了。');
 });
 $('siceView')?.addEventListener('click', async event => {
-  const word = event.target.closest('[data-about-word]');
-  if (word) { // 再点一次就收回去
-    const box = $('siceAbout').querySelector('[data-about-ask]');
-    box.value = box.value === word.dataset.aboutWord ? '' : word.dataset.aboutWord;
-    answerAbout(box.value);
-    return;
-  }
-  if (event.target.closest('[data-about-plan]')) { showPlan($('academicPlan').hidden); return; }
   if (event.target.closest('[data-card-edit]')) { cardUi = { editing: true, draft: { ...xieyiState.card } }; renderAbout(); $('siceAbout').querySelector('.nc [name="name"]')?.focus(); return; }
   if (event.target.closest('[data-card-cancel]')) { cardUi = undefined; renderAbout(); $('siceAbout').querySelector('.nc-edit')?.focus(); return; }
   if (event.target.closest('[data-card-pick]')) { $('siceAbout').querySelector('[data-card-file]')?.click(); return; }

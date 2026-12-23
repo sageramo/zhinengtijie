@@ -3,6 +3,7 @@
  * 每次改动都从存储里重读再写，两个标签页交替编辑不会互相覆盖整份。读不懂的内容原样留着，不当成空白覆盖掉。
  */
 import { designate, designated, groupsForAttempt, groupsForSubstitution, newId, normalizeAttempt, normalizePlan, normalizeSubstitution, planKey, sameAttempt, validCredits, validMinimum } from './academic-import.js';
+import { choiceSets } from './plan-core.js';
 
 export const ACADEMIC_KEY_PREFIX = 'sixu.academic.v1:';
 export const GUEST_SCOPE = 'guest';
@@ -21,7 +22,8 @@ function normalizeState(raw) {
     const plan = normalizePlan(entry?.plan);
     if (!plan.id || !plan.version || plans.some(item => planKey(item.plan) === planKey(plan))) continue;
     const result = entry.result && typeof entry.result.fingerprint === 'string' && entry.result.response ? entry.result : null;
-    plans.push({ plan, result });
+    const picks = (Array.isArray(entry.picks) ? entry.picks : []).filter(id => plan.groups.some(group => group.id === id && group.exclusive_group_ids?.length));
+    plans.push({ plan, result, ...(picks.length ? { picks } : {}) });
   }
   const active = plans.some(entry => planKey(entry.plan) === raw.active) ? raw.active : planKey(plans[0]?.plan);
   return { schema: 1, active, plans, attempts: (Array.isArray(raw.attempts) ? raw.attempts : []).map(normalizeAttempt).filter(item => item.status),
@@ -68,6 +70,8 @@ export function createAcademicStore({ storage, scope }) {
 // ---- 手动编辑：都是 state => state，交给 update 执行 -----------------------------------------------
 export const activePlan = state => state.plans.find(entry => planKey(entry.plan) === state.active)?.plan || null;
 export const activeResult = state => state.plans.find(entry => planKey(entry.plan) === state.active)?.result || null;
+/** 几选一里选定的课组编号，跟着这份方案走。 */
+export const activePicks = state => state.plans.find(entry => planKey(entry.plan) === state.active)?.picks || [];
 const editPlan = (state, change) => ({ ...state, plans: state.plans.map(entry => (planKey(entry.plan) === state.active ? { ...entry, plan: change(entry.plan) } : entry)) });
 
 export function savePlan(state, { label, version, isNew }) {
@@ -75,7 +79,7 @@ export function savePlan(state, { label, version, isNew }) {
   const current = isNew ? null : activePlan(state);
   const plan = normalizePlan({ ...(current || { id: newId('plan'), source: 'manual' }), label, version });
   if (state.plans.some(entry => entry.plan !== current && entry.plan.label === plan.label && entry.plan.version === plan.version)) throw new Error('已经有一份同名同版本的方案了。');
-  const plans = current ? state.plans.map(entry => (entry.plan === current ? { plan, result: null } : entry)) : [...state.plans, { plan, result: null }];
+  const plans = current ? state.plans.map(entry => (entry.plan === current ? { ...entry, plan, result: null } : entry)) : [...state.plans, { plan, result: null }];
   // 改版本号不能让为这份方案做过的归组决定失效。
   const follow = item => (current && item.plan_groups ? { ...item, plan_groups: item.plan_groups.map(entry => (entry.plan_id === current.id && entry.plan_version === current.version ? { ...entry, plan_version: plan.version } : entry)) } : item);
   return { ...state, plans, active: planKey(plan), attempts: state.attempts.map(follow), substitutions: state.substitutions.map(follow) };
@@ -135,6 +139,25 @@ export function saveAttempt(state, fields) {
   if (state.attempts.some(item => item.id !== attempt.id && sameAttempt(item, attempt))) throw new Error('已经有一条一样的修读记录了。');
   const exists = state.attempts.some(item => item.id === attempt.id);
   return { ...state, attempts: exists ? state.attempts.map(item => (item.id === attempt.id ? attempt : item)) : [...state.attempts, attempt] };
+}
+/** 几选一：选定一组，同一处选择里的别组就不选；再点一次同一组是取消。 */
+export function pickGroup(state, groupId) {
+  const set = choiceSets(activePlan(state)).find(groups => groups.some(group => group.id === groupId));
+  if (!set) throw new Error('这一组已经不在方案里了，请刷新再试。');
+  const held = activePicks(state); const picks = [...held.filter(id => !set.some(group => group.id === id)), ...(held.includes(groupId) ? [] : [groupId])];
+  return { ...state, plans: state.plans.map(entry => (planKey(entry.plan) === state.active ? { ...entry, picks } : entry)) };
+}
+const RANK = { passed: 0, in_progress: 1, failed: 2, withdrawn: 3 };
+/**
+ * 点一门课：记成过了、在修、没过；status 为空是取消。只动最能说明现状的那一条，重修以前的旧记录留着。
+ * 没过之后又修，是另一个学期的事，另记一条；同一学期里改口，就改原来那条。
+ */
+export function markCourse(state, courseId, status, term) {
+  const top = state.attempts.filter(item => item.course_id === courseId).sort((a, b) => RANK[a.status] - RANK[b.status])[0];
+  if (!status) return top ? removeAttempt(state, top.id) : state;
+  if (top?.status === status) return state;
+  if (top && (RANK[top.status] < 2 || top.term === term)) return { ...state, attempts: state.attempts.map(item => (item === top ? { ...item, status } : item)) };
+  return { ...state, attempts: [...state.attempts, normalizeAttempt({ course_id: courseId, term, status })] };
 }
 export const removeAttempt = (state, id) => ({ ...state, attempts: state.attempts.filter(item => item.id !== id) });
 /** 归组和方案对不上时，用户改选或取消（groupId 为空）。只记在当前方案名下。 */

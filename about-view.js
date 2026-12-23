@@ -1,90 +1,11 @@
 /**
- * 知己顶上的「关于你」（v4.3）：记住的习惯与偏好、一天的作息、培养方案查询，合在一处。
- * 只产出 HTML 与查询结果，不碰存储。查课只看本机已有的方案与修读记录，差几学分、够不够毕业仍以服务核算为准。
+ * 知己顶上的「关于你」（v4.3）：记住的习惯与偏好、一天的作息，和去培养方案那一页的入口。只产出 HTML，不碰存储。
  */
-import { STATUS_LABEL } from './academic-import.js';
-import { GROUP_STATES } from './academic-progress.js';
 import { cardMarkup, emptyCard } from './card.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const minutes = clock => { const [hour, minute] = String(clock).split(':').map(Number); return hour * 60 + minute; };
 const SLOTS = { chen: '上午', wu: '中午', bu: '下午', mu: '晚上' };
-
-// ---- 培养方案：每门课现在怎样 ----------------------------------------------------------------------------
-const RANK = { passed: 0, in_progress: 1, failed: 2, withdrawn: 3 };
-/** 方案里的每门课连上它的修读记录；方案外修过的也列出来，标明不在方案里。 */
-export function courseRecords(plan, attempts = [], substitutions = []) {
-  const courses = plan?.courses || []; const known = new Set(courses.map(course => course.id));
-  const own = id => attempts.filter(item => item.course_id === id || item.substitute_for === id).sort((a, b) => RANK[a.status] - RANK[b.status]);
-  const inPlan = courses.map(course => {
-    const records = own(course.id); const stand = substitutions.find(item => item.to_course_id === course.id && item.status !== 'rejected');
-    return { id: course.id, title: course.title, credits: course.credits, term: course.term || '', groups: plan.groups.filter(group => group.course_ids.includes(course.id)).map(group => ({ label: group.label, required: group.kind === 'all' })), records, status: records[0]?.status || 'none', substituted: Boolean(stand), inPlan: true };
-  });
-  const seen = new Map();
-  for (const item of attempts) {
-    if (item.course_id ? known.has(item.course_id) : false) continue;
-    const key = item.course_id || item.title; if (!key) continue;
-    const held = seen.get(key) || { id: item.course_id || '', title: item.title || item.course_id, credits: item.credits || '', term: '', groups: [], records: [], status: 'none', substituted: false, inPlan: false };
-    held.records.push(item); held.records.sort((a, b) => RANK[a.status] - RANK[b.status]); held.status = held.records[0].status; seen.set(key, held);
-  }
-  return [...inPlan, ...seen.values()];
-}
-const KINDS = [
-  { test: /还缺|没修|未修|还差|剩下|还没上/, title: '还没有修读记录的课', pick: course => course.inPlan && course.status === 'none' && !course.substituted, required: true },
-  { test: /没过|未通过|挂科|重修|不及格/, title: '没通过、还没补上的课', pick: course => course.status === 'failed' },
-  { test: /在修|这学期|本学期|正在上/, title: '正在修的课', pick: course => course.status === 'in_progress' },
-  { test: /修过|已通过|过了的|修完/, title: '已经通过的课', pick: course => course.status === 'passed' },
-];
-const TAIL = /(这门课|的?学分|几学分|多少学分|过了没有?|过了吗|修过吗|修了吗|修过没有?|什么时候上|哪个?学期上?|是必修吗|要修吗|必须修吗|吗|呢|[?？。\s])+$/;
-/** 查一句：课名、课程号、课程组名，或者“还缺什么”“在修什么”。查不到就照实说。 */
-export function lookUp(plan, attempts, substitutions, query, limit = 12) {
-  const asked = String(query || '').trim(); if (!asked) return null;
-  const all = courseRecords(plan, attempts, substitutions); const word = asked.replace(TAIL, '').trim().toLowerCase() || asked.toLowerCase();
-  const cut = (title, list) => ({ title, total: list.length, courses: list.slice(0, limit) });
-  const byName = all.filter(course => course.title.toLowerCase().includes(word) || course.id.toLowerCase().includes(word))
-    .sort((a, b) => (b.title.toLowerCase() === word) - (a.title.toLowerCase() === word) || b.title.toLowerCase().startsWith(word) - a.title.toLowerCase().startsWith(word) || b.inPlan - a.inPlan);
-  if (byName.length) return cut('', byName);
-  const group = plan?.groups.find(item => item.label.toLowerCase() === word) || plan?.groups.find(item => item.label.toLowerCase().includes(word));
-  if (group) return cut(group.label, all.filter(course => group.course_ids.includes(course.id)).sort((a, b) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9)));
-  const kind = KINDS.find(item => item.test.test(asked));
-  if (kind) { const list = all.filter(kind.pick); return cut(kind.title, kind.required ? list.sort((a, b) => b.groups.some(item => item.required) - a.groups.some(item => item.required) || a.term.localeCompare(b.term)) : list); }
-  return { title: '', total: 0, courses: [] };
-}
-const STATE = { ...STATUS_LABEL, none: '没有记录' };
-const courseMarkup = course => {
-  const latest = course.records[0];
-  const where = course.groups.length ? course.groups.map(group => esc(group.label)).join('、') : course.inPlan ? '没归到课程组' : '不在这份方案里';
-  return `<li><span><b>${esc(course.title)}</b><small>${[course.credits && `${esc(course.credits)} 学分`, where, latest ? `${esc(latest.term)} ${STATUS_LABEL[latest.status]}` : course.term && `建议 ${esc(course.term)}`].filter(Boolean).join(' · ')}${course.substituted ? ' · 有替代声明' : ''}</small></span><em class="ab-state is-${course.status}">${STATE[course.status]}</em></li>`;
-};
-export function answerMarkup(plan, attempts, substitutions, query) {
-  const found = lookUp(plan, attempts, substitutions, query);
-  if (!found) return '';
-  if (!found.total) return `<p class="ab-none">${found.title ? `${esc(found.title)}：一门也没有。` : `方案和修读记录里没有「${esc(String(query).trim())}」。换个简称，或者打课程号试试。`}</p>`;
-  return `${found.title ? `<p class="ab-found">${esc(found.title)}，${found.total} 门</p>` : ''}<ul class="ab-courses">${found.courses.map(courseMarkup).join('')}</ul>${found.total > found.courses.length ? `<p class="ab-none">还有 ${found.total - found.courses.length} 门，打具体一点就能找到。</p>` : ''}`;
-}
-/** 每个课程组一行：服务核算过就写它的结论，没核算过只数记录，不替学校下结论。 */
-export function groupRows(plan, attempts, substitutions, result = null) {
-  const all = new Map(courseRecords(plan, attempts, substitutions).filter(course => course.inPlan).map(course => [course.id, course]));
-  return (plan?.groups || []).map(group => {
-    const courses = group.course_ids.map(id => all.get(id)).filter(Boolean); const passed = courses.filter(course => course.status === 'passed').length; const doing = courses.filter(course => course.status === 'in_progress').length;
-    const verdict = result?.groups.find(item => item.id === group.id) || null;
-    const aim = group.kind === 'choose' ? Number(group.min_courses) || courses.length : courses.length;
-    const gap = verdict && (verdict.missing_courses !== null ? `还缺 ${verdict.missing_courses} 门` : verdict.missing_credits !== null ? `还缺 ${verdict.missing_credits} 学分` : '');
-    const text = verdict ? (verdict.state === 'gap' && gap ? gap : GROUP_STATES[verdict.state]) : `${group.kind === 'credits' ? `要修满 ${group.min_credits} 学分` : group.kind === 'choose' ? `要选 ${aim} 门` : `共 ${courses.length} 门`}，过了 ${passed} 门${doing ? `，在修 ${doing} 门` : ''}`;
-    return { id: group.id, label: group.label, text, state: verdict?.state || 'none', passed: aim ? Math.min(1, passed / aim) : 0, doing: aim ? Math.min(1, (passed + doing) / aim) : 0, sized: group.kind !== 'credits' };
-  });
-}
-function planColumn({ plan, attempts = [], substitutions = [], result = null, stale = false, error = '' } = {}, planOpen) {
-  const manage = text => `<button type="button" class="ab-link" data-about-plan aria-expanded="${planOpen}" aria-controls="academicPlan">${planOpen ? '收起方案' : text}</button>`;
-  if (error) return `<p class="ab-none">${esc(error)}</p>${manage('打开方案')}`;
-  if (!plan) return `<p class="ab-none">放进来以后，就能直接问它：某门课过没过、属于哪一组、还缺什么。</p>${manage('放进培养方案')}`;
-  const rows = groupRows(plan, attempts, substitutions, result);
-  return `<div class="ab-ask"><label class="sr-only" for="aboutAsk">查一门课</label><input id="aboutAsk" type="search" data-about-ask maxlength="60" autocomplete="off" placeholder="查一门课，或者问还缺什么"></div>
-    <div class="ab-chips">${['还缺什么', '在修什么', '没过的'].map(word => `<button type="button" data-about-word="${word}">${word}</button>`).join('')}</div>
-    <div class="ab-answer" data-about-answer aria-live="polite"></div>
-    <ul class="ab-groups">${rows.map(row => `<li class="is-${row.state}"><button type="button" data-about-word="${esc(row.label)}"><b>${esc(row.label)}</b><small>${esc(row.text)}</small>${row.sized ? `<i style="--p:${row.passed.toFixed(3)};--d:${row.doing.toFixed(3)}" aria-hidden="true"></i>` : ''}</button></li>`).join('')}</ul>
-    <p class="ab-foot"><span>${result ? '按上次核算的结论写。' : stale ? '记录改过，上次的结论不算数了。' : '这里只数记录，不判断够不够毕业。'}<a class="ab-link" href="#/goals" data-ac-goto="xingyun">${result ? '看明细' : '去青云核算'}</a></span>${manage('管理方案与修读记录')}</p>`;
-}
 
 // ---- 作息：一天的墨条 -----------------------------------------------------------------------------------
 const span = (from, to, kind, name) => `<i class="is-${kind}" style="--from:${(minutes(from) / 14.4).toFixed(2)}%;--to:${(100 - minutes(to) / 14.4).toFixed(2)}%" title="${esc(`${name} ${from}–${to}`)}"></i>`;
@@ -140,12 +61,12 @@ function memoryColumn({ profile, profileOpen }) {
       </div><div class="sc-form-foot"><button type="submit" class="primary-button">保存</button></div></form></details>`;
 }
 
-export function aboutMarkup({ card = emptyCard(), account = '', cardUi = {}, now = Date.now(), profile, rhythm, focus, windows, academic, profileOpen = false, rhythmOpen = false, planOpen = false }) {
+export function aboutMarkup({ card = emptyCard(), account = '', cardUi = {}, now = Date.now(), profile, rhythm, focus, windows, plan = '', profileOpen = false, rhythmOpen = false }) {
   return `<section class="ab" ${cardUi.editing ? 'aria-label="名帖"' : 'aria-labelledby="aboutTitle"'}>
     <header>${cardMarkup({ card, profile, account, now, ...cardUi })}</header>
     <div class="ab-cols">
       <section class="ab-col sc-memory" aria-labelledby="aboutMemory"><h3 id="aboutMemory">习惯与偏好</h3>${memoryColumn({ profile, profileOpen })}</section>
       <section class="ab-col sc-rhythm" aria-labelledby="aboutRhythm"><h3 id="aboutRhythm">作息</h3>${rhythmColumn({ profile, rhythm, focus, windows, rhythmOpen })}</section>
-      <section class="ab-col ab-plan" aria-labelledby="aboutPlan"><h3 id="aboutPlan">培养方案</h3>${planColumn(academic, planOpen)}</section>
+      <section class="ab-col ab-plan" aria-labelledby="aboutPlan"><h3 id="aboutPlan">培养方案</h3>${plan}</section>
     </div></section>`;
 }

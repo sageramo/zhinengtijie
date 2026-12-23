@@ -2,9 +2,10 @@
  * 学业功能的控制器（第二阶段）：接住两处界面的点击与表单，调导入 / 存储 / 核算模块，再让页面重画。
  * 写日程只走 deps.tasks（既有任务入口）；这里没有第二条云端写入通道。
  */
-import { applyDraft, checkDraft, groupConflicts, exportAcademic, academicTemplate, parseAcademicText, planKey, summaryText } from './academic-import.js';
-import { GUEST_SCOPE, academicScope, activePlan, activeResult, assignGroup, createAcademicStore, isEmptyAcademic, removeAttempt, removeCourse, removeGroup, removePlan, removeSubstitution, saveAttempt, saveCourse, saveGroup, savePlan } from './academic-store.js';
+import { applyDraft, checkDraft, compareTerms, groupConflicts, exportAcademic, academicTemplate, parseAcademicText, planKey, summaryText } from './academic-import.js';
+import { GUEST_SCOPE, academicScope, activePicks, activePlan, activeResult, assignGroup, createAcademicStore, isEmptyAcademic, markCourse, pickGroup, removeAttempt, removeCourse, removeGroup, removePlan, removeSubstitution, saveAttempt, saveCourse, saveGroup, savePlan } from './academic-store.js';
 import { blockedBy, buildRequest, courseStates, createAcademicProgress, fingerprint, leftOut } from './academic-progress.js';
+import { readTerm, settlePlan, termNow } from './plan-core.js';
 import { academicBoardMarkup, academicPlanMarkup, draftMarkup, PLAN_COMMAND } from './academic-view.js';
 
 export const ACADEMIC_TASK_PREFIX = 't-acad-';
@@ -38,7 +39,7 @@ function keepFocus(paint) {
   [...doc.querySelectorAll('[data-ac]')].find(el => el.dataset.ac === ac && (el.dataset.id || '') === id && (el.dataset.group || '') === group)?.focus({ preventScroll: true });
 }
 
-export function createAcademicPanel({ storage, session, base, request, ensureHealth, tell, confirm, login, go, render: paint, download, tasks, slots, now = () => Date.now() }) {
+export function createAcademicPanel({ storage, session, base, request, ensureHealth, tell, confirm, login, go, render: paint, download, tasks, slots, imported = () => {}, now = () => Date.now() }) {
   const render = () => keepFocus(paint);
   const scope = () => academicScope(session());
   const store = createAcademicStore({ storage, scope });
@@ -57,10 +58,10 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
   }
   const current = () => {
     const { state } = load();
-    const plan = activePlan(state);
+    const { plan, sets } = settlePlan(activePlan(state), activePicks(state), state.attempts); // 几选一里没选的几组不参与，也不发送
     const payload = plan ? buildRequest(plan, state.attempts, state.substitutions) : null;
     const blocks = plan ? blockedBy(plan, state.attempts, state.substitutions) : [];
-    return { state, plan, payload, blocks, mark: payload && !blocks.length ? `${RULES}-${fingerprint(payload)}` : '' }; // 不能核算时，旧结果也不算数
+    return { state, plan, sets, payload, blocks, mark: payload && !blocks.length ? `${RULES}-${fingerprint(payload)}` : '' }; // 不能核算时，旧结果也不算数
   };
   const progress = createAcademicProgress({
     ensureHealth, request,
@@ -153,7 +154,7 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
     const { state } = load();
     const link = state.actions.find(entry => entry.task_id === taskId);
     if (link && state.active === planKey({ id: link.plan_id, version: link.plan_version })) { ui.openGroup = link.group_id; ui.view = 'group'; }
-    go('xingyun');
+    go('audit');
     focus('#acTrace');
   }
   const focus = selector => setTimeout(() => { const el = globalThis.document?.querySelector(selector); el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'nearest' }); }, 0);
@@ -256,6 +257,7 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
       const done = change(state => { const applied = applyDraft(state, ui.draft); summary = applied.summary; return applied.state; });
       if (!done) return; // 没存下：预览还在，可以再试
       ui = { ...ui, draft: null, importOpen: false, importText: '', openGroup: '' };
+      if (summary.plan) imported();
       render();
       tell(`已导入：${summaryText(summary)}。`);
     },
@@ -339,14 +341,23 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
       const plan = activePlan(load().state);
       return (plan?.courses || []).map(course => ({ planId: plan.id, version: plan.version, courseId: course.id, title: course.title }));
     },
-    /** 知己「关于你」里查课用：方案、修读记录，和还算数的那次核算结论。 */
+    /** 点一门或一批课。方案排的学期还没到，就记在这个学期；返回撤销用的函数，没存下返回 null。 */
+    mark(ids, status) {
+      sync();
+      const { state, plan } = current(); const today = termNow(now()); const before = state.attempts;
+      const termOf = id => { const at = plan?.courses.find(course => course.id === id)?.term || ''; if (!readTerm(at)) return at || today; return status === 'in_progress' || compareTerms(at, today) > 0 ? today : at; };
+      const done = change(held => ids.reduce((next, id) => markCourse(next, id, status, termOf(id)), held));
+      return done ? () => change(held => ({ ...held, attempts: before }), '已撤销。') : null;
+    },
+    pick(groupId) { sync(); return change(state => pickGroup(state, groupId)); },
+    /** 培养方案页与知己用：选定后的方案、修读记录，和还算数的那次核算结论。 */
     overview() {
       sync();
       const { error: broken } = load();
-      const { state, plan, mark } = current();
+      const { state, plan, sets, mark } = current();
       const entry = activeResult(state);
       const fresh = Boolean(entry && mark && entry.fingerprint === mark);
-      return { plan, attempts: state.attempts, substitutions: state.substitutions, result: fresh ? entry.response : null, stale: Boolean(entry) && !fresh, error: broken || '' };
+      return { owner: scope(), plan, sets, attempts: state.attempts, substitutions: state.substitutions, result: fresh ? entry.response : null, stale: Boolean(entry) && !fresh, error: broken || '' };
     },
   };
 }

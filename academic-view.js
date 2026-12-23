@@ -1,4 +1,4 @@
-/** 学业的两处界面：知己「关于你」下面的方案（整理数据），青云里的「学业进度」（看缺口、加行动）。只产出 HTML。 */
+/** 培养方案页的后两栏：「整理方案」（导入、更正数据）与「核算」（看缺口、加行动）。只产出 HTML。 */
 import { DRAFT_KIND_LABEL, KIND_LABEL, STATUS_LABEL, SUBSTITUTION_LABEL, compareTerms, designated, groupsForAttempt, planKey } from './academic-import.js';
 import { GROUP_STATES, termColumns } from './academic-progress.js';
 
@@ -8,7 +8,7 @@ const COURSE_STATE = { passed: '已通过', in_progress: '在修', missing: '仍
 export const ruleText = group => ({ all: '列出的课全部要过', choose: `至少选 ${group.min_courses} 门`, credits: `至少修满 ${group.min_credits} 学分`, exclusive_branch: '几个方向只能选一个，待人工核对', manual_rule: '规则没有认出来，待人工核对' })[group.kind] + (group.rule_text ? `；另有待核规则：${group.rule_text}` : '');
 const planName = plan => `${plan.label} · ${plan.version}`;
 
-// ---- 知己 · 方案 ---------------------------------------------------------------------------------
+// ---- 培养方案 · 整理 ------------------------------------------------------------------------------
 const planForm = (plan, isNew) => `<form class="ac-form" data-ac-form="plan" data-new="${isNew}">
   <label>方案名称<input name="label" maxlength="80" required value="${esc(isNew ? '' : plan.label)}" placeholder="例如：传播学专业培养方案"></label>
   <label>版本<input name="version" maxlength="40" required value="${esc(isNew ? '' : plan.version)}" placeholder="例如：2024 级"></label>
@@ -98,7 +98,7 @@ const planGuide = `<div class="ac-guide"><h3>怎么把培养方案放进来</h3>
     <p class="ac-muted">没装过学校同步助手，或者不在这台电脑上：可以<button type="button" class="text-button" data-ac="new-plan">自己一组一组填</button>，也可以<button type="button" class="text-button" data-ac="template">下载空白样板</button>填好再选进来。</p></div>`;
 
 export function academicPlanMarkup({ state, plan, conflicts = [], error, owner, guestWaiting, ui, draftHtml, left }) {
-  const head = `<section class="ac-panel"><header class="ac-head"><div><h2>方案 <span class="layer-gloss">培养方案与修读记录</span></h2><p class="ac-muted">这里放学校的要求和你的修读情况；缺什么，去青云看。</p></div><button type="button" class="text-button" data-about-plan>收起</button></header>
+  const head = `<section class="ac-panel"><header class="ac-head"><div><h3>方案与修读记录</h3><p class="ac-muted">学校的要求和你的修读情况都在这里改。</p></div></header>
     <p class="ac-local"><b>只存在这台设备 · 暂不同步</b><span>${esc(owner)}。换账号看到的是各自的一份；不随清单备份和恢复码带走，请单独导出。</span></p>`;
   if (error) return `${head}<p class="ac-issue is-error">${esc(error)}</p><div class="ac-bar"><button type="button" data-ac="export-raw">导出原始内容</button><button type="button" class="danger-text" data-ac="delete-all">删除重来</button></div></section>`;
   if (draftHtml) return `${head}</section>${draftHtml}`;
@@ -111,7 +111,7 @@ export function academicPlanMarkup({ state, plan, conflicts = [], error, owner, 
     ${guestWaiting ? '<p class="ac-note">这台设备上有未登录时整理的学业内容。<button type="button" class="text-button" data-ac="adopt-guest">搬到当前账号</button></p>' : ''}
     ${state.plans.length > 1 ? `<div class="ac-plans" role="group" aria-label="切换方案">${state.plans.map(entry => `<button type="button" data-ac="switch-plan" data-id="${esc(planKey(entry.plan))}" aria-pressed="${planKey(entry.plan) === state.active}">${esc(planName(entry.plan))}</button>`).join('')}</div>` : ''}
     ${form?.type === 'plan' ? planForm(plan, form.isNew) : plan ? `<div class="ac-current"><div><strong>${esc(plan.label)}</strong><small>版本 ${esc(plan.version)} · ${plan.groups.length} 个课程组 · ${plan.courses.length} 门课</small></div><span class="ac-ops"><button type="button" class="text-button" data-ac="edit-plan">改名或版本</button><button type="button" class="text-button is-danger" data-ac="delete-plan">删除方案</button></span></div>` : planGuide}
-    <div class="ac-bar">${plan ? '<button type="button" data-ac="pick-file">再选一个文件</button><button type="button" data-ac="new-plan">手动新建方案</button>' : ''}<button type="button" data-ac="toggle-import" aria-expanded="${Boolean(ui.importOpen)}">粘贴内容</button><input type="file" data-ac-file accept=".json,application/json" hidden>${plan || state.attempts.length ? '<button type="button" data-ac="export">导出一份</button>' : ''}${plan ? '<a class="primary-button button-link" href="#/calendar" data-ac-goto="xingyun">去青云看进度</a>' : ''}</div>
+    <div class="ac-bar">${plan ? '<button type="button" data-ac="pick-file">再选一个文件</button><button type="button" data-ac="new-plan">手动新建方案</button>' : ''}<button type="button" data-ac="toggle-import" aria-expanded="${Boolean(ui.importOpen)}">粘贴内容</button><input type="file" data-ac-file accept=".json,application/json" hidden>${plan || state.attempts.length ? '<button type="button" data-ac="export">导出一份</button>' : ''}${plan ? '<a class="primary-button button-link" href="#/calendar" data-ac-goto="audit">去核算</a>' : ''}</div>
     ${ui.importError ? `<p class="ac-issue is-error" role="alert">${esc(ui.importError)}</p>` : ''}
     ${ui.importOpen ? `<div class="ac-import"><label for="acImportText">把文件里的内容整段粘贴进来</label><textarea id="acImportText" rows="5" data-ac-import spellcheck="false" placeholder='{"schema_version": 1, "plan": …}'>${esc(ui.importText)}</textarea>
       <p class="ac-muted">认得三种：同步助手取的、司序导出的、照样板填好的。只在这台设备上读，不上传。成绩单 PDF 和截图目前读不了。</p>
@@ -142,16 +142,7 @@ function readableMessage(message, plan, attempts) {
   });
 }
 
-// ---- 青云 · 学业进度 -------------------------------------------------------------------------
-const PEAKS = ['M0 84 C10 76 16 54 27 43 C33 37 37 22 44 19 C51 17 55 34 62 41 C70 49 82 74 100 84 Z', 'M0 84 C12 72 20 64 30 47 C36 36 45 31 52 22 C59 14 64 33 72 45 C80 57 88 76 100 84 Z', 'M0 84 C9 78 19 61 29 53 C38 46 43 26 53 24 C62 23 67 43 76 53 C84 62 92 78 100 84 Z'];
-/** 浅蓝山脊：一峰一项，墨色只表示状态、不表示比例；每座峰下面都有文字与数字。 */
-function ridgeMarkup(peaks) {
-  const width = Math.max(peaks.length, 3) * 100;
-  const body = peaks.map((peak, index) => { const d = PEAKS[index % PEAKS.length]; const x = (index + (width / 100 - peaks.length) / 2) * 100;
-    return `<g class="ac-peak is-${peak.state}" transform="translate(${x - 14} 0) scale(1.28 1)"><path class="ac-peak-wash" d="${d}"/><path class="ac-peak-line" d="${d.replace(' Z', '')}"/></g>`; }).join('');
-  return `<svg class="ac-ridge" viewBox="0 0 ${width} 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="acWash" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4f7f9c" stop-opacity=".78"/><stop offset="1" stop-color="#a9c8d8" stop-opacity=".12"/></linearGradient><linearGradient id="acMist" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8fb6ca" stop-opacity=".55"/><stop offset="1" stop-color="#c8dde6" stop-opacity=".08"/></linearGradient></defs>
-    <path class="ac-far" d="M0 70 C${width * .08} 60 ${width * .14} 34 ${width * .24} 42 S${width * .4} 24 ${width * .52} 36 S${width * .7} 20 ${width * .8} 38 S${width * .94} 60 ${width} 54 V100 H0Z"/>${body}<path class="ac-mist" d="M0 88 C${width * .2} 82 ${width * .32} 93 ${width * .5} 87 S${width * .82} 92 ${width} 85 V100 H0Z"/></svg>`;
-}
+// ---- 培养方案 · 核算 --------------------------------------------------------------------------
 const shortText = group => (group.missing_courses !== null ? `${group.missing_courses} 门` : group.missing_credits !== null ? `${group.missing_credits} 学分` : '');
 function groupNumbers(group, pendingCount) {
   const gap = shortText(group);
@@ -173,7 +164,7 @@ function detailMarkup({ plan, group, result, attempts, states, entryAt, actionOf
     <h5>认定依据</h5>${result.counted.length ? `<ul>${evidence(result.counted).map(row).join('')}</ul>` : '<p class="ac-muted">还没有被认定的修读记录。</p>'}
     ${result.in_progress.length ? `<h5>在修，通过后才算</h5><ul>${evidence(result.in_progress).map(row).join('')}</ul>` : ''}
     ${others.length ? `<h5>没有计入的记录</h5><ul>${others.map(row).join('')}</ul>` : ''}
-    ${pending.length || result.state === 'pending' ? `<h5>待核原因</h5>${pending.length ? `<ul>${pending.map(item => `<li>${esc(readableMessage(item.message, plan, attempts))}</li>`).join('')}</ul><a class="text-button" href="#/agent" data-ac-goto="plan">去知己核对或更正</a>` : '<p class="ac-muted">服务没有给出具体原因，请对照方案原文核对。</p>'}` : ''}
+    ${pending.length || result.state === 'pending' ? `<h5>待核原因</h5>${pending.length ? `<ul>${pending.map(item => `<li>${esc(readableMessage(item.message, plan, attempts))}</li>`).join('')}</ul><a class="text-button" href="#/courses" data-ac-goto="plan">去核对或更正</a>` : '<p class="ac-muted">服务没有给出具体原因，请对照方案原文核对。</p>'}` : ''}
     ${candidates.length ? `<h5>${group.kind === 'all' ? '还没修的课' : '候选课'}</h5><ul>${candidates.map(course => `<li><b>${esc(course.title)}</b><small>${esc(course.id)} · ${esc(course.credits)} 学分${course.term ? ` · 建议 ${esc(course.term)}` : ''}</small></li>`).join('')}</ul><p class="ac-muted">是否开课、什么时候上，司序都不知道，所以不会把它们排进课表。</p>` : ''}
     ${suggestions.length ? `<h5>可以先做的一步</h5>${suggestions.map(item => suggestionMarkup({ item, action: actionOf(item), ui, weekDays, slots, group, plan })).join('')}` : ''}
     <button type="button" class="ac-back" data-ac="close-group">↑ 收起，回到课程组</button></div>`;
@@ -198,27 +189,24 @@ function scopeMarkup({ plan, payload, left, server, ui }) {
 
 export function academicBoardMarkup(view) {
   const { plan, state, payload, blocks, result, entryAt, stale, signedIn, loading, error, ui, left, states, trace } = view;
-  const head = (text = '') => `<section class="ac-board" id="academicBoard" aria-label="学业进度"><header class="ac-head"><div><p class="ac-eyebrow">学 业 进 度</p><h3>${plan ? esc(planName(plan)) : '从培养方案到本周的一步'}</h3>${text}</div><a class="text-button" href="#/agent" data-ac-goto="plan">${plan ? '去知己改方案' : '去知己放进方案'}</a></header>`;
+  const head = (text = '') => `<section class="ac-board" id="academicBoard" aria-label="学业进度"><header class="ac-head"><div><h3>${plan ? '还差什么' : '先放进培养方案'}</h3>${plan ? `<p class="ac-muted">${esc(planName(plan))}</p>` : ''}${text}</div></header>`;
   const traceCard = trace ? `<div class="ac-trace" id="acTrace" tabindex="-1" role="status"><p><b>${esc(trace.title)}</b></p><p>来源：${esc(trace.source)}${trace.at ? `，${esc(trace.at)} 加入` : ''}</p>${trace.note ? `<p class="ac-muted">${esc(trace.note)}</p>` : ''}<div class="ac-bar">${trace.switchKey ? `<button type="button" data-ac="switch-trace" data-id="${esc(trace.switchKey)}">切到这份方案</button>` : ''}<a class="button-link" href="#/calendar" data-ac-goto="xieyi">返回日历</a><button type="button" class="text-button" data-ac="close-trace">关闭</button></div></div>` : '';
   if (!plan) return `${head('<p class="ac-muted">把学校的要求和修读情况放进来，看清还缺什么，再挑一件这周能做的事。</p>')}${traceCard}</section>`;
   const shown = result && !stale;
   const terms = shown ? termColumns(plan, states) : { columns: [], untimed: [] };
   const byTerm = shown && ui.view === 'term' && terms.columns.length > 0;
   const status = loading ? '<p class="ac-status" role="status">正在核算…</p>'
-    : blocks?.length ? `<div class="ac-status is-error" role="alert"><p>现在不能核算，也不给结论：</p><ul>${blocks.map(text => `<li>${esc(text)}</li>`).join('')}</ul><p><a class="text-button" href="#/agent" data-ac-goto="plan">去知己更正</a>，或切换到对应的方案。</p></div>`
+    : blocks?.length ? `<div class="ac-status is-error" role="alert"><p>现在不能核算，也不给结论：</p><ul>${blocks.map(text => `<li>${esc(text)}</li>`).join('')}</ul><p><a class="text-button" href="#/courses" data-ac-goto="plan">去更正</a>，或切换到对应的方案。</p></div>`
     : error ? `<p class="ac-status is-error" role="alert">${esc(error)}</p>`
       : stale ? '<p class="ac-status" role="status">方案或修读记录改过了，上次的结果不再适用，请重新核算。</p>'
         : shown ? `<p class="ac-status" role="status">核算于 ${esc(entryAt)}，只依据你录入的记录，以学校最终认定为准。</p>` : '<p class="ac-status" role="status">还没有核算。下面先列出方案要求。</p>';
   const groupOf = id => result.groups.find(item => item.id === id);
   let list;
-  let peaks;
   if (byTerm) {
     const count = (courses, name) => courses.filter(course => course.state === name).length;
-    peaks = terms.columns.map(column => ({ state: count(column.courses, 'pending') ? 'pending' : count(column.courses, 'missing') ? 'gap' : count(column.courses, 'in_progress') ? 'in_progress' : count(column.courses, 'passed') ? 'met' : 'none' }));
     const column = (title, courses) => `<li class="ac-item"><h4>${esc(title)}</h4><dl class="ac-nums">${['passed', 'in_progress', 'missing', 'pending'].map(name => `<div><dt>${COURSE_STATE[name]}</dt><dd>${count(courses, name)} 门</dd></div>`).join('')}</dl><ul class="ac-courses">${courses.map(course => `<li><span>${esc(course.title)}</span><em class="ac-tag is-${course.state}">${COURSE_STATE[course.state]}</em></li>`).join('')}</ul></li>`;
     list = `<ul class="ac-list is-term" style="--n:${terms.columns.length}">${terms.columns.map(item => column(item.term, item.courses)).join('')}</ul>${terms.untimed.length ? `<ul class="ac-list is-untimed">${column('没有标建议学期', terms.untimed.map(course => ({ ...course, state: states.get(course.id) })))}</ul>` : ''}<p class="ac-muted">学期取自你填的指导计划，是建议，不是已修证明。选修组里没修的标为候选，不算仍缺。</p>`;
   } else {
-    peaks = plan.groups.map(group => ({ state: shown ? groupOf(group.id).state : 'none' }));
     list = plan.groups.length ? `<ul class="ac-list" style="--n:${plan.groups.length}">${plan.groups.map(group => {
       const found = shown ? { ...groupOf(group.id), pending: result.pending.filter(item => item.group_ids.includes(group.id)), suggestions: result.suggestions.filter(item => item.group_id === group.id) } : null;
       const open = found && ui.openGroup === group.id;
@@ -228,7 +216,6 @@ export function academicBoardMarkup(view) {
   }
   const loosePending = shown ? result.pending.filter(item => !item.group_ids.length) : [];
   return `${head(status)}${traceCard}
-    ${peaks.length ? `<div class="ac-ridge-wrap">${ridgeMarkup(peaks)}</div>` : ''}
     ${shown && terms.columns.length ? `<div class="ac-plans" role="group" aria-label="查看方式"><button type="button" data-ac="view" data-id="group" aria-pressed="${!byTerm}">按课程组</button><button type="button" data-ac="view" data-id="term" aria-pressed="${byTerm}">按学期</button></div>` : ''}
     ${list}${loosePending.length ? `<div class="ac-note"><b>另有待核</b><ul>${loosePending.map(item => `<li>${esc(readableMessage(item.message, plan, state.attempts))}</li>`).join('')}</ul></div>` : ''}
     ${left.outside.length ? `<p class="ac-note">${left.outside.length} 条修读记录不在这份方案里，没有参与核算。</p>` : ''}

@@ -483,6 +483,7 @@ html:not([data-current="home"]) body::after { content: ""; position: fixed; righ
 /* ---- Messages float under the header and fade; they take no room on the page. */
 [data-app] .message.toast { position: fixed; top: 84px; left: 50%; z-index: 65; width: max-content; max-width: min(640px, calc(100vw - 32px)); margin: 0; box-shadow: 0 16px 40px rgba(29, 42, 56, .18); cursor: pointer; transform: translateX(-50%); animation: toast-in .35s cubic-bezier(.22, 1, .36, 1); }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -10px); } }
+[data-app] .message.toast button { margin-top: 0; margin-bottom: 0; }
 /* ---- List status and actions live in the header now; the page starts right below it. */
 [data-app] .site-header .save-state { max-width: 11em; overflow: hidden; color: var(--muted); font-size: .75rem; white-space: nowrap; text-overflow: ellipsis; }
 .workspace { padding-top: 24px; }
@@ -2578,7 +2579,6 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .gov-carried { margin-top: 10px; }
 .gov-carried > summary { cursor: pointer; color: var(--muted); font-size: .8125rem; }
 /* ==== UI .155 · 学业规划：知己「方案」整理数据，青云之志看进度 ============================================== */
-#academicPlan[hidden] { display: none; }
 #academicPlan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 /* ==== UI .158 · 草堂笔记（第三阶段）============================================================
    纸面干净，正文以久看不累为先：不铺图案、不做动画；淡青只勾边，朱砂只给印和要紧处。 */
@@ -2777,7 +2777,6 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .ac-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 20px; }
 .ac-head > div { display: grid; gap: 4px; min-width: 0; }
 .ac-head h3 { font-size: 1.25rem; }
-.ac-eyebrow { font-family: var(--font-kai); color: #4f7f9c; letter-spacing: .2em; }
 .ac-muted, .ac-empty { color: #56666f; font-size: .875rem; line-height: 1.65; }
 .ac-local { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 10px 14px; border-left: 3px solid #7ba5b8; background: rgba(123, 165, 184, .12); font-size: .875rem; line-height: 1.6; }
 .ac-note { padding: 8px 12px; background: rgba(201, 154, 75, .12); font-size: .875rem; line-height: 1.6; }
@@ -2841,20 +2840,6 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .ac-board { border: 0; border-radius: 14px; box-shadow: 0 0 0 1px rgba(29, 70, 96, .12); background: linear-gradient(#f4f8f8, #fcfdfb 260px); }
 .ac-status { font-size: .875rem; color: #56666f; }
 .ac-status.is-error { color: #94291f; font-weight: 600; }
-.ac-ridge-wrap { height: clamp(110px, 15vw, 190px); overflow: hidden; border-bottom: 1px solid var(--ac-line); }
-.ac-ridge { display: block; width: 100%; height: 100%; }
-.ac-far { fill: #dbe8ec; opacity: .75; }
-.ac-mist { fill: url(#acMist); }
-.ac-peak-wash { fill: url(#acWash); opacity: .4; }
-.ac-peak-line { fill: none; stroke: #4f7f9c; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.ac-peak.is-met .ac-peak-wash { opacity: 1; }
-.ac-peak.is-in_progress .ac-peak-wash { opacity: .62; }
-.ac-peak.is-gap .ac-peak-wash { opacity: .22; }
-.ac-peak.is-gap .ac-peak-line { stroke-dasharray: 7 5; }
-.ac-peak.is-pending .ac-peak-wash { opacity: .12; }
-.ac-peak.is-pending .ac-peak-line { stroke-dasharray: 2 5; stroke: #7a4a14; }
-.ac-peak.is-none .ac-peak-wash { opacity: .1; }
-.ac-peak.is-none .ac-peak-line { opacity: .5; }
 .ac-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); align-items: start; gap: 14px; }
 .ac-item { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--ac-line); border-radius: 4px; background: rgba(255, 255, 255, .85); }
 .ac-item.is-open { grid-column: 1 / -1; }

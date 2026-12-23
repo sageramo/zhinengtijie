@@ -56,12 +56,14 @@ async function boot(t, { data = new Map(), caps = ['time_layers_v3', 'academic_p
   const set = (selector, value, type = 'input') => { const el = find(selector); assert.ok(el, selector); el.value = value; el.dispatchEvent(new window.Event(type, { bubbles: true })); };
   const submit = selector => { assert.ok(find(selector), selector); find(selector).dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); };
   const ac = (name, id) => `[data-ac="${name}"]${id === undefined ? '' : `[data-id="${id}"]`}`;
-  const importText = text => { if (!find('[data-ac-import]')) click(ac('toggle-import')); set('[data-ac-import]', text); click(ac('preview-text')); };
+  // 培养方案单独一页：整理（导入、改记录）与核算（看缺口）是其中两栏，要翻过去才在页面上。
+  const view = name => { if (find(`[data-pl-view="${name}"]`)) click(`[data-pl-view="${name}"]`); };
+  const manage = () => view('manage'); const board = () => view('audit');
+  const importText = text => { manage(); if (!find('[data-ac-import]')) click(ac('toggle-import')); set('[data-ac-import]', text); click(ac('preview-text')); };
   const importSample = (change = () => {}) => { const request = structuredClone(SAMPLE.request); change(request); importText(JSON.stringify(request)); click(ac('confirm-draft')); };
-  const board = () => click('[data-ac-goto="xingyun"]');
   const tasks = () => JSON.parse(data.get(TIME_STORAGE_KEY) || '{"tasks":[]}').tasks;
   const academic = () => [...data].filter(([key]) => key.startsWith('sixu.academic.v1:'));
-  return { window, data, calls, saved, find, all, click, set, submit, ac, importText, importSample, board, tasks, academic, close, text: selector => find(selector)?.textContent || '', message: () => find('#appMessage').textContent, sent: () => calls.filter(call => call.path === PATH) };
+  return { window, data, calls, saved, find, all, click, set, submit, ac, importText, importSample, manage, board, tasks, academic, close, text: selector => find(selector)?.textContent || '', message: () => find('#appMessage').textContent, sent: () => calls.filter(call => call.path === PATH) };
 }
 
 async function toBreadth(app) {
@@ -126,13 +128,13 @@ test('同一行动反复确认、重启浏览器后再确认，都只有一条�
 
 test('未登录可整理、导出、删除；核算改为请登录，且不发请求', async t => {
   const app = await boot(t);
-  app.importSample();
+  app.importSample(); app.manage();
   assert.match(app.text('.ac-local'), /暂不同步.*未登录/s);
   app.board();
   assert.equal(app.find(app.ac('run')), null);
   app.click(app.ac('login'));
   assert.equal(app.sent().length, 0);
-  app.click(app.ac('export'));
+  app.manage(); app.click(app.ac('export'));
   assert.equal(app.saved.length, 1);
   app.click(app.ac('delete-all'));
   assert.equal(app.academic().length, 0);
@@ -159,7 +161,7 @@ test('断网后重试成功；失败不清掉本机内容', async t => {
 test('改动记录后旧结果立即失效；不展示旧缺口，也不能再据此加行动', async t => {
   const app = await boot(t, { data: new Map([[AUTH, account('A')]]) });
   await toBreadth(app);
-  app.click(app.ac('delete-attempt', 'a5'));
+  app.manage(); app.click(app.ac('delete-attempt', 'a5')); app.board();
   assert.match(app.text('.ac-status'), /不再适用/);
   assert.equal(app.find('.ac-item.is-gap'), null);
   assert.equal(app.find('[data-ac="preview-todo"]'), null);
@@ -170,13 +172,13 @@ test('方案切换：核算途中切到另一版本，迟到的结果不会贴�
   const app = await boot(t, { data: new Map([[AUTH, account('A')]]), progress: () => new Promise(resolve => { release = () => resolve([200, SAMPLE.response]); }) });
   app.importSample();
   app.importSample(request => { request.plan.version = '2026-B'; request.attempts = []; });
-  assert.equal(app.all('[data-ac="switch-plan"]').length, 2);
+  app.manage(); assert.equal(app.all('[data-ac="switch-plan"]').length, 2);
   app.board(); app.click(app.ac('run')); await wait();
-  app.all('[data-ac="switch-plan"]')[0].click();
-  release(); await wait();
-  assert.match(app.text('#academicBoard h3'), /2026-A/);
+  app.manage(); app.all('[data-ac="switch-plan"]')[0].click();
+  release(); await wait(); app.board();
+  assert.match(app.text('#academicBoard header'), /2026-A/);
   assert.match(app.text('.ac-status'), /还没有核算/);
-  app.all('[data-ac="switch-plan"]')[1].click();
+  app.manage(); app.all('[data-ac="switch-plan"]')[1].click(); app.board();
   assert.match(app.text('.ac-status'), /还没有核算/);
 });
 
@@ -192,16 +194,16 @@ test('跨账号：另一账号看不到方案、草稿与来源关系', async t 
   logout.click(); await wait();
   assert.equal(first.find('#acDraft'), null, '草稿跟着账号走');
   assert.match(first.text('#academicPlan'), /怎么把培养方案放进来/);
-  assert.doesNotMatch(first.text('#academicBoard'), /拓展选修/);
+  assert.doesNotMatch(first.text('#planView'), /拓展选修/);
   await first.close();
   data.set(AUTH, account('B'));
   const second = await boot(t, { data });
-  assert.doesNotMatch(second.text('#academicPlan'), /拓展选修|视觉文化/);
+  assert.doesNotMatch(second.text('#planView'), /拓展选修|视觉文化/);
   second.importSample(request => { request.plan.id = 'plan-b'; });
   await second.close();
   data.set(AUTH, account('A'));
   const third = await boot(t, { data });
-  assert.match(third.text('#academicPlan'), /拓展选修/);
+  third.manage(); assert.match(third.text('#academicPlan'), /拓展选修/);
   assert.equal(third.academic().length, 2);
 });
 
@@ -256,19 +258,19 @@ test('替代声明进了预览与请求；替代目标不在方案里就不核�
   const app = await boot(t, { data: new Map([[AUTH, account('A')]]) });
   app.importText(acceptance('02'));
   assert.match(app.text('#acDraft'), /替代声明.*标成待核/s);
-  app.click(app.ac('confirm-draft'));
+  app.click(app.ac('confirm-draft')); app.manage();
   assert.match(app.text('#academicPlan'), /影像创作 替代 视觉文化.*审核中/s);
   app.board();
   assert.match(app.text('.ac-scope'), /哪门课声明替代哪门课/);
   app.click(app.ac('run')); await wait();
   assert.deepEqual(app.sent()[0].body, JSON.parse(acceptance('02')));
   const lost = JSON.parse(acceptance('02')); lost.substitutions[0].to_course_id = 'X404';
-  app.importText(JSON.stringify(lost)); app.click(app.ac('confirm-draft'));
+  app.importText(JSON.stringify(lost)); app.click(app.ac('confirm-draft')); app.board();
   assert.match(app.text('.ac-status'), /不给结论.*影像创作.*X404/s);
   assert.equal(app.find(app.ac('run')).disabled, true);
   assert.equal(app.find('.ac-item.is-met'), null, '旧结果不再展示');
   assert.equal(app.sent().length, 1);
-  app.all('[data-ac="delete-substitution"]').at(-1).click();
+  app.manage(); app.all('[data-ac="delete-substitution"]').at(-1).click(); app.board();
   assert.equal(app.find(app.ac('run')).disabled, false);
 });
 
@@ -278,10 +280,10 @@ test('学分与方案不同的同一门课：两条都在、都发出，能在�
   assert.match(app.text('#acDraft'), /两条不同的记录/);
   app.click(app.ac('confirm-draft')); app.board(); app.click(app.ac('run')); await wait();
   assert.equal(app.sent()[0].body.attempts.filter(item => item.course_id === 'P2').length, 2);
-  app.click(app.ac('edit-attempt', 'a6'));
+  app.manage(); app.click(app.ac('edit-attempt', 'a6'));
   app.find('[data-ac-form="attempt"]').elements.credits.value = '2.0';
   app.submit('[data-ac-form="attempt"]');
-  app.click(app.ac('run')); await wait();
+  app.board(); app.click(app.ac('run')); await wait();
   assert.equal(app.sent()[1].body.attempts.find(item => item.id === 'a6').credits, '2.0');
 });
 
@@ -291,18 +293,18 @@ test('归组对不上：能导入，不核算、不留旧建议；定下来后�
   app.click('[data-ac="preview-todo"]');
   app.importText(acceptance('12'));
   assert.match(app.text('#acDraft'), /指定归入「专业必修」.*核算会停下/s);
-  app.click(app.ac('confirm-draft'));
+  app.click(app.ac('confirm-draft')); app.board();
   assert.match(app.text('.ac-status'), /不给结论.*影像创作.*专业必修/s);
   assert.equal(app.find(app.ac('run')).disabled, true);
   assert.ok(!app.find('.ac-item.is-met') && !app.find('[data-ac-form="todo"]') && !app.find('[data-ac="preview-todo"]'), '旧结论与旧建议都撤下');
   assert.equal(app.sent().length, 1);
-  const form = '[data-ac-form="assign"]';
+  const form = '[data-ac-form="assign"]'; app.manage();
   app.submit(form);
   assert.ok(app.find(form), '没选就不算定下来');
   app.find(form).elements.group_id.value = 'id:elective';
   app.submit(form);
   assert.equal(app.find(form), null);
-  app.click(app.ac('run')); await wait();
+  app.board(); app.click(app.ac('run')); await wait();
   assert.equal(app.sent()[1].body.attempts.find(item => item.id === 'a4').group_id, 'elective');
 });
 
