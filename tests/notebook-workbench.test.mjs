@@ -28,7 +28,7 @@ async function boot(t) {
   const find = selector => window.document.querySelector(selector);
   const click = async selector => { assert.ok(find(selector), selector); find(selector).click(); await wait(30); };
   const logs = () => [...data.values()].filter(value => value.includes('"logs"')).flatMap(value => JSON.parse(value).logs);
-  const start = async () => { const open = window.document.createElement('button'); open.dataset.openCompanion = '25'; find('#focusView').append(open); open.click(); await wait(30); };
+  const start = async () => { visit('study'); await wait(30); find('[data-sm="seat"][data-id="light"]').click(); await wait(30); };
   return { visit, window, data, calls, ticks, find, click, logs, start };
 }
 

@@ -4,6 +4,7 @@ import { entryText } from './life-parse.js';
 import { FIELDS, gist } from './wendao.js';
 import { clockOf } from './day-plan.js';
 import { FROM, TO, hourToX } from './life-scene.js';
+import { isExam } from './exams.js';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const CN = '〇一二三四五六七八九';
@@ -39,14 +40,15 @@ export const todayShell = () => `
     <div id="todayBody"></div>
   </div>`;
 
-export function headMarkup({ now, lunar, term, nine, sky, skyWord, line, city }) {
+export function headMarkup({ now, lunar, term, nine, sky, skyWord, line, city, voice = null }) {
   const sub = [lunar && `农历${lunar}`, term && (term.isToday ? '' : `${term.name}后第 ${term.since} 天`), nine].filter(Boolean).join(' · ');
   const weather = sky ? `<span class="td-temp">${Math.round(sky.now.temp)}°</span><span><b>${esc(skyWord)}</b>${sky.text ? `<small>${esc(sky.text)}</small>` : ''}</span>` : `<span><b>${city ? '天气暂时取不到' : '选个城市，画里就有天气'}</b></span>`;
-  return `<div class="td-date"><h1 id="todayTitle"><span>${term?.isToday ? `<em>${term.name}</em>` : ''}${cnDate(now)}</span><small>${weekdayText(now)}</small></h1>${sub ? `<p>${esc(sub)}</p>` : ''}<p class="td-line">${esc(line)}</p></div>
+  return `<div class="td-date"><h1 id="todayTitle"><span>${term?.isToday ? `<em>${term.name}</em>` : ''}${cnDate(now)}</span><small>${weekdayText(now)}</small></h1>${sub ? `<p>${esc(sub)}</p>` : ''}${voice ? `<p class="td-voice"><i aria-hidden="true">${esc(voice.seal)}</i><span><b>${esc(voice.text)}</b>${voice.more ? `<small>${esc(voice.more)}</small>` : ''}</span></p>` : ''}<p class="td-line">${esc(line)}</p></div>
     <button type="button" class="td-sky" data-td="city" aria-label="${city ? `${esc(city.name)}的天气，点按换城市` : '选择城市'}">${weather}${city ? `<small class="td-city">${esc(city.name)}</small>` : ''}</button>`;
 }
 
 const PIN = { routine: '课', temporary: '急', appointment: '约', work: '作', deadline: '交', start: '始' };
+const pinOf = item => (item.type !== 'deadline' && isExam(item.title) ? '考' : PIN[item.type]);
 const PIN_NAME = { routine: '例行', temporary: '突发', appointment: '约定', work: '落笔', deadline: '截止', start: '开始' };
 /** 题签挂在时间轴上；靠得太近的错开高度，超过十二枚只留最近的。 */
 export function pinsMarkup({ items, now, day, toLeft, curve, ridge, narrow = false }) {
@@ -57,7 +59,7 @@ export function pinsMarkup({ items, now, day, toLeft, curve, ridge, narrow = fal
     let level = 0; while (levels[level] !== undefined && left - levels[level] < (narrow ? 9 : 3.2)) level += 1; levels[level] = left;
     const width = item.end > item.start ? toLeft(hourToX((Math.min(item.end, day + DAY) - day) / HOUR)) - left : 0;
     const state = item.end <= now && item.type !== 'deadline' ? 'past' : item.start <= now && item.end > now ? 'now' : 'next';
-    return `<a class="td-pin is-${item.type} is-${state}" href="#/calendar" style="--x:${left.toFixed(2)}%;--w:${Math.max(0, width).toFixed(2)}%;--l:${Math.min(level, 3)}" title="${esc(`${beijingClock(item.start)} ${item.title}`)}"><i aria-hidden="true"></i><span><b>${esc(item.title.length > 9 ? `${item.title.slice(0, 8)}…` : item.title)}</b><small>${beijingClock(item.start)}</small></span><span class="sr-only">${PIN_NAME[item.type]}</span></a>`;
+    return `<a class="td-pin is-${item.type}${pinOf(item) === '考' ? ' is-exam' : ''} is-${state}" href="#/calendar" style="--x:${left.toFixed(2)}%;--w:${Math.max(0, width).toFixed(2)}%;--l:${Math.min(level, 3)}" title="${esc(`${beijingClock(item.start)} ${item.title}`)}"><i aria-hidden="true"></i><span><b>${esc(item.title.length > 9 ? `${item.title.slice(0, 8)}…` : item.title)}</b><small>${beijingClock(item.start)}</small></span><span class="sr-only">${PIN_NAME[item.type]}</span></a>`;
   }).join('');
   const hours = []; for (let hour = 6; hour <= TO; hour += narrow ? 2 : 3) hours.push(`<i style="--x:${toLeft(hourToX(hour)).toFixed(2)}%">${hour}</i>`);
   const here = beijingHour(now);
@@ -86,7 +88,7 @@ export function dueText(task, now = Date.now()) {
 function planMarkup({ items, loose, deadlines, later = [], now, offline }) {
   const rows = items.map(item => {
     const past = item.end <= now && item.type !== 'deadline'; const on = item.start <= now && item.end > now;
-    return `<li class="is-${item.type}${past ? ' is-past' : ''}${on ? ' is-on' : ''}"><time>${beijingClock(item.start)}${item.end > item.start ? `<small>${beijingClock(item.end)}</small>` : ''}</time><i class="td-dot" aria-hidden="true">${PIN[item.type]}</i><span><b>${esc(item.title)}</b>${item.location ? `<small>${esc(item.location)}</small>` : ''}</span></li>`;
+    return `<li class="is-${item.type}${pinOf(item) === '考' ? ' is-exam' : ''}${past ? ' is-past' : ''}${on ? ' is-on' : ''}"><time>${beijingClock(item.start)}${item.end > item.start ? `<small>${beijingClock(item.end)}</small>` : ''}</time><i class="td-dot" aria-hidden="true">${pinOf(item)}</i><span><b>${esc(item.title)}</b>${item.location ? `<small>${esc(item.location)}</small>` : ''}</span></li>`;
   }).join('');
   const check = task => `<li><button type="button" class="td-check" data-td="done" data-id="${esc(task.id)}" aria-label="完成：${esc(task.title)}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span><b>${esc(task.title)}</b><small class="${(task.due ?? Infinity) < now ? 'is-late' : ''}">${task.due > now + 7 * DAY ? `还有 ${Math.round((dayStart(task.due) - dayStart(now)) / DAY)} 天，` : ''}${esc(task.deadline_at && task.due !== undefined ? dueText(task, now) : '今天，几点都行')}</small></span></li>`;
   const todo = [...loose, ...deadlines.slice(0, 6)];
@@ -134,8 +136,14 @@ export function moneyLine(book) {
   if (book.budget === null) return book.today ? `今天花了 ${moneyText(book.today)}` : '';
   return book.allowance >= 0 ? `今天还可以花 ${moneyText(Math.floor(book.allowance))}` : `今天多花了 ${moneyText(Math.ceil(-book.allowance))}`;
 }
+/** 考期：往后三十天的考试排成一行，最近的一场最大；没有考试就整栏不出现。 */
+export function examsMarkup(exams, now) {
+  const ahead = exams.filter(exam => !exam.over && exam.daysLeft <= 30); if (!ahead.length) return '';
+  const row = exam => `<li${exam.daysLeft <= 3 ? ' class="is-near"' : ''}><b>${exam.on ? '正在考' : exam.daysLeft === 0 ? '今天' : exam.daysLeft === 1 ? '明天' : `${exam.daysLeft}<small>天</small>`}</b><span><strong>${esc(exam.name)}</strong><small>${cnDate(exam.start)} ${weekdayText(exam.start)} ${beijingClock(exam.start)}${exam.location ? ` · ${esc(exam.location)}` : ''}</small></span></li>`;
+  return `<section class="td-exams" aria-labelledby="tdExamsTitle"><header><h2 id="tdExamsTitle">考期<small>还有 ${ahead.length} 场</small></h2></header><ol>${ahead.slice(0, 4).map(row).join('')}</ol>${ahead.length > 4 ? `<details><summary>后面还有 ${ahead.length - 4} 场</summary><ol>${ahead.slice(4).map(row).join('')}</ol></details>` : ''}</section>`;
+}
 export function bodyMarkup(model) {
-  return `${model.banner || ''}${model.week || ''}<div class="td-grid"><div class="td-col">${nowMarkup(model.card, model)}${planMarkup(model)}</div><div class="td-col">${logMarkup(model)}</div></div>${officesMarkup(model.states)}${wendaoMarkup(model.wendao)}`;
+  return `${model.banner || ''}${examsMarkup(model.exams || [], model.now)}${model.week || ''}<div class="td-grid"><div class="td-col">${nowMarkup(model.card, model)}${planMarkup(model)}</div><div class="td-col">${logMarkup(model)}</div></div>${officesMarkup(model.states)}${wendaoMarkup(model.wendao)}`;
 }
 export const saidMarkup = said => (said ? `${said.entries.length ? `<p><b>记下 ${said.entries.length} 条</b>${said.entries.map(entry => `<span>${esc(entryText(entry))}</span>`).join('')}<button type="button" class="lf-link" data-td="undo-said">撤回</button></p>` : ''}${said.newcomers?.length ? `<p>${said.newcomers.map(name => `<button type="button" class="lf-quiet" data-td="befriend" data-name="${esc(name)}">以后替你惦记${esc(name)}</button>`).join('')}</p>` : ''}` : '');
 export const SAY_HINTS = ['午饭 23，和室友吃的', '明天下午三点到四点开组会', '昨晚一点睡，今早八点起', '这周还能接多少事', '跑了三公里', '给妈妈打了个电话', '心情 4 分', '看了一篇 VLA 综述，四十分钟', '打车 35'];

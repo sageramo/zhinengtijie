@@ -386,3 +386,19 @@ test('store 与 core 联合流程：笔记绑定待办后事务中止或并发�
   assert.equal(res.current.revision, 2);
   await Promise.all([tab1.close(), tab2.close()]);
 });
+
+test('整批写入：同一个事务里各自核对版本，沿用给定的时间；中途失败整批都不落', async () => {
+  const indexedDB = createMockIndexedDB();
+  const store = createNotebookStore({ scope: 'guest', indexedDB });
+  const old = newNote({ title: '虚构甲', markdown: '一' });
+  old.updatedAt = '2025-03-01T08:00:00+08:00';
+  const [first] = await store.saveMany([{ note: old, expected: 0 }]);
+  assert.equal(first.note.revision, 1);
+  assert.equal(first.note.updatedAt, '2025-03-01T08:00:00+08:00');
+  const results = await store.saveMany([{ note: { ...first.note, markdown: '二' }, expected: 1 }, { note: old, expected: 0 }, { note: newNote({ title: '虚构乙' }), expected: 0 }]);
+  assert.deepEqual(results.map(item => item.ok), [true, false, true]);
+  assert.equal((await store.get(old.id)).markdown, '二');
+  assert.deepEqual(await store.saveMany([]), []);
+  const full = createNotebookStore({ scope: 'guest', indexedDB: createMockIndexedDB({ failPutErrorName: 'QuotaExceededError' }) });
+  await assert.rejects(full.saveMany([{ note: old, expected: 0 }]), error => error.code === 'STORAGE_WRITE_FAILED' && /已满/.test(error.message));
+});

@@ -1,11 +1,11 @@
-// One page per function, addressed by hash. 日用：#/today 今日、#/calendar 日历、#/notes 拾遗；落笔：#/items 笔墨、#/time 铺纸；
+// One page per function, addressed by hash. 日用：#/today 今日、#/calendar 日历、#/notes 拾遗、#/study 伴读；落笔：#/items 笔墨、#/time 铺纸；
 // 取舍：#/council 六司、#/goals 青云；回看：#/focus 观澜、#/agent 题跋。#/ 是首页，#/enter 是登录。
 // 研墨不是一页而是抽屉（ink-panel.js）：#/import 仍然有效，落在手边这一页上，再把研墨唤出来。
 // Old links #/review and #/plan open their unified replacements.
 // The current page is html[data-current]; CSS shows only that page, so back/forward and reload all work.
 (() => {
   const root = document.documentElement;
-  const NAMES = { today: '今日', calendar: '日历', notes: '拾遗', items: '笔墨', time: '铺纸', council: '六司', goals: '青云', focus: '观澜', agent: '题跋', enter: '登录' };
+  const NAMES = { today: '今日', calendar: '日历', notes: '拾遗', study: '伴读', items: '笔墨', time: '铺纸', council: '六司', goals: '青云', focus: '观澜', agent: '题跋', enter: '登录' };
   const titles = { home: '司序 Marshal · 知所先后', ...Object.fromEntries(Object.entries(NAMES).map(([route, name]) => [route, `${name} · 司序`])) };
   const aliases = { review: 'items', plan: 'calendar', memo: 'notes', login: 'enter' };
   const routeOf = hash => {

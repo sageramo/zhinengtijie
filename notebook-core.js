@@ -7,7 +7,7 @@ export const NOTEBOOK_SCHEMA_VERSION = 1;
 export const NOTE_ID_PREFIX = 'note-';
 export const NOTEBOOK_LINK_PREFIX = 'lnk-';
 export const NOTEBOOK_TASK_PREFIX = 't-note-';
-export const MAX_NOTEBOOK_IMPORT = 2000;
+export const MAX_NOTEBOOK_IMPORT = 20000;
 
 const FENCE_OPEN_RE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
 const HEADING_RE = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/;
@@ -112,6 +112,13 @@ function normalizeLinkEntry(link) {
   };
 }
 
+/** 从别处（Obsidian）收来的笔记记着原来的位置和收进来时的内容，下次才对得上。 */
+function normalizeSource(source) {
+  const path = typeof source?.path === 'string' ? source.path.trim().slice(0, 400) : '';
+  const hash = typeof source?.hash === 'string' ? source.hash.trim().slice(0, 64) : '';
+  return path && hash ? { path, hash } : null;
+}
+
 export function normalizeNote(raw, { now = Date.now() } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new NotebookError('INVALID_NOTE', '笔记记录必须是对象。');
@@ -134,6 +141,7 @@ export function normalizeNote(raw, { now = Date.now() } = {}) {
     seenTaskIds.add(clean.taskId);
     links.push(clean);
   }
+  const source = normalizeSource(raw.source);
   const createdAt = typeof raw.createdAt === 'string' && raw.createdAt.trim() ? raw.createdAt.trim() : at;
   const updatedAt = typeof raw.updatedAt === 'string' && raw.updatedAt.trim() ? raw.updatedAt.trim() : createdAt;
   return {
@@ -145,6 +153,7 @@ export function normalizeNote(raw, { now = Date.now() } = {}) {
     focusLogId,
     taskId,
     links,
+    ...(source ? { source } : {}),
     createdAt,
     updatedAt,
   };

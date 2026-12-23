@@ -1,4 +1,5 @@
 import { createAcademicPanel } from './academic-panel.js';
+import { aboutMarkup, answerMarkup } from './about-view.js';
 import { createLifePanel } from './life-panel.js';
 import { createInkPanel } from './ink-panel.js';
 import { entryText } from './life-parse.js';
@@ -20,6 +21,9 @@ import { calendarItems, calendarMarkup, CALENDAR_VIEWS, conflictKey, conflictsIn
 import { shanshuiMarkup } from './shanshui.js';
 import { alldayEntries, alldayMarkup, alldayMenu, dayWord, deskMarkup, monthMarkup, monthModel, monthStartOf, paintingMarkup, quarterMarkup, ridgeMarkup, shiftMonth } from './calendar-parts.js';
 import { createCalendarDrag } from './calendar-drag.js';
+import { createDatePicker } from './date-picker.js';
+import { isExam } from './exams.js';
+import { readPaper, sheetOf, writePaper } from './papers.js';
 import { dayItems, isPinned, ownDeadline } from './day-plan.js';
 import { createEnter } from './enter-view.js';
 import { createLake } from './lake.js';
@@ -33,7 +37,7 @@ import { parseJwTimetable, termStartFrom } from './jw-timetable.js';
 import { applyPortalDeadlineUpdates, dedupePortalImport, parsePortalTasksText } from './portal-tasks.js';
 import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorage, sealVault, supportsLocalFileSync, writeLocalBackupFile } from './vault.js';
 import { addGoal, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, writeXieyi, weeklyLedgerStats, XIEYI_STORAGE_KEY, xingyunBoardMarkup } from './xieyi-scroll.js';
-import { resolveScene, suggestGapSession } from './companion.js';
+import { suggestGapSession } from './companion.js';
 import { createStudyMate } from './study-mate.js';
 import { isBlankWorkspace, mergeWithBase, mergeWorkspaces, sameWorkspace, workspaceChanges } from './cloud-merge.js';
 import { addWish, orderWoyouItems, relatedTurnMarkup, removeWish, reorderWishes, updateWish, woyouBoardMarkup, woyouTabs, woyouSceneMarkup } from './woyou.js';
@@ -122,21 +126,20 @@ function rememberCalView() { try { storage?.setItem(CAL_VIEW_KEY, JSON.stringify
 let notebook = null;
 let notebookOn = false;
 let notebookSource = null; // 上一次收香刚写下的日志与任务编号，供「记下这次收获」
-const CAL_BG_KEY = 'sixu.cal-bg.v1';
 const CAL_BG_PHOTO_KEY = 'sixu.cal-bg-photo.v1';
-const initialCalBg = () => {
-  try {
-    const saved = localStorage.getItem(CAL_BG_KEY);
-    if (saved && ['clean', 'painting', 'sky', 'custom'].includes(saved)) return saved;
-  } catch {}
-  return isPhoneViewport() ? 'clean' : 'painting';
-};
-const initialCalBgPhoto = () => {
-  try { return localStorage.getItem(CAL_BG_PHOTO_KEY) || ''; } catch { return ''; }
-};
-let calBg = initialCalBg();
-let calBgPhoto = initialCalBgPhoto();
+let calBgPhoto = (() => { try { return storage?.getItem(CAL_BG_PHOTO_KEY) || ''; } catch { return ''; } })();
+let { paper: calBg, depth: calBgDepth } = readPaper(storage, { phone: isPhoneViewport(), photo: calBgPhoto });
 let calBgMenu = false;
+let datePicker = null; // 点左上角日期翻出的小月历
+/** 把纸铺在整页上：花信跟着正在看的那一周换季。 */
+function layPaper() {
+  const page = document.querySelector('.page-calendar');
+  if (!page) return;
+  const at = calView === 'month' ? monthShown() + 14 * DAY : shownWeek() + 3 * DAY;
+  page.dataset.sheet = sheetOf(calBg, at);
+  page.style.setProperty('--sheet-depth', String(calBgDepth));
+  if (calBg === 'custom') page.style.setProperty('--sheet-photo', `url("${calBgPhoto}")`); else page.style.removeProperty('--sheet-photo');
+}
 let mobileSpan = '3day'; // 手机上一屏看三天（桌面不受影响），可切回整周
 let mobileDayOffset = 0;
 let calendarAnalyzed = false; // 本周解析：打开时占着案头的位置
@@ -184,15 +187,12 @@ function openCalBgPicker() {
       input.value = '';
       if (!file) return;
       try {
-        calBgPhoto = await shrinkImageFile(file, 1080);
+        calBgPhoto = await shrinkImageFile(file, 1920);
         calBg = 'custom';
-        calBgMenu = false;
-        try {
-          localStorage.setItem(CAL_BG_KEY, calBg);
-          localStorage.setItem(CAL_BG_PHOTO_KEY, calBgPhoto);
-        } catch {}
+        let kept = writePaper(storage, { paper: calBg, depth: calBgDepth });
+        try { storage.setItem(CAL_BG_PHOTO_KEY, calBgPhoto); } catch { kept = false; }
         renderCalendar();
-        tell('已更换日历的自定义底纹。');
+        tell(kept ? '日历换上了你的图片。' : '图片换上了，但浏览器存不下这么大的图，刷新后会变回原来的纸。');
       } catch {
         tell('图片读取失败，请换一张再试。');
       }
@@ -307,7 +307,6 @@ function renderRollFaces() {
   set('work', [`<b>${appointments.length}</b> 件约定 · <b>${timedPersonal}</b> 件个人任务 · <b>${tasks.length - personal}</b> 件截止之事 · <b>${events.length}</b> 件突发`, pendingTasks + pendingEvents ? `<em>${pendingTasks + pendingEvents} 件待书</em>` : '']);
   const todos = tasks.filter(task => isPersonal(task) && task.estimate_minutes === null).length;
   const goals = currentGoals();
-  set('plan', academicPanel.faceLines().map(escapeHTML));
   set('event', [`<b>${todos}</b> 件待办 · <b>${goals.length}</b> 个目标`, goals.slice(0, 2).map(goal => escapeHTML(goal.title)).join('、')]);
 }
 function busy(button, value, idle, working) {
@@ -406,8 +405,7 @@ function commitXieyi(next) {
   lifePanel?.render();
 }
 
-// ---- 观澜 · 专注与学休（.99）: its own page, with the 案头伴读 entrance ------------------------
-const SCENE_ART = { day: './assets/mate-write-day.webp', dusk: './assets/mate-write-day.webp', night: './assets/mate-write-night.webp' }; // 和伴读同一间书斋
+// ---- 观澜 · 专注与锻炼：只管回看；坐下来专注是伴读那一页（study-mate.js） ------------------------
 // Light to-dos (a 晨/午/晡/暮 slot, no real deadline): their deadline line is hidden from 时序卷, and with it any 金星
 // on the ridge and any 已过截止 叠墨. One set, used by the render and by the header badge.
 function lightDeadlineIds() {
@@ -435,6 +433,11 @@ function renderInkRhythmBar() {
   box.hidden = false;
   box.innerHTML = `<em class="ink-rhythm-tag">记住的作息</em><div class="ink-rhythm-items">${parts.join('')}</div>`;
 }
+/** 司身的运动记录变了：看得见锻炼的那两页跟着重画。 */
+function showMoves() {
+  const page = document.documentElement.dataset.current;
+  if (page === 'focus') renderFocusPage(); else if (page === 'calendar' && calView === 'quarter') renderCalendar();
+}
 var study; // 伴读（var：观澜首次渲染早于它建好）
 var lake; // 观澜的水面只有一块画布，页面重画时挪过去（var：首次渲染早于这一行）
 function renderFocusPage() {
@@ -442,23 +445,9 @@ function renderFocusPage() {
   if (!view) return;
   const nowMs = Date.now();
   const rhythm = currentRhythm(nowMs);
-  const scene = resolveScene('auto', nowMs);
-  const version = document.querySelector('meta[name="sixu-ui-version"]')?.content || '';
-  // 此刻：按今天的日程给出时长与事项；下拉里先放建议的那件，再放今天手札里的事与三天内要截止的事
-  const suggestion = suggestGapSession(calendarResult, nowMs, rhythm);
   const dayStart = Date.parse(`${localDate(nowMs)}T00:00:00+08:00`);
   const dayItems = calendarResult ? calendarItems(calendarResult).filter(item => item.end > dayStart && item.start < dayStart + DAY) : null;
-  const choices = [];
-  const seen = new Set();
-  const push = (task, note) => { if (!task || seen.has(task.id) || task.status !== 'active') return; seen.add(task.id); choices.push({ value: `task:${task.id}`, label: note ? `${task.title} · ${note}` : task.title }); };
-  if (suggestion.taskId) push(snapshot.tasks.find(t => t.id === suggestion.taskId), '此刻排着');
-  for (const t of snapshot.tasks) if (personalDay(t) === localDate(nowMs)) push(t, itemTier(t, 'task') === 'day' ? '今天的当日事' : '今日落笔');
-  for (const t of snapshot.tasks) { const d = Date.parse(t.deadline_at || ''); if (Number.isFinite(d) && d > nowMs && d < nowMs + 3 * DAY) push(t, `截止 ${readable(t.deadline_at)}`); }
-  const pickedId = study?.picked() || suggestion.taskId;
-  if (pickedId) push(snapshot.tasks.find(t => t.id === pickedId));
-  const selectedTask = pickedId ? `task:${pickedId}` : '';
-  view.innerHTML = guanlanMarkup({ state: xieyiState, now: nowMs, weekStart: weekStart(nowMs), scene, sceneSrc: `${SCENE_ART[scene] || SCENE_ART.day}?v=${version}`, snapshot,
-    suggestion, dayItems, taskChoices: choices.slice(0, 10), selectedTask, rhythm });
+  view.innerHTML = guanlanMarkup({ state: xieyiState, now: nowMs, weekStart: weekStart(nowMs), snapshot, dayItems, rhythm, moves: lifePanel?.moves() || [], moveTarget: lifePanel?.moveTarget() || 0 });
   const water = view.querySelector('.gw-water');
   lake ??= createLake({ calm: Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) });
   lake.mount(water, JSON.parse(water.dataset.lake));
@@ -738,8 +727,8 @@ const academicPanel = createAcademicPanel({
   login() { showEnter(); },
   go(where) {
     if (where !== 'plan') return openBoard(where);
-    openRoll('plan');
-    window.SixuRouter?.go('time');
+    window.SixuRouter?.go('agent');
+    showPlan(true);
   },
   render: () => renderAcademic(),
   download: downloadText,
@@ -764,11 +753,18 @@ const academicPanel = createAcademicPanel({
     },
   },
 });
-/** 只在学业数据、账号或服务变了时重画铺纸那一处：别的刷新不会打断正在填的表单。 */
+/** 只在学业数据、账号或服务变了时重画方案那一处：别的刷新不会打断正在填的表单。 */
 function renderAcademic() {
   $('academicPlan').innerHTML = academicPanel.planMarkup();
-  renderRollFaces();
+  renderAbout();
   renderGoals();
+}
+/** 题跋里整理方案的那一叠平时收着，查课用不着它。 */
+function showPlan(open) {
+  const box = $('academicPlan');
+  box.hidden = !open;
+  renderAbout();
+  if (open) { box.focus({ preventScroll: true }); box.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }); }
 }
 document.addEventListener('click', event => academicPanel.onClick(event));
 document.addEventListener('submit', event => academicPanel.onSubmit(event));
@@ -818,6 +814,10 @@ function openNotebook(on = true) {
   renderNotes();
   window.scrollTo({ top: 0 });
 }
+/** 拾遗页哪儿都能放笔记文件：放在随手记那一面，就翻到笔记再收。 */
+const dropsNotes = event => !event.defaultPrevented && document.documentElement.dataset.current === 'notes' && [...(event.dataTransfer?.types || [])].includes('Files');
+document.addEventListener('dragover', event => { if (dropsNotes(event)) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; } });
+document.addEventListener('drop', event => { if (dropsNotes(event)) { event.preventDefault(); openNotebook(); void notebook.take(event.dataTransfer); } });
 window.addEventListener('beforeunload', event => { if (notebook.unsaved()) { void notebook.flush(); event.preventDefault(); event.returnValue = ''; } });
 window.addEventListener('pagehide', () => { void notebook.flush(); });
 window.addEventListener('focus', () => notebook.refresh());
@@ -910,7 +910,7 @@ function renderCalendar() {
     focus: calendarFocus, plans: solveState, weighs, analyzed: calendarAnalyzed,
     desk: deskOpen && !calendarAnalyzed ? deskMarkup({ xieyi: xieyiState, start: calView === 'month' ? monthShown() + 10 * DAY : startMs, horizon: calView === 'month' ? 'month' : 'week', loose, openId: deskPick, today: Date.parse(`${localDate(nowMs)}T00:00:00+08:00`) }) : '',
     deskOpen, deskCount: loose.length,
-    board: calView === 'quarter' ? quarterMarkup({ items: (calendarResult ? calendarItems(calendarResult, startMs) : localWeek(startMs)).filter(item => !(item.type === 'deadline' && lightDeadlineIds().has(item.id))), entriesOf, ledger: weeklyLedgerStats(xieyiState, null, startMs).daily, start: startMs, now: nowMs, openId: alldayPick }) : '',
+    board: calView === 'quarter' ? quarterMarkup({ items: (calendarResult ? calendarItems(calendarResult, startMs) : localWeek(startMs)).filter(item => !(item.type === 'deadline' && lightDeadlineIds().has(item.id))), entriesOf, ledger: weeklyLedgerStats(xieyiState, null, startMs, lifePanel?.moves() || []).daily, start: startMs, now: nowMs, openId: alldayPick }) : '',
     month: calView === 'month' ? monthMarkup(monthModel({ snapshot, xieyi: xieyiState, month: monthShown(), now: nowMs })) : null,
     hiddenDeadlineIds: lightDeadlineIds(), headNote: dayWord, ridge: isPhoneViewport() ? options => ridgeMarkup({ ...options, weights: undefined }) : ridgeMarkup, dragRef,
     allday: calView === 'week' ? day => { const entries = entriesOf(day); const picked = alldayPick && entries.find(entry => entry.id === alldayPick); return alldayMarkup({ entries, day, openId: alldayPick, expanded: alldayFull.has(localDate(day)) }) + (picked ? alldayMenu(picked) : ''); } : null,
@@ -921,7 +921,9 @@ function renderCalendar() {
     sideTop: replanState ? replanMarkup(card, 'side') : '',
     sideToday: todayStateMarkup(focusSettings, snapshot, nowMs, pending, rhythm),
     alertLabel: waiting ? '1 个取舍' : '',
-    rhythmStrip, calBg, calBgPhoto, calBgMenu, mobileSpan, mobileDayOffset }));
+    rhythmStrip, calBg, calBgPhoto, calBgDepth, calBgMenu, mobileSpan, mobileDayOffset }));
+  layPaper();
+  datePicker?.sync();
   syncMobileBoardClass();
   if (calTurn) { host.querySelector('.cal-board')?.classList.add(calTurn); calTurn = ''; }
   host.querySelector('.cal-remind-slot')?.append(remindBar);
@@ -2564,7 +2566,43 @@ function setCalView(view) {
   rememberCalView();
   renderCalendar();
 }
-window.SixuCalendarFlip = { step(step) { stepCalendar(step); return true; } };
+$('calendarView').addEventListener('input', event => {
+  if (!event.target.matches('[data-cal-bg-depth]')) return;
+  calBgDepth = Number(event.target.value);
+  writePaper(storage, { paper: calBg, depth: calBgDepth });
+  layPaper();
+});
+window.SixuCalendarFlip = { step(step) { if (datePicker?.isOpen()) return false; stepCalendar(step); return true; } };
+/** 点左上角的日期跳过去：周视图与四时跳到那一周，月历跳到那个月。 */
+function goToDate(ms) {
+  const from = calView === 'month' ? monthShown() : shownWeek();
+  if (calView === 'month') {
+    const month = monthStartOf(ms); const now = month === monthStartOf(Date.now());
+    calTurn = month === from ? 'is-turn-home' : month > from ? 'is-turn-next' : 'is-turn-prev';
+    calendarWeek = now ? null : weekStart(month); calendarResult = null; solveState = null; calMonth = month;
+    renderCalendar();
+    return;
+  }
+  const week = weekStart(ms);
+  calTurn = week === from ? 'is-turn-home' : week > from ? 'is-turn-next' : 'is-turn-prev';
+  if (isPhoneViewport() && mobileSpan === '3day') mobileDayOffset = 0;
+  showWeek(week);
+}
+/** 小月历上的记号：考试、截止、有安排。课每周都有，不标。 */
+function dateMarks(day) {
+  const items = dayItems({ snapshot, day });
+  const events = items.filter(item => ['temporary', 'appointment', 'start', 'work'].includes(item.type));
+  const exam = events.some(item => isExam(item.title));
+  const due = items.filter(item => item.type === 'deadline').length;
+  return exam || due || events.length ? { exam, due, events: events.length } : null;
+}
+datePicker = createDatePicker({
+  shown: () => (calView === 'month' ? monthShown() : shownWeek()),
+  unit: () => (calView === 'month' ? 'month' : 'week'),
+  marks: dateMarks,
+  heat: month => { const next = shiftMonth(month, 1); const inside = at => at >= month && at < next; return (snapshot.events.filter(event => event.status === 'active' && inside(Date.parse(event.start_at || ''))).length + snapshot.tasks.filter(task => task.status === 'active' && inside(Date.parse(task.deadline_at || ''))).length) / 12; },
+  pick: goToDate,
+});
 
 /** 把还没定的事放到某天，或把已定的挪个时候。at 是钟点（落在时间轴上），day 只定哪天。 */
 const DROP_MINUTES = 60;
@@ -2645,7 +2683,6 @@ createCalendarDrag({
 });
 
 onBoards('click', event => {
-  if (event.target.closest('[data-open-companion]')) { study.show(); return; }
   const modeBtn = event.target.closest('[data-cal-mode]');
   if (modeBtn) { setCalView(modeBtn.dataset.calMode); return; }
   if (event.target.closest('[data-cal-desk]')) {
@@ -2730,9 +2767,10 @@ onBoards('click', event => {
   }
   const logDelBtn = event.target.closest('[data-xy-log-del]');
   if (logDelBtn) { commitXieyi(removeTimeLog(xieyiState, logDelBtn.dataset.xyLogDel)); return; }
+  if (event.target.closest('[data-cal-pick]')) { calBgMenu = false; $('calendarView').querySelector('.pp')?.remove(); datePicker.toggle(); return; }
   if (calBgMenu && !event.target.closest('.cal-bg-wrap')) {
     calBgMenu = false;
-    if (!event.target.closest('[data-cal-span-toggle], [data-cal-week], [data-cal-analyze]')) {
+    if (!event.target.closest('[data-cal-span-toggle], [data-cal-week], [data-cal-analyze], [data-cal-mode]')) {
       renderCalendar();
       return;
     }
@@ -2753,19 +2791,14 @@ onBoards('click', event => {
   const bgPick = event.target.closest('[data-cal-bg-pick]');
   if (bgPick) {
     const mode = bgPick.dataset.calBgPick;
-    if (mode === 'custom' && !calBgPhoto) {
-      calBgMenu = false;
-      openCalBgPicker();
-      return;
-    }
+    if (mode === 'custom' && !calBgPhoto) { openCalBgPicker(); return; }
     calBg = mode;
-    calBgMenu = false;
-    try { localStorage.setItem(CAL_BG_KEY, calBg); } catch {}
-    renderCalendar();
+    writePaper(storage, { paper: calBg, depth: calBgDepth });
+    renderCalendar(); // 菜单不收：一张张换着看，看中了再点别处
+    $('calendarView').querySelector(`[data-cal-bg-pick="${mode}"]`)?.focus({ preventScroll: true });
     return;
   }
   if (event.target.closest('[data-cal-bg-upload]')) {
-    calBgMenu = false;
     openCalBgPicker();
     return;
   }
@@ -2851,17 +2884,23 @@ function handleXieyiLogSubmit(logForm) {
     const minutes = Number(el.minutes?.value);
     const date = String(el.date?.value || localDate(Date.now()));
     const taskId = String(el.taskId?.value || '').trim() || null;
+    if (kind === 'move') {
+      const activity = String(el.activity?.value || '其他');
+      lifePanel.logMove({ activity, minutes, date });
+      tell(`已记下${activity === '其他' ? '锻炼' : activity} ${minutes} 分钟，司身那边也一起算上了。`);
+      return;
+    }
     const linked = taskId ? snapshot.tasks.find(t => t.id === taskId) : null;
     const rawTitle = String(el.title?.value || '').trim();
-    const title = rawTitle || linked?.title || (kind === 'study' ? '专注砚耕' : '留白休歇');
-    commitXieyi(addTimeLog(xieyiState, { kind, title, minutes, date, taskId, source: 'manual' }));
-    if (kind === 'study' && linked) {
+    const title = rawTitle || linked?.title || '专注砚耕';
+    commitXieyi(addTimeLog(xieyiState, { kind: 'study', title, minutes, date, taskId, source: 'manual' }));
+    if (linked) {
       estimateMemory = recordActual(estimateMemory, linked.title, minutes);
       writeMemory(storage, estimateMemory);
       if (linked.estimate_minutes) writeCalibration(storage, recordCalibration(readCalibration(storage), linked.title, linked.estimate_minutes, minutes));
       tell(`已记入砚耕 ${minutes} 分钟，并同步校准「${linked.title}」的耗时记忆。`);
     } else {
-      tell(`已记入${kind === 'study' ? '砚耕' : '闲暇'} ${minutes} 分钟。`);
+      tell(`已记入砚耕 ${minutes} 分钟。`);
     }
   } catch (error) { tell(error.message, 'warning'); }
 }
@@ -4114,7 +4153,7 @@ function unpackVaultPayload(raw) {
   }
   return { nextSnapshot: parseTimeSnapshot(raw), nextXieyi: null, nextLife: null };
 }
-/** 整份备份：四层清单、日历与学休记录、六司的日常。 */
+/** 整份备份：四层清单、日历与专注记录、六司的日常。 */
 const bundleText = () => JSON.stringify({ _sixu_bundle: 1, snapshot: JSON.parse(serializeTimeSnapshot(snapshot)), xieyi: xieyiState, life: lifePanel?.pack() ?? null });
 
 $('importFile').addEventListener('change', async event => {
@@ -4289,7 +4328,7 @@ $('makeVaultCode')?.addEventListener('click', async () => {
     const code = await sealVault(bundleText(), $('vaultPassphrase').value);
     $('vaultCodeBox').value = code;
     const clock = new Date(Date.now() + OFFSET).toISOString().slice(11, 16);
-    $('vaultStatus').textContent = `已生成加密恢复码（${code.length} 字符，${clock}，含清单、日历、学休和六司的日常），可复制发给微信“文件传输助手”。`;
+    $('vaultStatus').textContent = `已生成加密恢复码（${code.length} 字符，${clock}，含清单、日历、专注和六司的日常），可复制发给微信“文件传输助手”。`;
     markBackedUp();
     tell('已生成本机加密恢复码，可直接复制保存。');
   } catch (error) {
@@ -4308,7 +4347,7 @@ $('restoreVaultCode')?.addEventListener('click', async () => {
     const json = await openVault($('vaultCodeBox').value, $('vaultPassphrase').value);
     const { nextSnapshot, nextXieyi, nextLife } = unpackVaultPayload(json);
     const hasData = snapshot.events.length || snapshot.tasks.length || snapshot.routines.length || xieyiState.goals.length || xieyiState.notes.length || xieyiState.logs.length || (xieyiState.wishes || []).length;
-    if (hasData && !window.confirm('还原会替换当前的清单、日历与学休记录；六司的日常只合并，不替换。是否继续？')) return;
+    if (hasData && !window.confirm('还原会替换当前的清单、日历与专注记录；六司的日常只合并，不替换。是否继续？')) return;
     if (nextXieyi) { xieyiState = nextXieyi; writeXieyi(storage, xieyiState); }
     calendarWeek = null;
     commit({ ...nextSnapshot, revision: snapshot.revision + 1 }, { unlock: true, origin: 'seen' });
@@ -4317,7 +4356,7 @@ $('restoreVaultCode')?.addEventListener('click', async () => {
     if (nextLife) lifePanel?.unpack(nextLife); // 合并，不覆盖现有的日常
     renderAll();
     $('vaultPassphrase').value = '';
-    $('vaultStatus').textContent = '已从恢复码还原清单、日历与学休记录，六司的日常并进了现有的，都存在当前浏览器里。';
+    $('vaultStatus').textContent = '已从恢复码还原清单、日历与专注记录，六司的日常并进了现有的，都存在当前浏览器里。';
     tell('已从加密恢复码完整还原清单。');
   } catch (error) {
     $('vaultStatus').textContent = error.message;
@@ -4499,7 +4538,7 @@ function studyTasks() {
     { name: '拾遗', tasks: (snapshot.tasks || []).filter(task => task.status === 'active' && inMemo(task)).slice(0, 6).map(task => ({ id: task.id, title: task.title, note: length(task) })) },
   ];
 }
-/** 一坐收了：记进学休账；关联着事项的，顺手把「估多久」也校准一次。 */
+/** 一坐收了：记进专注账；关联着事项的，顺手把「估多久」也校准一次。 */
 function logStudy({ kind, title, minutes, taskId }) {
   const linked = taskId ? snapshot.tasks.find(task => task.id === taskId) : null;
   const next = addTimeLog(xieyiState, { kind, title, minutes, date: localDate(Date.now()), taskId: linked?.id || null, source: 'focus' });
@@ -4510,6 +4549,10 @@ function logStudy({ kind, title, minutes, taskId }) {
   commitXieyi(next);
   if (kind === 'study') notebookSource = { logId: next.logs.at(-1).id, taskId: linked?.id || null }; // 账已结清；写不写笔记都不影响它
 }
+let beforeStudy = 'today';
+const passThrough = page => { if (page && !['study', 'home', 'enter'].includes(page)) beforeStudy = page; };
+passThrough(document.documentElement.dataset.current); // 一打开就在别的页上：路由那一声已经喊过了
+document.addEventListener('sixu:route', event => passThrough(event.detail));
 study = createStudyMate({
   stage: $('companionStage'),
   host: {
@@ -4522,14 +4565,13 @@ study = createStudyMate({
       const now = Date.now(); const item = calendarResult ? calendarItems(calendarResult).filter(entry => ['routine', 'temporary', 'appointment'].includes(entry.type) && entry.start > now && localDate(entry.start) === localDate(now)).sort((a, b) => a.start - b.start)[0] : null;
       return item ? { title: item.title, clock: new Date(item.start + OFFSET).toISOString().slice(11, 16) } : null;
     },
+    /** 从伴读那一页起身：回到来的那一页；一打开就在伴读的，回今日。 */
+    leave() { window.SixuRouter?.go(beforeStudy); },
     note() { const source = notebookSource; openNotebook(); if (source) void notebook.fromFocus(source); },
     notify(title, body) { try { if (window.Notification?.permission === 'granted') new window.Notification(title, { body, tag: 'sixu-study' }); } catch { /* 发不出就只响一声磬 */ } },
   },
 });
 
-$('focusView')?.addEventListener('change', event => {
-  if (event.target.matches?.('[data-gl-task]')) study.pick(event.target.value.replace(/^task:/, ''));
-});
 $('focusView')?.addEventListener('click', event => {
   const adoptRhythmBtn = event.target.closest('[data-gl-adopt-rhythm]');
   if (adoptRhythmBtn) {
@@ -4544,11 +4586,6 @@ $('focusView')?.addEventListener('click', event => {
     }
     return;
   }
-  const open = event.target.closest('[data-open-companion]');
-  if (open) {
-    study.show({ minutes: Number(open.dataset.openCompanion) || 0 });
-    return;
-  }
   const presetBtn = event.target.closest('[data-xy-log-preset]');
   if (presetBtn) {
     const input = presetBtn.closest('[data-xy-log-form]')?.querySelector('input[name="minutes"]');
@@ -4557,7 +4594,10 @@ $('focusView')?.addEventListener('click', event => {
   }
   const logDelBtn = event.target.closest('[data-xy-log-del]');
   if (logDelBtn) commitXieyi(removeTimeLog(xieyiState, logDelBtn.dataset.xyLogDel));
+  const moveDel = event.target.closest('[data-gl-move-del]');
+  if (moveDel) lifePanel?.dropMove(moveDel.dataset.glMoveDel);
 });
+$('focusView')?.addEventListener('change', event => { if (event.target.name === 'kind') event.target.form.dataset.kind = event.target.value; }); // 记锻炼时换成选项目，不问关联事项
 $('focusView')?.addEventListener('submit', event => {
   const logForm = event.target.closest('[data-xy-log-form]');
   if (!logForm) return;
@@ -4565,11 +4605,13 @@ $('focusView')?.addEventListener('submit', event => {
   handleXieyiLogSubmit(logForm);
 });
 document.addEventListener('sixu:route', event => { if (event.detail === 'focus') renderFocusPage(); });
-// ---- 侧边导航（.121）：宽屏（≥1100px）像 Claude / Codex 那样，左侧一条贴边的窄栏取代整条顶栏——
-// 上面是字标与收放按钮，中间是导航，底部是账号；收起时只剩图标，展开后写全名与副题。窄屏仍是原来的顶栏。
+// ---- 侧边导航（v4.3）：平时不占地方。宽屏上鼠标碰到左边缘，整条侧栏才滑出来盖在页面上，离开就收回；
+// 键盘走到它、点左缘的小把手也会出来。想让它一直在的人按「钉住」，页面才给它让出位置。窄屏仍是原来的顶栏。
 // 移动的是同一组节点，点击、角标与路由高亮都跟着走；顶栏有 overflow:hidden，所以侧栏挂在 [data-app] 下。
-const SIDE_NAV_KEY = 'sixu.sidenav.open';
+const SIDE_NAV_KEY = 'sixu.sidenav.pinned.v1';
 const sideNavQuery = window.matchMedia?.('(min-width: 1100px)');
+const sideNav = { pinned: false, timer: 0 };
+try { sideNav.pinned = window.localStorage.getItem(SIDE_NAV_KEY) === '1'; } catch { /* private mode */ }
 function placeNav() {
   const nav = document.querySelector('.page-tabs');
   const app = document.querySelector('[data-app]');
@@ -4580,19 +4622,16 @@ function placeNav() {
     rail = document.createElement('aside');
     rail.id = 'sideNav';
     rail.className = 'side-nav';
-    rail.innerHTML = '<div class="side-nav-top"><button type="button" class="side-nav-toggle" id="sideNavToggle" aria-expanded="false" aria-controls="sideNav" title="展开侧栏"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.5 4.5v15" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div><div class="side-nav-foot"></div>';
-    app.prepend(rail);
-    // 没手动收放过的人（第一次来、评委）在够宽的屏上默认展开，一眼看到每一项写的是什么；收放过一次就记住。
-    let open = Boolean(window.matchMedia?.('(min-width: 1360px)').matches);
-    try { const saved = window.localStorage.getItem(SIDE_NAV_KEY); if (saved === '1' || saved === '0') open = saved === '1'; } catch { /* private mode */ }
-    setSideNavOpen(open);
-    $('sideNavToggle').addEventListener('click', () => setSideNavOpen(!rail.classList.contains('is-open'), true));
-    // 收起时只剩图标：给每一项一个悬停提示
-    for (const link of nav.querySelectorAll('a')) {
-      const name = link.querySelector('.tab-name')?.textContent || '';
-      const sub = link.querySelector('.tab-sub')?.textContent || '';
-      if (name && !link.title) link.title = sub ? `${name} · ${sub}` : name;
-    }
+    rail.innerHTML = '<div class="side-nav-top"><button type="button" class="side-nav-pin" id="sideNavPin" aria-pressed="false"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M9 3.8h6l-.7 6 3.2 3.4v1.6h-11v-1.6l3.2-3.4zM12 14.8v5.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></button></div><div class="side-nav-foot"></div>';
+    const edge = document.createElement('button');
+    edge.type = 'button';
+    edge.id = 'sideNavEdge';
+    edge.className = 'side-nav-edge';
+    edge.setAttribute('aria-controls', 'sideNav');
+    edge.setAttribute('aria-label', '打开导航');
+    edge.innerHTML = '<i aria-hidden="true"></i>';
+    app.prepend(edge, rail);
+    wireSideNav(rail, edge);
   }
   const brand = document.querySelector('.brand-lockup');
   const account = $('headerAccount');
@@ -4613,23 +4652,54 @@ function placeNav() {
     if ($('backupNudge') && page && page.lastElementChild !== $('backupNudge')) page.append($('backupNudge')); // 窄屏放在页尾，登录按钮上另有一点朱砂提醒
   }
   rail.hidden = !wide;
+  $('sideNavEdge').hidden = !wide;
   document.documentElement.classList.toggle('has-side-nav', wide);
+  pinSideNav(sideNav.pinned);
   placeAccountPopover();
 }
-function setSideNavOpen(open, remember = false) {
-  const rail = $('sideNav');
-  if (!rail) return;
-  rail.classList.toggle('is-open', open);
+function setSideNavOpen(open) {
+  window.clearTimeout(sideNav.timer);
+  $('sideNav')?.classList.toggle('is-open', open);
   document.documentElement.classList.toggle('side-nav-open', open);
-  const toggle = $('sideNavToggle');
-  toggle?.setAttribute('aria-expanded', String(open));
-  if (toggle) toggle.title = open ? '收起侧栏' : '展开侧栏';
-  if (remember) { try { window.localStorage.setItem(SIDE_NAV_KEY, open ? '1' : '0'); } catch { /* private mode */ } }
+  $('sideNavEdge')?.setAttribute('aria-expanded', String(open));
+}
+function pinSideNav(on, remember = false) {
+  sideNav.pinned = on;
+  document.documentElement.classList.toggle('side-nav-pinned', on);
+  const pin = $('sideNavPin');
+  pin?.setAttribute('aria-pressed', String(on));
+  if (pin) { pin.title = on ? '取消钉住，平时收起来' : '钉住，一直显示'; pin.setAttribute('aria-label', pin.title); }
+  if (on) setSideNavOpen(true);
+  else if (!remember) setSideNavOpen(false);
+  if (remember) {
+    try { window.localStorage.setItem(SIDE_NAV_KEY, on ? '1' : '0'); } catch { /* private mode */ }
+    window.dispatchEvent(new Event('resize')); // 正文宽度变了，画布要重新量
+  }
+}
+function wireSideNav(rail, edge) {
+  // 收起之前再看一眼：账号弹层开着、鼠标还在上面、或键盘焦点还在里面，都不收。
+  const busy = () => sideNav.pinned || siceState.authPanelOpen || rail.matches(':hover') || edge.matches(':hover') || (rail.contains(document.activeElement) && document.activeElement.matches(':focus-visible'));
+  const later = (wait = 260) => { window.clearTimeout(sideNav.timer); sideNav.timer = window.setTimeout(() => { if (!busy()) setSideNavOpen(false); }, wait); };
+  // 停一小会儿才开，免得鼠标路过就弹出来；手指没有悬停，点一下就开。
+  // 看的是「动」而不是「在」：换页时鼠标恰好停在边上，不算是来找导航的。
+  let coming = 0;
+  edge.addEventListener('pointermove', event => { if (event.pointerType === 'touch' || coming || !(event.movementX || event.movementY)) return; window.clearTimeout(sideNav.timer); coming = window.setTimeout(() => { coming = 0; setSideNavOpen(true); }, 70); });
+  edge.addEventListener('pointerleave', () => { window.clearTimeout(coming); coming = 0; later(180); });
+  edge.addEventListener('click', event => { setSideNavOpen(true); if (event.detail === 0) rail.querySelector('.page-tabs a')?.focus(); });
+  rail.addEventListener('pointerenter', () => window.clearTimeout(sideNav.timer));
+  rail.addEventListener('pointerleave', () => later());
+  rail.addEventListener('focusin', () => setSideNavOpen(true));
+  rail.addEventListener('focusout', () => later(0));
+  rail.addEventListener('click', event => { if (event.target.closest('.page-tabs a, .brand-lockup') && !sideNav.pinned && window.matchMedia?.('(hover: none)').matches) setSideNavOpen(false); });
+  $('sideNavPin').addEventListener('click', () => pinSideNav(!sideNav.pinned, true));
+  document.addEventListener('pointerdown', event => { if (!sideNav.pinned && rail.classList.contains('is-open') && !event.target.closest?.('#sideNav, #sideNavEdge, #accountLayer')) setSideNavOpen(false); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !sideNav.pinned && !siceState.authPanelOpen && rail.classList.contains('is-open')) { setSideNavOpen(false); if (rail.contains(document.activeElement)) document.activeElement.blur(); } });
 }
 placeNav();
 sideNavQuery?.addEventListener?.('change', placeNav);
 
 if (document.documentElement.dataset.current === 'focus') renderFocusPage();
+if (document.documentElement.dataset.current === 'study') study.show({ page: true });
 
 $('goalsView').addEventListener('submit', async event => {
   const planForm = event.target.closest('[data-yun-plan-form]');
@@ -4758,31 +4828,48 @@ function renderSicePage() {
   renderHeaderAccount();
   const view = $('siceView');
   if (!view) return;
-  const profileOpen = Boolean(view.querySelector('.sc-profile')?.open);
-  const rhythmOpen = Boolean(view.querySelector('.sc-rhythm-edit')?.open);
+  renderAbout();
   const nowMs = Date.now();
   const gate = siceState.governanceGate || computeLocalInterruptionCost({ snapshot, focus: focusSettings, now: nowMs });
   // 本机清点（自然周、上周未竟、跨周计龄）为准，云端清点里本机没有的条目补进来。
   const localThreads = detectDroppedThreads({ snapshot, xieyi: xieyiState, inbox: siceState.inbox, now: nowMs });
   const threads = Array.isArray(siceState.droppedThreads) && authSession?.token ? unionThreads(localThreads, siceState.droppedThreads) : localThreads;
-  const r = currentRhythm(nowMs);
-  view.innerHTML = sicePageMarkup({
+  paint($('siceRest'), sicePageMarkup({
     auth: authSession,
-    profile: userProfile,
     subscriptions: siceState.subscriptions,
     inbox: liveInbox(),
     report: siceState.report,
     loading: siceState.loading,
-    profileOpen, rhythmOpen,
     calibration: readCalibration(storage),
     memory: estimateMemory,
-    feedback: computeLocalFeedback({ snapshot, xieyiState, calibration: readCalibration(storage), profile: userProfile, now: nowMs }),
+    feedback: computeLocalFeedback({ snapshot, xieyiState, calibration: readCalibration(storage), profile: userProfile, moves: lifePanel?.moves() || [], now: nowMs }),
     reachHtml: reachCardMarkup({ auth: authSession, reach: siceState.reach, apiBase, busy: siceState.reachBusy, testResult: siceState.reachTest, webPush: siceState.webPush }),
     droppedHtml: droppedThreadsCardMarkup({ threads }),
     governanceHtml: governanceSideCardMarkup({ governance: userProfile.governance, gate, auth: authSession }),
-    rhythm: r,
-    focus: focusSettings,
+  }));
+}
+/** 「关于你」：没变就不动它，正在查的课、正在填的作息都不会被后台刷新冲掉。 */
+var aboutHtml; // var：首次渲染早于这一行
+function renderAbout() {
+  const host = $('siceAbout');
+  if (!host) return;
+  const open = name => Boolean(host.querySelector(name)?.open);
+  const asked = host.querySelector('[data-about-ask]')?.value || '';
+  const html = aboutMarkup({
+    profile: userProfile, rhythm: currentRhythm(), focus: focusSettings, windows: snapshot.daily_window, academic: academicPanel.overview(),
+    profileOpen: open('.sc-profile'), rhythmOpen: open('.sc-rhythm-edit'), planOpen: !$('academicPlan').hidden,
   });
+  if (html === aboutHtml && host.firstElementChild) return;
+  aboutHtml = html;
+  paint(host, html);
+  const box = host.querySelector('[data-about-ask]');
+  if (box && asked) { box.value = asked; answerAbout(asked); }
+}
+function answerAbout(query) {
+  const box = $('siceAbout').querySelector('[data-about-answer]'); if (!box) return;
+  const { plan, attempts, substitutions } = academicPanel.overview();
+  box.innerHTML = answerMarkup(plan, attempts, substitutions, query);
+  box.closest('.ab-plan').classList.toggle('is-asked', Boolean(String(query).trim()));
 }
 
 // ---- 提醒：日历订阅地址与推送设置（后端 /api/v3/reach + Web Push）--------------------------------------
@@ -5170,7 +5257,16 @@ $('siceView')?.addEventListener('change', event => {
   const toggle = event.target.closest('[data-reach-toggle]');
   if (toggle) saveReach({ [toggle.dataset.reachToggle]: toggle.checked }, 'toggle', '');
 });
+$('siceView')?.addEventListener('input', event => { if (event.target.matches('[data-about-ask]')) answerAbout(event.target.value); });
 $('siceView')?.addEventListener('click', async event => {
+  const word = event.target.closest('[data-about-word]');
+  if (word) { // 再点一次就收回去
+    const box = $('siceAbout').querySelector('[data-about-ask]');
+    box.value = box.value === word.dataset.aboutWord ? '' : word.dataset.aboutWord;
+    answerAbout(box.value);
+    return;
+  }
+  if (event.target.closest('[data-about-plan]')) { showPlan($('academicPlan').hidden); return; }
   const copyBtn = event.target.closest('[data-reach-copy]');
   if (copyBtn) {
     try { await navigator.clipboard.writeText(copyBtn.dataset.reachCopy); tell('订阅地址已复制。它是你的私人地址，别发到群里。'); }
@@ -5324,7 +5420,7 @@ $('siceView')?.addEventListener('click', async event => {
       } catch { rep = null; }
     }
     if (!rep) {
-      const fb = computeLocalFeedback({ snapshot, xieyiState, calibration: readCalibration(storage), profile: userProfile, now: Date.now() });
+      const fb = computeLocalFeedback({ snapshot, xieyiState, calibration: readCalibration(storage), profile: userProfile, moves: lifePanel?.moves() || [], now: Date.now() });
       rep = localWeeklyReport({ xieyiState, feedback: fb, start: shownWeek(), now: Date.now(), rhythm: currentRhythm() });
       const key = `local-weekly:${rep.title}`;
       if (!siceState.inbox.some(i => i.source_key === key)) {
@@ -5588,7 +5684,7 @@ $('siceView')?.addEventListener('click', async event => {
       request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
       syncWorkspaceToCloud({ silent: true }).catch(() => {});
     }
-    tell('已清空专注、易倦与作息约束的记忆；铺纸的作息范围没动，留白照旧。');
+    tell('已清空专注、易倦与底线；起居没动，留白照旧。');
   }
 });
 
@@ -5606,6 +5702,13 @@ $('siceView')?.addEventListener('submit', async event => {
         weekend: span(Boolean(data.get('we_on')), data.get('we_start'), data.get('we_end')),
         low: span(Boolean(data.get('low_on')), data.get('low_start'), data.get('low_end')),
       });
+      // 起居就是铺纸里的作息范围。没动过的那一行不写回去，免得把各天不同的细设抹平
+      const wasOn = name => rhythmForm.elements[name].defaultChecked; const same = name => rhythmForm.elements[name].value === rhythmForm.elements[name].defaultValue;
+      const homes = [['hw', [0, 1, 2, 3, 4]], ['hh', [5, 6]]].filter(([key]) => rhythmForm.elements[`${key}_on`].checked !== wasOn(`${key}_on`) || (rhythmForm.elements[`${key}_on`].checked && !(same(`${key}_start`) && same(`${key}_end`))));
+      let windows = snapshot.daily_window ? [...snapshot.daily_window] : Array(7).fill(null);
+      for (const [key, days] of homes) for (const day of days) windows[day] = span(rhythmForm.elements[`${key}_on`].checked, data.get(`${key}_start`), data.get(`${key}_end`));
+      if (windows.every(window => window === null)) windows = null;
+      const nextSnapshot = homes.length ? setDailyWindow(snapshot, windows) : null;
       const slots = data.getAll('preferred_focus_slots').map(s => String(s)).filter(Boolean);
       const constraints = String(data.get('constraints') || '').trim();
       userProfile = normalizeProfile({
@@ -5616,13 +5719,15 @@ $('siceView')?.addEventListener('submit', async event => {
       });
       writeProfile(storage, userProfile);
       saveFocus(nextFocus);
+      if (nextSnapshot) commit(nextSnapshot);
       renderInkRhythmBar();
+      const edit = rhythmForm.closest('details'); if (edit) edit.open = false;
       renderSicePage();
       if (authSession?.token) {
         request('/api/v3/agent/profile', { profile: userProfile }, apiBase, 12000).catch(() => {});
         syncWorkspaceToCloud({ silent: true }).catch(() => {});
       }
-      const keptAny = Boolean(nextFocus.windows.length || (nextFocus.lowWindows || []).length || slots.length || constraints);
+      const keptAny = Boolean(nextFocus.windows.length || (nextFocus.lowWindows || []).length || slots.length || constraints || snapshot.daily_window);
       tell(keptAny ? '已记住你的作息与节律，研墨、日历、观澜与题跋已同步更新。' : '已清空作息节律记忆，不设也不影响排期与日历。');
     } catch (err) {
       tell(err.message || '作息时间范围填写有误，结束需晚于开始。', 'warning');
@@ -5642,7 +5747,6 @@ $('siceView')?.addEventListener('submit', async event => {
       stage: String(data.get('stage') || '').trim(),
       primary_goals: splitTags(data.get('primary_goals')),
       interests: splitTags(data.get('interests')),
-      constraints: String(data.get('constraints') || '').trim(),
     });
     writeProfile(storage, userProfile);
     if (authSession?.token) {
@@ -5650,6 +5754,7 @@ $('siceView')?.addEventListener('submit', async event => {
         .then(res => { if (res?.feedback) { siceState.feedback = res.feedback; renderSicePage(); } })
         .catch(() => {});
     }
+    const edit = profileForm.closest('details'); if (edit) edit.open = false;
     renderSicePage();
     tell('已保存个人画像与长期记忆，后续对话与推演会自动参照。');
     return;
@@ -5733,9 +5838,11 @@ lifePanel = createLifePanel({
   wakeClock() { const start = snapshot.daily_window?.[(new Date(Date.now() + OFFSET).getUTCDay() + 6) % 7]?.start; return start ? Number(start.slice(0, 2)) + Number(start.slice(3)) / 60 - 0.5 : null; },
   useDefaultWindow() { commit(setDailyWindow(snapshot, DEFAULT_WINDOW)); tell('先按这个作息算空闲，随时可以在铺纸里改。'); },
   openDay: day => { showWeek(weekStart(Date.parse(`${day}T00:00:00+08:00`))); },
-  openFocus: () => study.show(),
+  openFocus: () => window.SixuRouter?.go('study'),
+  lifeChanged: showMoves,
   openInk, say: sayFromToday,
 });
+showMoves(); // 观澜和四时在它接好之前就画过一遍
 // 今日的落笔框要先画出来，抽屉才认得出那个入口。
 inkPanel = createInkPanel({ onRail: setRail });
 answerCaller();

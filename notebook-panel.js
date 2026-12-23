@@ -8,11 +8,14 @@
 import * as core from './notebook-core.js';
 import { createNotebookStore } from './notebook-store.js';
 import { slotBounds } from './time-state.js';
-import { courseKey, coursesOf, displayTitle, editorMarkup, emptyDesk, filterMarkup, listMarkup, noticeMarkup, planMarkup, renderMarkdown, restoreMarkup, shellMarkup, statusText, todoButton, todosMarkup } from './notebook-view.js';
+import { courseKey, coursesOf, displayTitle, editorMarkup, emptyDesk, filterMarkup, listMarkup, mentionsMarkup, noticeMarkup, planMarkup, renderMarkdown, restoreMarkup, shellMarkup, statusText, todoButton, todosMarkup, vaultMarkup } from './notebook-view.js';
+import { MAX_VAULT_NOTE, cleanPath, inFolder, isNoteFile, linkIndex, mentionsOf, rowOf, sortVault, toSave, vaultRows } from './vault-import.js';
 
 const SAVE_AFTER = 500;
 const SAVE_AT_LEAST = 5000;
-const MAX_FILE = 20 * 1048576;
+const MAX_FILE = 200 * 1048576; // 整本备份可能装着整个 Obsidian 库
+const ROWS = 80; // 目录一次画这么多篇，其余点一下再接着画
+const BATCH = 100;
 const beijingDay = ms => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const why = link => `排的时候在第 ${link.line} 行。现在有几行一样，或那一行改写、挪走了，分不清是哪一条。请找到那一行勾上；已经核对过，就点「知道了」。`;
@@ -22,11 +25,12 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
   const doc = host.ownerDocument;
   const $ = selector => host.querySelector(selector);
   const stranded = new Map(); // 换账号时没存下的草稿，按原分区留在内存里，回到那个账号再还给它
-  const ui = { query: '', course: '', mode: 'write', pane: 'list', folded: false };
+  const ui = { query: '', course: '', mode: 'write', pane: 'list', folded: false, rows: ROWS };
   let session = null;
-  let layer = null; // { type: 'plan' | 'restore', ... }
+  let layer = null; // { type: 'plan' | 'restore' | 'vault', ... }
   let opener = null;
   let todoTimer = 0;
+  let searchTimer = 0;
 
   function openSession(owner) {
     const next = { scope: owner, store: null, notes: [], loaded: false, loading: null, error: '', draft: null, reviews: new Map(), timer: 0, guest: 0 };
@@ -44,7 +48,7 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
     const old = session;
     session = openSession(owner);
     layer = null;
-    Object.assign(ui, { query: '', course: '', pane: session.draft ? 'note' : 'list' });
+    Object.assign(ui, { query: '', course: '', rows: ROWS, pane: session.draft ? 'note' : 'list' });
     if (old) {
       globalThis.clearTimeout(old.timer);
       const writing = !host.hidden && Boolean(old.draft);
@@ -328,15 +332,152 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
 
   // ---- 导入导出 ----
   const safeName = text => text.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || '笔记';
-  const readFile = async file => { if (file.size > MAX_FILE) throw new Error('文件超过 20 MB，不像是笔记，请检查是不是选错了。'); return file.text(); };
-  async function importMd(file) {
+  const readFile = async file => { if (file.size > MAX_FILE) throw new Error('文件超过 200 MB，不像是笔记，请检查是不是选错了。'); return file.text(); };
+  /** 单独一篇：直接收下并打开。 */
+  async function importMd({ file, path }) {
     const s = session;
-    let note;
-    try { note = core.importMarkdown(await readFile(file), file.name); } catch (failure) { return tell(`没有导入：${plain(failure)}`, 'error'); }
+    let text;
+    try { text = await readFile(file); } catch (failure) { return tell(`没有导入：${plain(failure)}`, 'error'); }
+    if (text.length > MAX_VAULT_NOTE) return tell('这一篇超过 50 万字，会把页面拖慢，没有收。可以拆成几篇再来。', 'warning');
+    if (!s.loaded) await load(s);
     if (!active(s) || !await leave() || !active(s)) return;
-    show(note, { focus: false });
+    const [entry] = sortVault([{ path, text, at: file.lastModified }], s.notes);
+    if (entry.kind === 'same') { await open(entry.note.id, { mode: 'read' }); return tell('这篇已经有了，内容没变。'); }
+    let title = '';
+    if (entry.kind === 'both') {
+      if (!confirm(`「${entry.title}」在司序和 Obsidian 里都改过，不能直接合在一起。要把 Obsidian 里的这份另存一篇吗？`)) { await open(entry.note.id, { mode: 'read' }); return; }
+      title = `${entry.title}（Obsidian 里的）`;
+    } else if (entry.kind === 'update' && entry.loose && !confirm(`司序里已经收过「${entry.note.source.path}」。用这个文件的内容更新它吗？点“取消”就另存一篇。`)) title = `${entry.title}（另一份）`;
+    if (title) entry.kind = 'new';
+    const { note } = toSave(entry, now());
+    if (title) { note.title = title; delete note.source; }
+    show(note, { mode: 'read', focus: false });
     touch(s);
-    if (await save(s) && active(s)) tell('已导入为一篇新笔记。');
+    if (await save(s) && active(s)) tell(entry.kind === 'update' ? '已按 Obsidian 里的新内容更新。' : '已导入为一篇新笔记。');
+  }
+
+  // ---- 整个文件夹：先读，再给看一眼，点了才写 ----
+  const vaultOpen = mine => layer === mine && active(mine.session);
+  const picked = mine => mine.entries.filter(entry => (entry.kind === 'new' || entry.kind === 'update') && !mine.off.has(rowOf(entry.path)));
+  function tallyVault(mine) {
+    const count = { new: 0, update: 0, same: 0, both: 0 };
+    for (const entry of mine.entries) count[entry.kind] += 1;
+    const wanted = mine.entries.filter(entry => entry.kind === 'new' || entry.kind === 'update');
+    const loose = wanted.filter(entry => !entry.path.includes('/')).length;
+    const rows = vaultRows(mine.entries).map(row => {
+      const inside = wanted.filter(entry => inFolder(entry.path, row.key));
+      const off = inside.filter(entry => mine.off.has(rowOf(entry.path))).length;
+      return { ...row, todo: inside.length, on: inside.length > 0 && (!off ? true : off === inside.length ? false : 'some') };
+    });
+    if (loose && rows.length) rows.push({ key: '', name: '不在文件夹里的', depth: 0, todo: loose, on: !mine.off.has('') });
+    Object.assign(mine, { count, rows, both: mine.entries.filter(entry => entry.kind === 'both').map(entry => entry.title), picked: picked(mine).length });
+  }
+  function toggleRow(key, on) {
+    const mine = layer;
+    if (mine?.type !== 'vault' || mine.state !== 'ready') return;
+    for (const row of new Set(mine.entries.map(entry => rowOf(entry.path)))) if (row === key || (key && inFolder(`${row}/`, key))) mine.off[on ? 'delete' : 'add'](row);
+    tallyVault(mine);
+    const scroll = $('.nb-rows')?.scrollTop || 0;
+    paintLayer();
+    const list = $('.nb-rows');
+    if (list) { list.scrollTop = scroll; [...list.querySelectorAll('[data-nb-row]')].find(el => el.dataset.nbRow === key)?.focus({ preventScroll: true }); }
+  }
+  function paintProgress(mine) {
+    if (layer !== mine) return;
+    const bar = $('#nbProgress');
+    if (bar) bar.value = mine.done;
+    const text = $('#nbProgressText');
+    if (text) text.textContent = `${mine.done} / ${mine.total} 篇`;
+  }
+  /** files: [{ file, path }]，来自选文件、选文件夹或拖进来。 */
+  async function takeIn(files) {
+    sync();
+    const s = session;
+    const chosen = files.map(({ file, path }) => ({ file, path: cleanPath(path) })).filter(({ path }) => isNoteFile(path));
+    if (!chosen.length) return tell(files.length ? '里面没有找到 .md 笔记。' : '这个文件夹是空的。', 'warning');
+    if (layer?.busy) return;
+    if (chosen.length === 1) return importMd(chosen[0]);
+    if (!s.loaded && !await load(s)) return tell('笔记还没取出来，这次先不收。', 'error');
+    if (!active(s) || !await leave() || !active(s)) return;
+    const mine = { type: 'vault', session: s, scope: s.scope, state: 'reading', done: 0, total: chosen.length, entries: [], off: new Set(), long: [], failed: [], both: [], rows: [], error: '' };
+    layer = mine;
+    paintLayer();
+    const read = new Array(chosen.length);
+    let next = 0;
+    const name = path => path.split('/').pop().replace(/\.(md|markdown|txt)$/i, '');
+    const worker = async () => {
+      while (next < chosen.length && vaultOpen(mine)) {
+        const at = next; next += 1;
+        const { file, path } = chosen[at];
+        try {
+          if (file.size > MAX_VAULT_NOTE * 4) mine.long.push(name(path));
+          else { const text = await file.text(); if (text.length > MAX_VAULT_NOTE) mine.long.push(name(path)); else read[at] = { path, text, at: file.lastModified }; }
+        } catch { mine.failed.push(name(path)); }
+        mine.done += 1;
+        if (mine.done % 25 === 0) paintProgress(mine);
+      }
+    };
+    await Promise.all(Array.from({ length: 12 }, worker));
+    if (!vaultOpen(mine)) return;
+    mine.entries = sortVault(read.filter(Boolean), s.notes);
+    mine.state = 'ready';
+    tallyVault(mine);
+    paintLayer();
+  }
+  /** 放下来的东西：整本备份走恢复，其余按笔记收。 */
+  const take = transfer => filesIn(transfer).then(files => (files.length === 1 && /\.json$/i.test(files[0].path) ? importAll(files[0].file) : takeIn(files)));
+  async function confirmVault() {
+    const mine = layer;
+    if (mine?.type !== 'vault' || mine.state !== 'ready') return;
+    const s = session;
+    if (s !== mine.session || scope() !== mine.scope) { layer = null; paintLayer(); return tell('账号已经换了，这次没有收。', 'warning'); }
+    const todo = picked(mine);
+    if (!todo.length) return;
+    Object.assign(mine, { state: 'saving', busy: true, error: '', done: 0, total: todo.length });
+    paintLayer();
+    let kept = 0;
+    let stopped = null;
+    for (let from = 0; from < todo.length; from += BATCH) {
+      const part = todo.slice(from, from + BATCH);
+      try {
+        const jobs = part.map(entry => toSave(entry, now()));
+        const results = s.store.saveMany ? await s.store.saveMany(jobs) : await Promise.all(jobs.map(job => s.store.save(job.note, job.expected)));
+        kept += results.filter(result => !result.ok).length; // 别的标签页刚改过或删掉的，以那边为准
+      } catch (failure) { stopped = failure; break; }
+      part.forEach(entry => { entry.kind = 'same'; });
+      mine.done += part.length;
+      paintProgress(mine);
+    }
+    mine.busy = false;
+    if (mine.done) announce();
+    await load(s);
+    if (layer !== mine) return;
+    if (stopped) { mine.state = 'ready'; mine.error = `${mine.done ? `已收 ${mine.done} 篇，` : ''}后面的没有存下：${plain(stopped)} 可以接着收，已收的不会重复。`; tallyVault(mine); paintLayer(); return; }
+    layer = null;
+    Object.assign(ui, { rows: ROWS, query: '', pane: s.draft ? ui.pane : 'list' });
+    paintLayer();
+    paintAll({ keepEditor: true });
+    $('[data-nb-course]')?.focus({ preventScroll: true });
+    void doc.defaultView.navigator.storage?.persist?.()?.catch?.(() => {}); // 请浏览器别在空间紧张时先清掉这里
+    tell(`收下了 ${mine.done - kept} 篇。${kept ? `另有 ${kept} 篇在别的标签页刚改过，没有动。` : ''}`);
+  }
+  /** 拖进来的东西：文件夹要一层层走进去，每次最多给一百个，得要到空为止。 */
+  async function filesIn(transfer) {
+    const roots = [...(transfer.items || [])].map(item => item.webkitGetAsEntry?.()).filter(Boolean);
+    if (!roots.length) return [...(transfer.files || [])].map(file => ({ file, path: file.name }));
+    const found = [];
+    const walk = async (entry, path) => {
+      if (entry.name.startsWith('.')) return;
+      if (entry.isFile) { if (isNoteFile(path) || roots.length === 1) found.push({ path, file: await new Promise((resolve, reject) => { entry.file(resolve, reject); }).catch(() => null) }); return; }
+      const reader = entry.createReader();
+      for (;;) {
+        const part = await new Promise(resolve => { reader.readEntries(resolve, () => resolve([])); });
+        if (!part.length) return;
+        for (const child of part) await walk(child, `${path}/${child.name}`);
+      }
+    };
+    for (const root of roots) await walk(root, root.name);
+    return found.filter(item => item.file);
   }
   /** 整批先看后存。每篇都是新编号、不带任务关联的副本；内容完全一样的不再存第二份。文件里没有账号凭据，所以一律按跨账号处理。 */
   function previewRestore(batch, heading) {
@@ -465,11 +606,12 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
     if (!$('#nbList') || !session) return;
     const s = session;
     let shown = core.searchNotes(s.notes, ui.query);
-    if (ui.course) shown = shown.filter(note => (ui.course === 'none' ? !note.course : courseKey(note.course) === ui.course));
+    const { course } = ui;
+    if (course) shown = shown.filter(note => (course === 'none' ? !note.course : course === 'here' ? !note.source : course.startsWith('dir:') ? inFolder(note.source?.path, course.slice(4)) : courseKey(note.course) === course));
     shown = [...shown].sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0));
     const focused = doc.activeElement?.closest?.('#nbList [data-nb]');
     const key = focused && [focused.dataset.nb, focused.dataset.id];
-    $('#nbList').innerHTML = listMarkup({ notes: shown, total: s.notes.length, openId: s.draft?.base.id, draftNew: Boolean(s.draft && !s.draft.base.revision), reviews: new Set([...s.reviews.values()].map(item => item.noteId)), loading: !s.loaded && !s.error, error: s.error, guest: s.guest });
+    $('#nbList').innerHTML = listMarkup({ notes: shown.slice(0, ui.rows), more: Math.max(0, shown.length - ui.rows), total: s.notes.length, openId: s.draft?.base.id, draftNew: Boolean(s.draft && !s.draft.base.revision), reviews: new Set([...s.reviews.values()].map(item => item.noteId)), loading: !s.loaded && !s.error, error: s.error, guest: s.guest });
     if (key) [...host.querySelectorAll('#nbList [data-nb]')].find(el => el.dataset.nb === key[0] && el.dataset.id === key[1])?.focus({ preventScroll: true });
     const filter = $('[data-nb-course]');
     const options = filterMarkup({ notes: s.notes, course: ui.course });
@@ -504,7 +646,8 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
     const box = $('#nbRead');
     if (!box || !session.draft) return;
     const todos = new Map(todosOf(session.draft).map(todo => [todo.line, todo]));
-    box.innerHTML = renderMarkdown(session.draft.markdown, line => (todos.has(line) ? todoButton(todos.get(line)) : '')) || '<p class="nb-empty">还没有正文。</p>';
+    const find = linkIndex(session.notes);
+    box.innerHTML = (renderMarkdown(session.draft.markdown, line => (todos.has(line) ? todoButton(todos.get(line)) : ''), { known: name => Boolean(find(name)) }) || '<p class="nb-empty">还没有正文。</p>') + mentionsMarkup(mentionsOf(session.notes, compose(session.draft)));
   }
   function paintEditor() {
     const desk = $('#nbDesk');
@@ -529,8 +672,9 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
     if (!box) return;
     const before = box.contains(doc.activeElement) ? doc.activeElement.name : '';
     const wasOpen = Boolean(box.firstElementChild);
-    box.innerHTML = !layer ? '' : layer.type === 'plan' ? planMarkup({ plan: layer, days: { min: beijingDay(now()) }, slots, signedIn: signedIn() }) : restoreMarkup({ restore: layer });
+    box.innerHTML = !layer ? '' : layer.type === 'plan' ? planMarkup({ plan: layer, days: { min: beijingDay(now()) }, slots, signedIn: signedIn() }) : layer.type === 'vault' ? vaultMarkup({ vault: layer }) : restoreMarkup({ restore: layer });
     if (!layer) return;
+    for (const some of box.querySelectorAll('[data-some]')) some.indeterminate = true;
     const target = (before && box.querySelector(`[name="${before}"]`)) || (!wasOpen && box.querySelector('[name="title"]')) || box.querySelector('[role="dialog"]');
     target?.focus({ preventScroll: true });
   }
@@ -543,7 +687,13 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
 
   const commands = {
     async new() { const s = session; if (s.draft && !s.draft.base.revision && !worthSaving(s.draft)) { ui.pane = 'note'; paintAll(); $('[data-nb-field="markdown"]')?.focus(); return; } if (await leave() && active(s)) show(blank()); },
-    open: ({ id }) => open(id),
+    open: ({ id }) => open(id, { mode: session.notes.find(note => note.id === id)?.source ? 'read' : 'write' }),
+    'more-rows'() { ui.rows += ROWS * 2; const at = $('#nbList').scrollTop; paintList(); $('#nbList').scrollTop = at; },
+    async wiki({ name }) {
+      const note = linkIndex(session.notes)(name);
+      if (note) { await open(note.id, { mode: 'read' }); $('#nbRead')?.scrollTo?.(0, 0); } else tell(`这里还没有「${name.split('#')[0]}」这一篇。`);
+    },
+    out({ url }) { if (/^https?:\/\//i.test(url)) doc.defaultView.open(url, '_blank', 'noopener,noreferrer'); },
     resume() { ui.pane = 'note'; paintAll(); },
     async back() { const s = session; if (!await leave() || !active(s)) return; const id = s.draft?.base.id; if (s.draft && (!s.draft.base.revision || s.draft.dirty)) s.draft = null; ui.pane = 'list'; paintAll(); [...host.querySelectorAll('.nb-entry')].find(el => el.dataset.id === id)?.focus({ preventScroll: true }); },
     fold() { ui.folded = !ui.folded; host.dataset.folded = String(ui.folded); $(ui.folded ? '.nb-unfold' : '.nb-fold')?.focus({ preventScroll: true }); },
@@ -593,6 +743,7 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
     /** 用户说「知道了」：只在这一条关联上记下已核对，刷新后不再问。正文一个字不动。 */
     'dismiss-review'({ id }) { const s = session; s.reviews.delete(id); s.draft.links = acknowledge(s.draft, id).links; touch(s); void save(s); paintList(); paintEditorNotice(); },
     'pick-md': () => $('[data-nb-file="md"]').click(),
+    'pick-dir'() { const input = $('[data-nb-file="dir"]'); if ('webkitdirectory' in input) input.click(); else { tell('这个浏览器不能选文件夹，请一次选中多篇 .md。'); $('[data-nb-file="md"]').click(); } },
     'pick-json': () => $('[data-nb-file="json"]').click(),
     'export-all': exportAll,
     'close-layer'() { if (!layer?.busy) closeLayer(); },
@@ -608,7 +759,7 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
   });
   host.addEventListener('input', event => {
     const { target } = event;
-    if (target.matches('[data-nb-search]')) { ui.query = target.value; paintList(); return; }
+    if (target.matches('[data-nb-search]')) { Object.assign(ui, { query: target.value, rows: ROWS }); globalThis.clearTimeout(searchTimer); if (session && session.notes.length > 300) searchTimer = globalThis.setTimeout(paintList, 160); else paintList(); return; }
     const field = target.dataset.nbField;
     if ((field !== 'title' && field !== 'markdown') || !session?.draft) return;
     session.draft[field] = field === 'markdown' && session.draft.markdown.includes('\r\n') ? target.value.replace(/\n/g, '\r\n') : target.value;
@@ -620,7 +771,8 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
   host.addEventListener('compositionend', () => { composing = false; if (session?.loaded) void settle(); });
   host.addEventListener('change', event => {
     const { target } = event;
-    if (target.matches('[data-nb-course]')) { ui.course = target.value; paintList(); return; }
+    if (target.matches('[data-nb-course]')) { Object.assign(ui, { course: target.value, rows: ROWS }); paintList(); return; }
+    if (target.matches('[data-nb-row]')) { toggleRow(target.dataset.nbRow, target.checked); return; }
     if (target.dataset.nbField === 'course' && session?.draft) {
       session.draft.course = target.value ? coursesOf([{ course: session.draft.course }], courses()).find(course => courseKey(course) === target.value) || null : null;
       touch(session);
@@ -628,10 +780,10 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
     }
     if (target.matches('[data-nb-form="plan"] [name]') && layer?.type === 'plan') { layer[target.name] = target.value; if (target.name === 'slot') paintLayer(); return; }
     if (target.matches('[data-nb-file]') && target.files?.[0]) {
-      const file = target.files[0];
+      const files = [...target.files];
       const kind = target.dataset.nbFile;
       target.value = '';
-      void (kind === 'md' ? importMd(file) : importAll(file));
+      void (kind === 'json' ? importAll(files[0]) : takeIn(files.map(file => ({ file, path: file.webkitRelativePath || file.name }))));
     }
   });
   host.addEventListener('submit', event => {
@@ -640,6 +792,7 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
     event.preventDefault();
     sync();
     if (form.dataset.nbForm === 'restore') void confirmRestore();
+    else if (form.dataset.nbForm === 'vault') void confirmVault();
     else void confirmPlan(Object.fromEntries(['title', 'day', 'slot', 'start', 'end'].map(name => [name, form.elements.namedItem(name)?.value ?? ''])));
   });
   host.addEventListener('keydown', event => {
@@ -652,6 +805,15 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
     const edge = event.shiftKey ? stops[0] : stops.at(-1);
     if (doc.activeElement === edge || doc.activeElement === sheet) { event.preventDefault(); (event.shiftKey ? stops.at(-1) : stops[0])?.focus(); }
   });
+  const carriesFiles = event => [...(event.dataTransfer?.types || [])].includes('Files');
+  host.addEventListener('dragover', event => { if (!carriesFiles(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; host.classList.add('is-drop'); });
+  host.addEventListener('dragleave', event => { if (!host.contains(event.relatedTarget)) host.classList.remove('is-drop'); });
+  host.addEventListener('drop', event => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    host.classList.remove('is-drop');
+    void take(event.dataTransfer);
+  });
   doc.addEventListener('selectionchange', () => { if (doc.activeElement?.matches?.('[data-nb-field="markdown"]') && host.contains(doc.activeElement)) paintCaret(); });
   // 手机键盘弹出时，写作区缩到看得见的那一截里，光标所在的行不被挡住。
   const viewport = doc.defaultView.visualViewport;
@@ -661,6 +823,7 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
   return {
     sync,
     fromFocus,
+    take,
     /** 进入或离开笔记视图。 */
     show(on) {
       if (host.hidden === !on) { if (on) sync(); return; }

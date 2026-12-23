@@ -14,7 +14,6 @@ import {
   xingyunSceneMarkup,
   inferSlotFromText,
   itemTier,
-  ledgerMarkup,
   markNotePromoted,
   migrateLegacyNotes,
   normalizeXieyiState,
@@ -37,7 +36,7 @@ const fixture = JSON.parse(readFileSync(new URL('./fixtures/calendar-v3.json', i
 const MONDAY = Date.parse('2026-11-09T00:00:00+08:00');
 const DAY = 86400000;
 
-test('xieyi state lifecycle manages goals, four-slot rough notes, and study/leisure logs', () => {
+test('xieyi state lifecycle manages goals, four-slot rough notes, and study logs', () => {
   let state = createXieyiState();
   assert.equal(SLOTS.map(s => s.name).join(''), '晨午晡暮');
   assert.equal(GOAL_HORIZONS.map(h => h.name).join('/'), '周志/月志/学期志');
@@ -60,13 +59,15 @@ test('xieyi state lifecycle manages goals, four-slot rough notes, and study/leis
   assert.deepEqual([state.notes[0].done, state.notes[0].promotedTaskId], [true, 't-p1']);
 
   state = addTimeLog(state, { kind: 'study', title: '相机标定阅读', minutes: 50, date: '2026-11-10' });
-  state = addTimeLog(state, { kind: 'leisure', title: '散步听歌', minutes: 25, date: '2026-11-10' });
-  const stats = weeklyLedgerStats(state, fixture.result, MONDAY);
+  assert.throws(() => addTimeLog(state, { kind: 'leisure', title: '散步听歌', minutes: 25, date: '2026-11-10' }), /只记专注/, 'rest is no longer written down');
+  state = { ...state, logs: [...state.logs, { id: 'xl-old', kind: 'leisure', title: '散步听歌', minutes: 25, date: '2026-11-10', taskId: null, source: 'manual', at: 1 }] };
+  const stats = weeklyLedgerStats(state, fixture.result, MONDAY, [{ id: 'lr-1', activity: '跑步', minutes: 30, date: '2026-11-10', at: 2 }, { id: 'lr-2', activity: '其他', minutes: 20, date: '2026-11-17', at: 3 }]);
   assert.equal(stats.studyMinutes, 50);
-  assert.equal(stats.leisureMinutes, 25);
+  assert.equal(stats.moveMinutes, 30, 'only exercise of this week counts, old rest does not');
   assert.equal(stats.plannedWorkMinutes, 120);
   assert.equal(stats.daily[1].study, 50);
-  assert.equal(stats.daily[1].leisure, 25);
+  assert.equal(stats.daily[1].move, 30);
+  assert.deepEqual(stats.recentLogs.map(log => [log.kind, log.title]).sort(), [['leisure', '散步听歌'], ['move', '跑步'], ['study', '相机标定阅读']], 'old rest stays on the list');
 
   const normalized = normalizeXieyiState(JSON.parse(JSON.stringify(state)));
   assert.deepEqual(normalized.goals, state.goals);
@@ -134,12 +135,8 @@ test('当日事: which day, which part of the day, and never the ones without a 
   assert.ok(migratedTask);
   assert.equal(mig.xieyi.slots[migratedTask.id], 'chen');
 
-  const side = ledgerMarkup({ state, result: fixture.result, start: MONDAY, now: MONDAY + DAY, snapshot: fixture.snapshot, compact: true });
-  assert.match(side, /xy-ledger is-compact/);
-  assert.match(side, /xy-log-fold/);
-
-  // 观澜: the week's 砚耕 as ripples on calm water, 闲暇 as warm light, last week as dashed rings, four weeks as an ink grid
-  const gl = guanlanMarkup({ state, now: MONDAY + DAY, weekStart: MONDAY, scene: 'dusk', sceneSrc: './assets/mate-write-day.webp', snapshot: fixture.snapshot });
+  // 观澜: the week's 砚耕 as ripples on calm water, 锻炼 as a lantern, last week as dashed rings, four weeks as an ink grid
+  const gl = guanlanMarkup({ state, now: MONDAY + DAY, weekStart: MONDAY, snapshot: fixture.snapshot });
   const water = JSON.parse(gl.match(/data-lake="([^"]*)"/)[1].replace(/&quot;/g, '"'));
   const rings = (Array.isArray(water) ? water : water.days).map(day => day.ring > 0);
   assert.deepEqual(rings, [false, false, true, false, false, false, false], 'one ring, on the day with 砚耕');
@@ -148,10 +145,19 @@ test('当日事: which day, which part of the day, and never the ones without a 
   assert.equal((gl.match(/class="gl-ink[ "]/g) || []).length, 28, '二十八天墨痕');
   assert.match(gl, /class="gl-ridgeline gl-inkgrid"/);
   assert.match(gl, /本周七日砚耕：[^"]*周三45分/, 'the water is described in words too');
-  assert.match(gl, /data-open-companion="25"/);
-  assert.match(gl, /gl-desk is-dusk/);
+  assert.match(gl, /class="gw-key">[\s\S]*?href="#\/study"/, 'sitting down happens on 伴读, one link away');
+  assert.doesNotMatch(gl, /data-open-companion|gl-desk|gl-censer/);
   assert.doesNotMatch(gl, /NaN|undefined/);
   const blank = guanlanMarkup({ state: normalizeXieyiState({}), now: MONDAY + DAY, weekStart: MONDAY });
+  assert.match(gl, /这一周还没记锻炼/);
+  assert.doesNotMatch(gl, /闲暇|休歇|<i>休<\/i>/);
+  const active = guanlanMarkup({ state, now: MONDAY + DAY, weekStart: MONDAY, moves: [{ id: 'lr-1', activity: '游泳', minutes: 40, date: '2026-11-09', at: MONDAY }], moveTarget: 150 });
+  const lamps = JSON.parse(active.match(/data-lake="([^"]*)"/)[1].replace(/&quot;/g, '"')).map(day => day.lamp > 0);
+  assert.deepEqual(lamps, [true, false, false, false, false, false, false], 'a lantern on the day with exercise');
+  assert.match(active, /锻炼 40分，这一周还差 1小时50分/);
+  assert.match(active, /<i>练<\/i><b>40分<\/b>/);
+  assert.match(active, /游泳<\/span>[\s\S]*?data-gl-move-del="lr-1"/);
+  assert.match(active, /<select name="activity"[^>]*><option>跑步<\/option>/);
   assert.match(blank, /焚一炷香[^<]*水面便随你的专注荡开涟漪/);
   assert.doesNotMatch(blank, /class="gw-ring"/, 'no focus, no ring');
   assert.doesNotMatch(blank, /群峰|山势/);
@@ -200,20 +206,14 @@ test('青云 spreads three layers of clouds: 学期志 high, 月志 middle, 周�
   assert.doesNotMatch(page, /待定 · 未落哪天/);
 });
 
-test('观澜 · 此刻 names the gap and the suggested length, the censer holds one stick per focus this week, and 宜静时辰 finds the best 时辰 (.133)', () => {
+test('观澜 looks back only: 宜静时辰 finds the best 时辰, and today shows just the timed sessions (.133)', () => {
   const now = Date.parse('2026-11-11T14:00:00+08:00');
   const start = Date.parse('2026-11-09T00:00:00+08:00');
   let st = normalizeXieyiState({});
   // three focus sessions ending at 15:00 (未时 is 13–15, 申时 15–17: mid 14:15 → 未时) and one manual log
   for (const day of ['2026-11-09', '2026-11-10', '2026-11-11']) st = addTimeLog(st, { kind: 'study', title: '论文', minutes: 90, date: day, source: 'focus', at: Date.parse(`${day}T15:00:00+08:00`) });
   st = addTimeLog(st, { kind: 'study', title: '手记', minutes: 30, date: '2026-11-11' });
-  const html = guanlanMarkup({ state: st, now, weekStart: start, suggestion: { kind: 'before_fixed', minutes: 40, gapMinutes: 48, cushion: 8, nextTitle: '高等数学', nextClock: '14:48' },
-    taskChoices: [{ value: 'task:t1', label: '实验报告 · 今天的当日事' }], selectedTask: 'task:t1' });
-  assert.match(html, /距「高等数学」（14:48）还有 <b>48<\/b> 分钟/);
-  assert.match(html, /data-open-companion="40">[\s\S]*?开一炷香/);
-  assert.match(html, /<option value="task:t1" selected>实验报告 · 今天的当日事<\/option>/);
-  assert.equal((html.match(/class="gl-stick"/g) || []).length, 4, 'one stick per study log this week');
-  assert.match(html, /本周已焚 <b>4<\/b> 炷/);
+  const html = guanlanMarkup({ state: st, now, weekStart: start });
   assert.match(html, /你在未时（13–15 时）最容易入定/);
   assert.equal((html.match(/class="gl-line-incense"/g) || []).length, 1, 'today: only the timed session is on the line');
   assert.match(html, /今天已专注 1小时30分|今天已专注 1 小时 30 分|今天已专注/);

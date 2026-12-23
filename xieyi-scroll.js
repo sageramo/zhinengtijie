@@ -1,10 +1,11 @@
 /**
- * 写意 · 四时手卷（周/月/学期志 + 晨/午/晡/暮轻记）与学休账卷（砚耕 / 闲暇）。
+ * 写意 · 四时手卷（周/月/学期志 + 晨/午/晡/暮轻记）与专注账（砚耕）。
  * 纯状态变换 + 宣纸水墨 HTML 片段渲染，不绑定 DOM，可独立单测。
  */
 import { normalizeWishes } from './woyou.js';
 import { isRoughPersonalBounds } from './time-state.js';
 import { normalizeItemMeta } from './item-meta.js';
+import { MOVE_KINDS } from './life-core.js';
 
 const DAY = 86400000;
 const HOUR = 3600000;
@@ -298,13 +299,13 @@ export function markNotePromoted(state, id, taskId) {
 }
 
 export function addTimeLog(state, { kind, title, minutes, date, taskId = null, source = 'manual', at = Date.now() }) {
-  if (kind !== 'study' && kind !== 'leisure') throw new Error('类型只能是砚耕或闲暇');
+  if (kind !== 'study') throw new Error('这里只记专注；锻炼记在司身'); // 早先记下的闲暇仍留在账里，不再新记
   const mins = Math.round(Number(minutes));
   if (!Number.isFinite(mins) || mins < 1 || mins > 720) throw new Error('时长需在 1 到 720 分钟之间');
   if (!DATE_RE.test(date || '')) throw new Error('日期无效');
   const cleanTitle = typeof title === 'string' && title.trim()
     ? title.trim().slice(0, 80)
-    : (kind === 'study' ? '专注砚耕' : '留白休歇');
+    : '专注砚耕';
   return {
     ...state,
     logs: [...state.logs, { id: newId('xl'), kind, title: cleanTitle, minutes: mins, date, taskId: taskId || null, source: source === 'focus' ? 'focus' : 'manual', at }],
@@ -319,11 +320,11 @@ function overlapMinutes(aStart, aEnd, bStart, bEnd) {
   return Math.max(0, Math.round((Math.min(aEnd, bEnd) - Math.max(aStart, bStart)) / MINUTE));
 }
 
-/** 汇总指定周次 [start, start + 7d) 内的砚耕、闲暇与计划落笔。 */
-export function weeklyLedgerStats(state, result, weekStartMs) {
+/** 汇总指定周次 [start, start + 7d) 内的砚耕、锻炼与计划落笔。锻炼来自司身的运动记录（moves：{ id, activity, minutes, date, at }），这里不另存一份。 */
+export function weeklyLedgerStats(state, result, weekStartMs, moves = []) {
   const days = Array.from({ length: 7 }, (_, idx) => {
     const ymd = dateStr(weekStartMs + idx * DAY);
-    return { date: ymd, weekday: WEEKDAYS[idx], study: 0, leisure: 0 };
+    return { date: ymd, weekday: WEEKDAYS[idx], study: 0, move: 0 };
   });
   const byDate = new Map(days.map(d => [d.date, d]));
   const inWeekLogs = [];
@@ -331,11 +332,16 @@ export function weeklyLedgerStats(state, result, weekStartMs) {
     const bucket = byDate.get(log.date);
     if (!bucket) continue;
     if (log.kind === 'study') bucket.study += log.minutes;
-    else bucket.leisure += log.minutes;
-    inWeekLogs.push(log);
+    inWeekLogs.push(log); // 旧记的闲暇只列出来，不计时长
+  }
+  for (const move of moves) {
+    const bucket = byDate.get(move.date);
+    if (!bucket) continue;
+    bucket.move += move.minutes;
+    inWeekLogs.push({ ...move, kind: 'move', title: move.activity === '其他' ? '锻炼' : move.activity });
   }
   const studyMinutes = days.reduce((s, d) => s + d.study, 0);
-  const leisureMinutes = days.reduce((s, d) => s + d.leisure, 0);
+  const moveMinutes = days.reduce((s, d) => s + d.move, 0);
   const weekEndMs = weekStartMs + 7 * DAY;
   const plannedWorkMinutes = (result?.layers?.work || []).reduce((sum, w) => {
     const ws = Date.parse(w.start);
@@ -344,75 +350,7 @@ export function weeklyLedgerStats(state, result, weekStartMs) {
     return sum + overlapMinutes(ws, we, weekStartMs, weekEndMs);
   }, 0);
   const recentLogs = [...inWeekLogs].sort((a, b) => b.at - a.at).slice(0, 8);
-  return { studyMinutes, leisureMinutes, plannedWorkMinutes, daily: days, recentLogs };
-}
-
-/**
- * 渲染「本周学休账卷」（嵌于日历的「解析」侧栏与焚香抽屉的宋元账帖卡片）。
- */
-export function ledgerMarkup({ state, result, start, now = Date.now(), snapshot = null, compact = false } = {}) {
-  const stats = weeklyLedgerStats(state, result, start);
-  const totalLogged = stats.studyMinutes + stats.leisureMinutes;
-  const studyPct = totalLogged ? Math.round((stats.studyMinutes / totalLogged) * 100) : 0;
-  const leisurePct = totalLogged ? 100 - studyPct : 0;
-  const maxDay = Math.max(60, ...stats.daily.map(d => Math.max(d.study, d.leisure)));
-  const todayYmd = dateStr(now);
-  const weekStartYmd = stats.daily[0].date;
-  const defaultDate = stats.daily.some(d => d.date === todayYmd) ? todayYmd : weekStartYmd;
-  const activeTasks = (snapshot?.tasks || []).filter(t => t.status === 'active');
-
-  const bars = stats.daily.map(d => {
-    const sh = d.study ? Math.max(6, Math.round((d.study / maxDay) * 100)) : 0;
-    const lh = d.leisure ? Math.max(6, Math.round((d.leisure / maxDay) * 100)) : 0;
-    return `<div class="xy-daybar${d.date === todayYmd ? ' is-today' : ''}" title="${d.weekday}：砚耕 ${minutesLabel(d.study)} · 闲暇 ${minutesLabel(d.leisure)}"><div class="xy-cols"><i class="xy-col is-study" style="height:${sh}%"></i><i class="xy-col is-leisure" style="height:${lh}%"></i></div><span>${d.weekday.replace('周', '')}</span></div>`;
-  }).join('');
-
-  const taskOptions = activeTasks.length
-    ? `<select name="taskId" class="xy-log-task" aria-label="关联事项（可选）"><option value="">不关联特定事项</option>${activeTasks.map(taskSelectOption).join('')}</select>`
-    : '';
-
-  const shownLogs = compact ? stats.recentLogs.slice(0, 5) : stats.recentLogs;
-  const recentList = shownLogs.length
-    ? `<ul class="xy-log-list">${shownLogs.map(log => `<li class="xy-log-item is-${log.kind}"><i class="xy-log-dot" aria-hidden="true"></i><span class="xy-log-title">${escapeHTML(log.title)}</span><b>${minutesLabel(log.minutes)} · ${shortDate(log.date)}</b><button type="button" class="xy-del" data-xy-log-del="${escapeHTML(log.id)}" aria-label="删去此笔记录">×</button></li>`).join('')}</ul>`
-    : '<p class="xy-empty-hint">本周尚未落账，专注或手动记一笔后会显于此处。</p>';
-
-  return `<section class="xy-ledger${compact ? ' is-compact' : ''}" aria-label="本周学休账卷">
-    <header class="xy-ledger-head">
-      <div><p class="xy-ledger-eyebrow">本周学休账卷</p><h3>砚耕与闲暇</h3></div>
-      ${totalLogged ? `<span class="xy-ratio-pill">砚耕 ${studyPct}% · 闲暇 ${leisurePct}%</span>` : '<span class="xy-ratio-pill is-idle">待记</span>'}
-    </header>
-    <div class="xy-kpis">
-      <span class="is-study"><em>砚耕（学）</em><strong>${minutesLabel(stats.studyMinutes)}</strong></span>
-      <span class="is-leisure"><em>闲暇（休）</em><strong>${minutesLabel(stats.leisureMinutes)}</strong></span>
-      <span class="is-plan"><em>计划落笔</em><strong>${minutesLabel(stats.plannedWorkMinutes)}</strong></span>
-    </div>
-    <div class="xy-ratio" aria-label="砚耕与闲暇比例">
-      <div class="xy-ratio-track"><i class="is-study" style="width:${totalLogged ? studyPct : 50}%"></i><i class="is-leisure" style="width:${totalLogged ? leisurePct : 50}%"></i></div>
-    </div>
-    <div class="xy-chart" aria-label="本周七日学休柱图">${bars}</div>
-    ${recentList}
-    <details class="xy-log-fold">
-      <summary>+ 手记一笔学休</summary>
-      <form class="xy-log-form" data-xy-log-form>
-        <div class="xy-log-row">
-          <select name="kind" aria-label="记录类型"><option value="study">砚耕（学习）</option><option value="leisure">闲暇（休歇）</option></select>
-          <input name="date" type="date" value="${defaultDate}" aria-label="日期" required>
-        </div>
-        <input name="title" type="text" maxlength="80" placeholder="做了什么（如：高数刷题 / 听歌散步）">
-        <div class="xy-log-dur">
-          <div class="xy-presets" role="group" aria-label="常用时长">
-            <button type="button" data-xy-log-preset="25">25分</button>
-            <button type="button" data-xy-log-preset="45">45分</button>
-            <button type="button" data-xy-log-preset="60">1小时</button>
-            <button type="button" data-xy-log-preset="90">1.5小时</button>
-          </div>
-          <label class="xy-min-input"><input name="minutes" type="number" min="1" max="720" value="45" required><span>分</span></label>
-          <button type="submit" class="primary-button xy-log-submit">记入</button>
-        </div>
-        ${taskOptions}
-      </form>
-    </details>
-  </section>`;
+  return { studyMinutes, moveMinutes, plannedWorkMinutes, daily: days, recentLogs };
 }
 
 /**
@@ -469,13 +407,13 @@ const DUR_PRESETS = [
   [120, '2小时'],
 ];
 
-// ==== 观澜 · 专注与学休（.99）=======================================================================
+// ==== 观澜 · 专注与锻炼（.99）=======================================================================
 // 一页独立的「专注曲线」（.108 起为七日涟漪）：一片平水，每天一处涟漪，砚耕越久圈越阔、圈越多；
-// 闲暇是涟漪下晕开的赭色暖光；上周同日以虚线圈对照。右侧「四周墨痕」每天一突发，看近二十八天哪些天动了笔。
+// 锻炼是水上一盏河灯；上周同日以虚线圈对照。右侧「四周墨痕」每天一突发，看近二十八天哪些天动了笔。
 // 日历是山，青云是云，观澜是水：各有其象。
 
-function weekDaily(state, weekStartMs) {
-  return weeklyLedgerStats(state, null, weekStartMs).daily;
+function weekDaily(state, weekStartMs, moves) {
+  return weeklyLedgerStats(state, null, weekStartMs, moves).daily;
 }
 
 function longestStudySitting(state, weekStartMs) {
@@ -490,7 +428,7 @@ function studyStreak(state, nowMs) {
   return streak;
 }
 
-// ==== 观澜 .133：观澜是司序的主场——「此刻」先告诉你现在能专注多久、做哪件，再开香；香炉里一炷一炷攒着本周的专注；
+// ==== 观澜：只管回看。坐下来专注在伴读页（study-mate.js）；这里是坐过之后留下的水纹。
 // 「今日一线」把专注放回一天的日程里看；「宜静时辰」从近四周的香里找出你最容易入定的时辰。
 const BEIJING = 8 * 3600000;
 const hourOf = ms => ((ms + BEIJING) % DAY) / 3600000;
@@ -501,35 +439,6 @@ function sessionSpan(log) {
   if (log.source !== 'focus' || !Number.isFinite(Number(log.at))) return null;
   const end = Number(log.at);
   return { start: end - log.minutes * 60000, end, minutes: log.minutes };
-}
-
-/** 香炉：本周伴读里收的每一炷香插一根，越新越靠前；今天焚过的那根还冒着烟。 */
-function censerMarkup(state, start, now) {
-  const week = (state.logs || []).filter(l => l.kind === 'study' && l.date >= dateStr(start) && l.date <= dateStr(start + 6 * DAY));
-  const n = week.length;
-  const shown = Math.min(n, 21);
-  const todayYmd = dateStr(now);
-  const lit = week.some(l => l.date === todayYmd);
-  const sticks = Array.from({ length: shown }, (_, i) => {
-    const t = shown === 1 ? 0.5 : i / (shown - 1);
-    const x = 58 + t * 84 + ((i * 37) % 7) - 3;
-    const h = 46 + ((i * 53) % 19);
-    const lean = ((i * 29) % 9) - 4;
-    return `<line x1="${x.toFixed(1)}" y1="118" x2="${(x + lean * 0.6).toFixed(1)}" y2="${118 - h}" class="gl-stick"/><circle cx="${(x + lean * 0.6).toFixed(1)}" cy="${118 - h}" r="1.6" class="gl-ember"/>`;
-  }).join('');
-  const smoke = lit && shown ? '<path class="gl-smoke" d="M100 54c-6-8 6-14 0-22s6-14 0-22"/><path class="gl-smoke is-2" d="M106 60c-5-7 5-12 0-19s5-12 0-19"/>' : '';
-  return `<figure class="gl-censer" aria-label="香炉：本周已焚 ${n} 炷">
-    <svg viewBox="0 0 200 170" aria-hidden="true">
-      ${smoke}
-      ${sticks}
-      <ellipse cx="100" cy="118" rx="62" ry="10" class="gl-censer-ash"/>
-      <path d="M38 118c0 26 20 34 62 34s62-8 62-34" class="gl-censer-bowl"/>
-      <path d="M30 118h140" class="gl-censer-rim"/>
-      <path d="M26 112c-10 0-12 14 2 14M174 112c10 0 12 14-2 14" class="gl-censer-ear"/>
-      <path d="M62 150l-6 14M100 152v14M138 150l6 14" class="gl-censer-leg"/>
-    </svg>
-    <figcaption>${n ? `本周已焚 <b>${n}</b> 炷${n > shown ? `（炉中插 ${shown} 炷）` : ''}` : '炉中尚空，焚一炷便插一根'}</figcaption>
-  </figure>`;
 }
 
 /** 今日一线：06:00–24:00，灰是课与约定，青是排好的落笔，暖金/灰雾底带是记住的专注/易倦作息，朱是今天焚过的香，一道细线是此刻。 */
@@ -596,34 +505,34 @@ function hoursMarkup(state, now, rhythm = null) {
   return `<section class="gx-card gl-hours" aria-label="宜静时辰">
     <header class="gx-card-head"><div><p class="gl-eyebrow">宜 静 时 辰</p><h3>${total >= 60 ? `你在${SHICHEN[best]}时（${range(best)}）最容易入定` : '焚满一小时，便看得出你的时辰'}</h3></div>${total >= 60 ? `<button type="button" class="gl-adopt-rhythm" data-gl-adopt-rhythm="${adoptSpan}">将${SHICHEN[best]}时记住为常用专注</button>` : ''}</header>
     <ol class="gl-hours-bars">${bars}</ol>
-    <p class="gl-hours-note">按近四周收的香统计${total ? `，共 ${minutesLabel(total)}` : ''}；手记的学休没有时刻，不计入。${total >= 60 ? `排要紧的事时，尽量放进${SHICHEN[best]}时。` : ''}${rememberLine ? ` ${escapeHTML(rememberLine)}。` : ''}</p>
+    <p class="gl-hours-note">按近四周收的香统计${total ? `，共 ${minutesLabel(total)}` : ''}；手记的专注没有时刻，不计入。${total >= 60 ? `排要紧的事时，尽量放进${SHICHEN[best]}时。` : ''}${rememberLine ? ` ${escapeHTML(rememberLine)}。` : ''}</p>
   </section>`;
 }
 
 /** 圈的半径，以一天那一栏的宽为 1：开方，免得一天独大。 */
 export const ringOf = (minutes, most) => (minutes > 0 ? 0.22 + 0.76 * Math.sqrt(minutes / Math.max(60, most)) : 0);
-export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day', sceneSrc = '', snapshot = null, suggestion = null, dayItems = null, taskChoices = [], selectedTask = '', rhythm = null } = {}) {
+export function guanlanMarkup({ state, now = Date.now(), weekStart, snapshot = null, dayItems = null, rhythm = null, moves = [], moveTarget = 0 } = {}) {
   const start = weekStart;
-  const daily = weekDaily(state, start);
+  const daily = weekDaily(state, start, moves);
   const last = weekDaily(state, start - 7 * DAY);
   const todayYmd = dateStr(now);
   const todayIdx = daily.findIndex(d => d.date === todayYmd);
   const study = daily.map(d => d.study);
-  const leisure = daily.map(d => d.leisure);
+  const moved = daily.map(d => d.move);
   const studyTotal = study.reduce((a, b) => a + b, 0);
-  const leisureTotal = leisure.reduce((a, b) => a + b, 0);
+  const moveTotal = moved.reduce((a, b) => a + b, 0);
   const lastTotal = last.reduce((a, d) => a + d.study, 0);
-  const empty = studyTotal + leisureTotal === 0;
+  const empty = studyTotal + moveTotal === 0;
 
   // 七日之澜：圈的大小只看砚耕时长；水面由 lake.js 画，这里给出每天的数字，也留一份静态圈线垫底。
-  const leisureMax = Math.max(60, ...leisure);
+  const moveMax = Math.max(60, ...moved);
   const most = Math.max(60, ...study, ...last.map(d => d.study));
   const peakIdx = study.reduce((best, v, i) => (v > study[best] ? i : best), 0);
-  const lake = daily.map((d, i) => ({ ring: ringOf(d.study, most), lamp: d.leisure > 0 ? 0.3 + 0.7 * Math.sqrt(d.leisure / leisureMax) : 0, today: i === todayIdx }));
+  const lake = daily.map((d, i) => ({ ring: ringOf(d.study, most), lamp: d.move > 0 ? 0.3 + 0.7 * Math.sqrt(d.move / moveMax) : 0, today: i === todayIdx }));
   const brief = minutes => (minutes >= 60 ? `${Number((minutes / 60).toFixed(1))} 时` : `${minutes} 分`);
-  const span = (word, minutes) => (minutes ? `<span class="is-${word === '学' ? 'study' : 'rest'}"><i>${word}</i><b>${minutesLabel(minutes)}</b><b class="is-brief">${brief(minutes)}</b></span>` : '');
-  const summary = `本周七日砚耕：${daily.map(d => `${d.weekday}${minutesLabel(d.study)}`).join('，')}；闲暇共${minutesLabel(leisureTotal)}。`;
-  const days = daily.map((d, i) => `<li data-lake-day class="${i === todayIdx ? 'is-today' : i > todayIdx && todayIdx >= 0 ? 'is-ahead' : ''}">${lake[i].ring ? `<i class="gw-ring" style="--r:${lake[i].ring.toFixed(3)}"></i>` : ''}${last[i].study ? `<i class="gw-ghost" style="--r:${ringOf(last[i].study, most).toFixed(3)}"></i>` : ''}<strong>${d.weekday.replace('周', '')}</strong>${span('学', d.study)}${span('休', d.leisure)}</li>`).join('');
+  const span = (word, minutes) => (minutes ? `<span class="is-${word === '学' ? 'study' : 'move'}"><i>${word}</i><b>${minutesLabel(minutes)}</b><b class="is-brief">${brief(minutes)}</b></span>` : '');
+  const summary = `本周七日砚耕：${daily.map(d => `${d.weekday}${minutesLabel(d.study)}`).join('，')}；锻炼共${minutesLabel(moveTotal)}。`;
+  const days = daily.map((d, i) => `<li data-lake-day class="${i === todayIdx ? 'is-today' : i > todayIdx && todayIdx >= 0 ? 'is-ahead' : ''}">${lake[i].ring ? `<i class="gw-ring" style="--r:${lake[i].ring.toFixed(3)}"></i>` : ''}${last[i].study ? `<i class="gw-ghost" style="--r:${ringOf(last[i].study, most).toFixed(3)}"></i>` : ''}<strong>${d.weekday.replace('周', '')}</strong>${span('学', d.study)}${span('练', d.move)}</li>`).join('');
 
   // 四周墨痕：近二十八天每天一突发，墨越大越浓砚耕越久；看的是「哪些天动了笔」，与上面的七日涟漪不重复。
   const RW = 520;
@@ -658,65 +567,37 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
   const avg = activeDays ? Math.round(studyTotal / activeDays) : 0;
   const longest = longestStudySitting(state, start);
   const streak = studyStreak(state, now);
-  const pct = studyTotal + leisureTotal ? Math.round((studyTotal / (studyTotal + leisureTotal)) * 100) : 0;
   const delta = lastTotal ? Math.round(((studyTotal - lastTotal) / lastTotal) * 100) : null;
+  const moveLine = moveTotal ? `锻炼 ${minutesLabel(moveTotal)}${moveTarget ? (moveTotal >= moveTarget ? '，这一周动够了' : `，这一周还差 ${minutesLabel(moveTarget - moveTotal)}`) : ''}` : '这一周还没记锻炼';
   const headline = empty
-    ? '<h2 class="gl-title">这一周的水，还很平静</h2><p class="gl-sub">在案头焚一炷香，或手记一笔学休，水面便随你的专注荡开涟漪。</p>'
-    : `<h2 class="gl-title">本周砚耕 <b>${minutesLabel(studyTotal)}</b></h2><p class="gl-sub">闲暇 ${minutesLabel(leisureTotal)} · 专注占 ${pct}%${study[peakIdx] ? ` · 澜最阔在${daily[peakIdx].weekday}` : ''}${delta !== null ? ` · 较上周${delta >= 0 ? '增' : '减'} ${Math.abs(delta)}%` : ''}</p>`;
+    ? '<h2 class="gl-title">这一周的水，还很平静</h2><p class="gl-sub">去伴读焚一炷香，或在下面手记一笔，水面便随你的专注荡开涟漪；锻炼过的那天，水上会亮起一盏河灯。</p>'
+    : `<h2 class="gl-title">本周砚耕 <b>${minutesLabel(studyTotal)}</b></h2><p class="gl-sub">${moveLine}${study[peakIdx] ? ` · 澜最阔在${daily[peakIdx].weekday}` : ''}${delta !== null ? ` · 砚耕较上周${delta >= 0 ? '增' : '减'} ${Math.abs(delta)}%` : ''}</p>`;
 
-  const todayLine = todayIdx >= 0 ? `今日砚耕 ${minutesLabel(daily[todayIdx].study)} · 闲暇 ${minutesLabel(daily[todayIdx].leisure)}` : '';
-  const incense = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21c-3.3 0-5-2-5-4.4 0-2.7 2.4-3.7 2.4-6.4 2 1.1 2.7 2.6 2.6 4.1 1-.8 1.5-2.2 1.3-4.1 2.4 1.6 3.7 3.8 3.7 6.4 0 2.4-1.7 4.4-5 4.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
-  // 此刻：司序看着今天的日程替你挑好时长与事项（suggestGapSession），你只需确认、开香。
-  const sug = suggestion || { kind: 'open', minutes: 45 };
-  const rec = sug.minutes || 45;
-  const nowLine = sug.kind === 'before_fixed'
-    ? `距「${escapeHTML(sug.nextTitle)}」（${escapeHTML(sug.nextClock)}）还有 <b>${sug.gapMinutes}</b> 分钟`
-    : sug.kind === 'active_work'
-      ? `正排着「${escapeHTML(sug.taskTitle)}」，到 ${escapeHTML(sug.nextClock)} 还有 <b>${sug.gapMinutes}</b> 分钟`
-      : '此刻留白充裕';
-  const nowSub = sug.kind === 'before_fixed'
-    ? `宜焚一炷 ${rec} 分钟的香，留 ${sug.cushion} 分钟收书转场。`
-    : sug.kind === 'active_work' ? `就做这件，焚一炷 ${rec} 分钟。` : '挑一件要紧的事，焚一炷香。';
-  const choices = taskChoices.length
-    ? `<label class="gl-now-task"><span>这一炷做</span><select data-gl-task aria-label="这一炷香做什么">${['<option value="">随心，不关联事项</option>', ...taskChoices.map(c => `<option value="${escapeHTML(c.value)}"${c.value === selectedTask ? ' selected' : ''}>${escapeHTML(c.label)}</option>`)].join('')}</select></label>`
-    : '';
-  const durs = [...new Set([rec, 25, 45, 60])].slice(0, 4).map(min => `<button type="button" class="gl-preset${min === rec ? ' is-rec' : ''}" data-open-companion="${min}">${min} 分${min === rec ? '<small>宜</small>' : ''}</button>`).join('');
-  const desk = `<section class="gl-desk is-${escapeHTML(scene)} gl-now"${sceneSrc ? ` style="--gl-art:url('${escapeHTML(sceneSrc)}')"` : ''} aria-label="此刻 · 焚香">
-    <div class="gl-desk-body">
-      <p class="gl-eyebrow">此 刻 · 焚 香</p>
-      <h3 class="gl-now-line">${nowLine}</h3>
-      <p class="gl-desk-note">${nowSub}</p>
-      ${choices}
-      <div class="gl-desk-actions"><button type="button" class="gl-desk-open" data-open-companion="${rec}">${incense}开一炷香</button>${durs}</div>
-      ${todayLine ? `<p class="gl-desk-today">${todayLine}</p>` : ''}
-    </div>
-    ${censerMarkup(state, start, now)}
-  </section>`;
-
-  const kpis = `<ul class="gl-kpis" aria-label="本周学休要点">
+  const kpis = `<ul class="gl-kpis" aria-label="本周要点">
     <li><em>日均专注</em><strong>${avg ? minutesLabel(avg) : '—'}</strong><span>${activeDays} 天有砚耕</span></li>
     <li><em>最阔之澜</em><strong>${study[peakIdx] ? daily[peakIdx].weekday : '—'}</strong><span>${study[peakIdx] ? minutesLabel(study[peakIdx]) : '尚无'}</span></li>
     <li><em>最长一炷</em><strong>${longest ? minutesLabel(longest) : '—'}</strong><span>单次专注</span></li>
     <li><em>连续砚耕</em><strong>${streak ? `${streak} 天` : '—'}</strong><span>截至今日</span></li>
   </ul>`;
 
-  const recent = weeklyLedgerStats(state, null, start).recentLogs.slice(0, 8);
+  const recent = weeklyLedgerStats(state, null, start, moves).recentLogs.slice(0, 8);
   const logList = recent.length
-    ? `<ul class="xy-log-list gl-log-list">${recent.map(log => `<li class="xy-log-item is-${log.kind}"><i class="xy-log-dot" aria-hidden="true"></i><span class="xy-log-title">${escapeHTML(log.title)}</span><b>${minutesLabel(log.minutes)} · ${shortDate(log.date)}</b><button type="button" class="xy-del" data-xy-log-del="${escapeHTML(log.id)}" aria-label="删去此笔记录">×</button></li>`).join('')}</ul>`
-    : '<p class="xy-empty-hint">本周尚未落账。焚香满 1 分钟可收香记账，也可在下方手记一笔。</p>';
+    ? `<ul class="xy-log-list gl-log-list">${recent.map(log => `<li class="xy-log-item is-${log.kind}"><i class="xy-log-dot" aria-hidden="true"></i><span class="xy-log-title">${escapeHTML(log.title)}</span><b>${minutesLabel(log.minutes)} · ${shortDate(log.date)}</b><button type="button" class="xy-del" ${log.kind === 'move' ? 'data-gl-move-del' : 'data-xy-log-del'}="${escapeHTML(log.id)}" aria-label="删去此笔记录">×</button></li>`).join('')}</ul>`
+    : '<p class="xy-empty-hint">本周尚未落账。焚香满 1 分钟可收香记账，也可手记一笔。</p>';
   const activeTasks = (snapshot?.tasks || []).filter(t => t.status === 'active');
   const taskOptions = activeTasks.length
     ? `<select name="taskId" class="xy-log-task" aria-label="关联事项（可选）"><option value="">不关联特定事项</option>${activeTasks.map(taskSelectOption).join('')}</select>`
     : '';
   const defaultDate = todayIdx >= 0 ? todayYmd : daily[0].date;
-  const journal = `<section class="gx-card gl-journal" aria-label="学休手记">
-    <header class="gx-card-head"><div><p class="gl-eyebrow">学 休 手 记</p><h3>这一周的每一炷香</h3></div></header>
+  const journal = `<section class="gx-card gl-journal" aria-label="手记">
+    <header class="gx-card-head"><div><p class="gl-eyebrow">手 记</p><h3>这一周的专注与锻炼</h3></div></header>
     ${logList}
     <form class="xy-log-form gl-log-form" data-xy-log-form>
       <div class="xy-log-row">
-        <select name="kind" aria-label="记录类型"><option value="study">砚耕（专注）</option><option value="leisure">闲暇（休歇）</option></select>
+        <select name="kind" aria-label="记录类型"><option value="study">砚耕（专注）</option><option value="move">锻炼</option></select>
         <input name="date" type="date" value="${defaultDate}" aria-label="日期" required>
-        <input name="title" type="text" maxlength="80" placeholder="做了什么（如：算法推导 / 散步听雨）">
+        <input name="title" type="text" maxlength="80" placeholder="做了什么，如：算法推导">
+        <select name="activity" aria-label="练了什么">${MOVE_KINDS.map(kind => `<option>${kind}</option>`).join('')}</select>
       </div>
       <div class="xy-log-dur">
         <div class="xy-presets" role="group" aria-label="常用时长"><button type="button" data-xy-log-preset="25">25分</button><button type="button" data-xy-log-preset="45">45分</button><button type="button" data-xy-log-preset="60">1小时</button></div>
@@ -727,25 +608,22 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, scene = 'day
     </form>
   </section>`;
 
-  // .139 版式：页头 → 七日之澜（整幅）→ 此刻 · 焚香（书房实景作底）→ 今日一线 | 宜静时辰 → 四周墨痕 → 手记。
+  // 版式：七日之澜（整幅）→ 今日一线（通栏）→ 四周墨痕 | 宜静时辰 → 手记。
   return `<div class="guanlan gx${empty ? ' is-empty' : ''}">
     <section class="gw" aria-label="${escapeHTML(summary)}">
       <div class="gw-water" data-lake="${escapeHTML(JSON.stringify(lake))}"><ol class="gw-days">${days}</ol></div>
       <header class="gw-head"><div class="gl-headline">${headline}</div>${empty ? '' : kpis}</header>
     </section>
-    <p class="gw-key">圈越阔，那天砚耕越久；挨着的两天会叠出纹来。河灯是闲暇。${lastTotal ? '虚圈是上周同一天。' : ''}</p>
-    ${desk}
-    <div class="gx-row is-day">
-      ${todayLineMarkup(state, dayItems, now, rhythm)}
-      ${hoursMarkup(state, now, rhythm)}
-    </div>
-    <div class="gx-row is-act">
+    <p class="gw-key"><span>圈越阔，那天砚耕越久；挨着的两天会叠出纹来。河灯是锻炼，练得越久越亮。${lastTotal ? '虚圈是上周同一天。' : ''}</span><a href="#/study">去伴读坐一会儿</a></p>
+    ${todayLineMarkup(state, dayItems, now, rhythm)}
+    <div class="gx-row">
       <section class="gx-card gl-trend" aria-label="四周墨痕">
         <header class="gx-card-head"><div><p class="gl-eyebrow">四 周 墨 痕</p><h3>${lastTotal || studyTotal ? '近四周哪天动了笔' : '近四周还没有记录'}</h3></div></header>
         ${ridgeline}
       </section>
-      ${journal}
+      ${hoursMarkup(state, now, rhythm)}
     </div>
+    ${journal}
   </div>`;
 }
 

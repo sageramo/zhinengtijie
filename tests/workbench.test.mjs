@@ -178,13 +178,13 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
 test('nav: 日用 / 落笔 / 取舍 / 回看, 日历 sits second and is a page of its own; 拾遗 and 青云 are pages too', async t => {
   const app = await boot(t);
   assert.deepEqual(app.all('.page-tabs a').map(tab => [tab.dataset.tab, tab.querySelector('.tab-name').textContent, tab.querySelector('.tab-sub').textContent]),
-    [['today', '今日', '此刻与长卷'], ['calendar', '日历', '周 · 四时 · 月'], ['notes', '拾遗', '备忘与笔记'], ['items', '笔墨', '全部事项'], ['time', '铺纸', '底色与留白'], ['council', '六司', '学身心亲财志'], ['goals', '青云', '周月学期之志'], ['focus', '观澜', '专注与学休'], ['agent', '题跋', '复盘与提醒']]);
+    [['today', '今日', '此刻与长卷'], ['calendar', '日历', '周 · 四时 · 月'], ['notes', '拾遗', '备忘与笔记'], ['study', '伴读', '和知微坐一会儿'], ['items', '笔墨', '全部事项'], ['time', '铺纸', '底色与留白'], ['council', '六司', '学身心亲财志'], ['goals', '青云', '周月学期之志'], ['focus', '观澜', '专注与锻炼'], ['agent', '题跋', '复盘与提醒']]);
   assert.deepEqual(app.all('.page-tabs .tab-group').map(group => [group.getAttribute('aria-label'), [...group.querySelectorAll('a')].map(a => a.dataset.tab)]),
-    [['日用', ['today', 'calendar', 'notes']], ['落笔', ['items', 'time']], ['取舍', ['council', 'goals']], ['回看', ['focus', 'agent']]]);
+    [['日用', ['today', 'calendar', 'notes', 'study']], ['落笔', ['items', 'time']], ['取舍', ['council', 'goals']], ['回看', ['focus', 'agent']]]);
   assert.deepEqual(app.all('.dock > *').map(tab => tab.dataset.tab || (tab.hasAttribute('data-ink-open') && '研墨')), ['today', 'calendar', '研墨', 'notes', 'council'], 'phones keep 日历 one thumb away, 研墨 in the middle');
   for (const tab of app.all('.page-tabs a, .dock a')) assert.ok(app.find(`[data-page="${tab.dataset.tab}"]`), `${tab.dataset.tab} has a page`);
   assert.equal(app.find('[data-nav-scroll], .page-arrow, #zuohuaTab'), null, 'no folded scrolls, no page-turning arrows');
-  assert.equal(app.find('#openCompanion'), null, '案头伴读 lives on 观澜, not in the header');
+  assert.equal(app.find('#openCompanion'), null, '伴读 is a page of its own, not a button in the header');
   assert.equal(app.find('.ink-suggest'), null, '试一试 suggestion list removed from 研墨');
   assert.equal(app.find('a[href="./algorithm.html"]'), null, '计算说明 removed from navigation');
   assert.equal(app.find('[data-page="import"], .subpage-bar'), null, '研墨 is a panel over every page, and 笔墨 no longer hangs under it');
@@ -1388,22 +1388,25 @@ test('日历 is one board: 案头 takes a 周志, 四时 takes a line for a part
   await settle(500);
   assert.ok(app.all('#calendarView .cal-all').some(cell => /学英语/.test(cell.textContent)));
 
-  // 学休 is written down on 观澜; what 伴读 counts is only what it logged itself
+  // 专注 and 锻炼 are written down on 观澜; what 伴读 counts is only what it logged itself
   await visit(app, 'focus');
-  for (const [kind, title, minutes] of [['study', '三维视觉阅读', '45'], ['leisure', '操场慢跑', '30']]) {
+  for (const [kind, field, value, minutes] of [['study', 'title', '三维视觉阅读', '45'], ['move', 'activity', '跑步', '30']]) {
     const form = app.find('#focusView [data-xy-log-form]');
     form.querySelector('select[name="kind"]').value = kind;
-    form.querySelector('input[name="title"]').value = title;
+    form.querySelector('select[name="kind"]').dispatchEvent(new app.window.Event('change', { bubbles: true }));
+    assert.equal(form.dataset.kind, kind);
+    form.querySelector(`[name="${field}"]`).value = value;
     form.querySelector('input[name="minutes"]').value = minutes;
     form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
     await settle(60);
   }
-  app.click('#focusView [data-open-companion]');
-  await settle(60);
+  assert.equal(app.find('#focusView [data-open-companion], #focusView .gl-desk'), null, '观澜 only looks back; sitting down happens on 伴读');
+  assert.equal(app.find('#focusView .gw-key a').getAttribute('href'), '#/study');
+  await visit(app, 'study');
   app.click('[data-sm="drawer"][data-id="slips"]');
   assert.match(app.find('#smDrawer').textContent, /每坐完一炷，她会抄一句旧诗文/);
-  app.click('[data-sm="close"]');
-  await settle(40);
+  await visit(app, 'focus');
+  assert.equal(app.find('#companionStage').hidden, true, 'going to another page leaves the study');
 
   // Vault bundle preserves both snapshot and xieyi state
   app.set('#vaultPassphrase', 'bundle-2026', 'input');
@@ -1421,10 +1424,10 @@ test('日历 is one board: 案头 takes a 周志, 四时 takes a line for a part
   // the goal and the logs come back with the bundle (on a Sunday they sit in next week, so check the restored state, not the shown week)
   const restored = JSON.parse(app.window.localStorage.getItem('sixu.xieyi.v1'));
   assert.ok(restored.goals.some(g => g.title === '完成本周文献精读'));
-  assert.deepEqual(restored.logs.map(l => [l.kind, l.minutes, l.title]).sort(), [['leisure', 30, '操场慢跑'], ['study', 45, '三维视觉阅读']]);
+  assert.deepEqual(restored.logs.map(l => [l.kind, l.minutes, l.title]).sort(), [['study', 45, '三维视觉阅读']]);
 });
 
-test('观澜 is its own page: 伴读 opens from it, needs a full minute to log, a preset sets the incense, and the ripples widen with each log', async t => {
+test('伴读 is its own page: the rail stays in reach, 收起 goes back where you came from, a sitting needs a full minute to log, and the ripples on 观澜 widen with each log', async t => {
   const app = await imported(t);
   app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'focus' }));
   await settle(80);
@@ -1432,11 +1435,14 @@ test('观澜 is its own page: 伴读 opens from it, needs a full minute to log, 
   assert.equal(JSON.parse(app.find('#focusView [data-lake]').dataset.lake).length ?? 7, 7);
   assert.ok(app.find('#focusView .gl-ridgeline'), '四周墨痕 grid drawn');
   assert.match(app.find('#focusView .gw-head').textContent, /还很平静/);
-  app.click('#focusView [data-open-companion]');
-  await settle(60);
+  const went = []; app.window.SixuRouter = { ...(app.window.SixuRouter || {}), go: page => { went.push(page); void visit(app, page); } };
+  await visit(app, 'study');
   const stage = app.find('#companionStage');
   assert.equal(stage.hidden, false);
   assert.match(stage.textContent, /坐多久/);
+  const root = app.find('[data-app]');
+  assert.equal(root.inert || root.hasAttribute('inert'), false);
+  assert.deepEqual([...root.children].filter(node => !node.hasAttribute('inert')).map(node => node.id).sort(), ['sideNav', 'sideNavEdge'], 'only the rail can still be reached behind the study');
 
   const fsCalledOn = [];
   stage.requestFullscreen = async () => { fsCalledOn.push('stage'); };
@@ -1457,13 +1463,15 @@ test('观澜 is its own page: 伴读 opens from it, needs a full minute to log, 
 
   app.click('[data-sm="leave"]');
   app.click('[data-sm="close"]');
+  await settle(100);
+  assert.deepEqual(went, ['focus'], '收起 goes back to 观澜, where this visit started');
   assert.equal(stage.hidden, true);
   assert.equal(app.find('#studyChip').hidden, true);
+  assert.equal(app.all('[data-app] > [inert]').length, 0, 'the page behind is usable again');
 
-  // A preset on 观澜 sets the incense length when the stage opens
-  app.click('#focusView [data-open-companion="25"]');
-  await settle(60);
-  assert.equal(app.find('[data-sm="seat"][aria-pressed="true"]').dataset.id, 'light', '25 分 is 轻坐, with its own rest');
+  // 轻坐 is 25 minutes, with its own rest
+  await visit(app, 'study');
+  app.click('[data-sm="seat"][data-id="light"]');
   app.click('[data-sm="begin"]');
   assert.match(app.find('#smTime').textContent, /25:00/);
   app.click('[data-sm="leave"]');
@@ -1478,9 +1486,23 @@ test('观澜 is its own page: 伴读 opens from it, needs a full minute to log, 
   await settle(60);
   assert.match(app.find('#focusView .gl-title').textContent, /本周砚耕 35分/);
   assert.match(app.find('#focusView .gl-journal').textContent, /电路实验整理/);
+
+  // 锻炼 shares one book with 司身: written here it is there, written there it is here
+  const move = fields => { const form = app.find('#focusView [data-xy-log-form]'); for (const [name, value] of Object.entries({ kind: 'move', ...fields })) form.elements[name].value = value; form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true })); return settle(60); };
+  await move({ activity: '游泳', minutes: '40' });
+  assert.match(app.find('#focusView .gl-sub').textContent, /锻炼 40分，这一周还差 1小时50分/);
+  assert.match(app.find('#focusView .gw-days .is-today').textContent, /练40分/);
+  assert.deepEqual(JSON.parse(app.window.localStorage.getItem('sixu.life.v1:guest')).records.filter(record => record.kind === 'move').map(record => [record.data.activity, record.data.minutes]), [['游泳', 40]]);
+  assert.equal(JSON.parse(app.window.localStorage.getItem('sixu.xieyi.v1')).logs.length, 1, 'not written a second time in the study ledger');
+  await move({ activity: '跑步', minutes: '30', date: '2099-01-01' });
+  assert.doesNotMatch(app.find('#focusView .gl-journal').textContent, /跑步 *30/, 'a day that has not come cannot be written down');
   await visit(app, 'calendar');
   app.click('[data-cal-mode="quarter"]');
-  assert.match(app.find('#calendarView .qt-foot').textContent, /学 35 分/);
+  assert.match(app.find('#calendarView .qt-foot').textContent, /学 35 分 · 练 40 分/);
+  await visit(app, 'focus');
+  app.click('#focusView [data-gl-move-del]');
+  await settle(40);
+  assert.doesNotMatch(app.find('#focusView .gw-days').textContent, /练/);
 });
 
 test('题跋 is 省 (校准 · 消息 · 记得 · 巡检) while 量力 — goal check, rival commitment and adoption — lives on 青云 (.112)', async t => {
@@ -2008,10 +2030,7 @@ test('伴读 lists 今天 / 有截止的 / 拾遗 on the desk with zero duplicat
   snap = addPersonalTask(snap, { title: '学习信号与系统', day: '2026-12-02', slot: 'chen', estimate_minutes: 90 });
   snap = addPersonalTask(snap, { title: '去买胶卷', day: null, estimate_minutes: null });
   const app = await boot(t, { initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(snap) } });
-  app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'focus' }));
-  await settle(80);
-  app.click('#focusView [data-open-companion]');
-  await settle(40);
+  await visit(app, 'study');
   app.click('[data-sm="drawer"][data-id="desk"]');
   const groups = Object.fromEntries([...app.find('#smDrawer').querySelectorAll('section')].map(group => [group.querySelector('h3').textContent, [...group.querySelectorAll('.sm-pick span')].map(node => node.textContent)]));
   assert.deepEqual(groups['拾遗'], ['去买胶卷']);

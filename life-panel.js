@@ -9,8 +9,10 @@ import { entryText, parseLife as parseLine } from './life-parse.js';
 import { energyCurve, estimateLife, habits as habitsOf, ledger, nights } from './life-state.js';
 import { auditDraft, holdCouncil, settleArrears, voices, weighOffer } from './council.js';
 import { weekStripMarkup } from './calendar-parts.js';
+import { examsAhead } from './exams.js';
+import { dayVoice } from './day-voice.js';
 import { dayItems, dayLine, deadlinesAhead, deadlinesLater, freeSpans, isPinned, looseTasks, nowCard, closing } from './day-plan.js';
-import { lightAt, lunarDate, moonPhase, nines, solarTerm, sunAltitude, sunTimes, weatherOf } from './almanac.js';
+import { festivalName, lightAt, lunarDate, moonPhase, nines, publicHoliday, solarTerm, sunAltitude, sunTimes, weatherOf } from './almanac.js';
 import { createCranes, createScene, hourToX } from './life-scene.js';
 import { calendarItems } from './calendar.js';
 import { CITIES, createSky, skyLine, wetDays } from './sky.js';
@@ -54,12 +56,12 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
 
   function makeSync() {
     if (!host.session()?.token) return null;
-    return createLifeSync({ request: host.request, getLife: () => life, setLife: next => { life = next; store.write(life); render(); }, storage: host.storage, scope });
+    return createLifeSync({ request: host.request, getLife: () => life, setLife: next => { life = next; store.write(life); render(); host.lifeChanged?.(); }, storage: host.storage, scope });
   }
   function save(next, { quiet = false } = {}) {
     if (next === life) return true;
     life = next;
-    const written = store.write(life);
+    const written = store.write(life); host.lifeChanged?.();
     if (!written.ok) host.tell(`这一条没能存进浏览器：${written.error}`, 'error');
     if (sync?.status().state === 'open') { window.clearTimeout(syncTimer); syncTimer = window.setTimeout(() => sync.sync().then(renderSeal), 1500); }
     recount();
@@ -71,7 +73,7 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
   const put = (kind, data, at = clock(), id = undefined) => { const [next, record] = putRecord(life, { kind, data, at, ...(id ? { id } : {}) }, clock()); save(next); return record; };
 
   /** 别的标签页改过：合并进来，谁也不覆盖谁。 */
-  window.addEventListener('storage', event => { if (event.key === store.key && event.newValue) { try { life = absorb(life, Object.values(readLife(event.newValue).records)); render(); } catch { /* 读不懂就等下次 */ } } });
+  window.addEventListener('storage', event => { if (event.key === store.key && event.newValue) { try { life = absorb(life, Object.values(readLife(event.newValue).records)); render(); host.lifeChanged?.(); } catch { /* 读不懂就等下次 */ } } });
 
   // ---- 派生 ----------------------------------------------------------------------------
   /** 过了期的周目标、月目标不再替它说话。 */
@@ -161,7 +163,9 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     const items = dayItems({ result, snapshot, day }); const tomorrow = dayItems({ result, snapshot, day: day + DAY }).filter(item => item.type !== 'deadline');
     const deadlines = deadlinesAhead(snapshot, now); const loose = looseTasks(snapshot, day);
     const term = solarTerm(now); const weather = view.weather; const wx = weather ? weatherOf(weather.now.code) : null;
-    paint($('todayHead'), headMarkup({ now, lunar: lunarDate(now), term, nine: nines(now), sky: weather && { ...weather, text: skyLine(weather, now) }, skyWord: wx?.word || '', city: view.city, line: dayLine({ items, now, curve, term }) }) + (popover === 'city' ? cityMarkup(CITIES, view.city) : ''));
+    const exams = examsAhead(snapshot, now); const lastNight = nights(life, now, 2).find(night => night.day === day);
+    const voice = dayVoice({ now, exams, items, done: doneToday(now), holiday: publicHoliday(now), festival: festivalName(now), term, weather: wx, sleptMinutes: lastNight?.minutes ?? null });
+    paint($('todayHead'), headMarkup({ voice, now, lunar: lunarDate(now), term, nine: nines(now), sky: weather && { ...weather, text: skyLine(weather, now) }, skyWord: wx?.word || '', city: view.city, line: dayLine({ items, now, curve, term }) }) + (popover === 'city' ? cityMarkup(CITIES, view.city) : ''));
     const legendOpen = $('todayLegend').querySelector('details')?.open; paint($('todayLegend'), legendMarkup({ curve, done: doneToday(now) })); if (legendOpen) $('todayLegend').querySelector('details').open = true;
     paintScene(view, items, wx);
     if (said?.gone) said = null; // 在研墨里撤掉的，这里也不再写着
@@ -171,7 +175,7 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     const today = entriesOf(life).filter(record => beijingDay(record.at) === beijingDay(now) && !(record.kind === 'read' && record.data.verdict !== 'read'));
     const card = nowCard({ items, tasks: [...loose, ...deadlines], first, need: view.settings.sleepNeed, now, energy: curve.at(beijingHour(now)), until: closing(host.snapshot(), now) });
     const days = Array.from({ length: 7 }, (_, index) => { const at = day + index * DAY; const list = dayItems({ result, snapshot, day: at }); const placed = new Set(list.filter(item => item.type === 'work').map(item => item.id)); return { day: at, items: list.filter(item => !(item.type === 'deadline' && placed.has(item.id) && isPinned(snapshot.tasks.find(task => task.id === item.id)))), light: looseTasks(snapshot, at).filter(task => !placed.has(task.id)) }; });
-    paint(body, bodyMarkup({ week: weekStripMarkup({ now, days }), card, hasWindow: Boolean(snapshot.daily_window), items, loose, deadlines, later: deadlinesLater(snapshot, now), now, offline: !result && Boolean(items.length), today, habits: habitsOf(life, now), slept: nights(life, now, 2).some(night => night.day === day), wakeGuess: { from: '23:30', to: `${String(Math.floor(wake)).padStart(2, '0')}:${wake % 1 >= 0.5 ? '30' : '00'}` }, states: view.states, banner: bannerMarkup(),
+    paint(body, bodyMarkup({ exams, week: weekStripMarkup({ now, days }), card, hasWindow: Boolean(snapshot.daily_window), items, loose, deadlines, later: deadlinesLater(snapshot, now), now, offline: !result && Boolean(items.length), today, habits: habitsOf(life, now), slept: nights(life, now, 2).some(night => night.day === day), wakeGuess: { from: '23:30', to: `${String(Math.floor(wake)).padStart(2, '0')}:${wake % 1 >= 0.5 ? '30' : '00'}` }, states: view.states, banner: bannerMarkup(),
       wendao: { papers: papers.picked || [], topics: view.settings.topics, state: popover === 'topics' ? 'choosing' : papers.state, open: papers.open || 0 } }));
   }
   /** 登录后，未登录时记的那些要不要并进来，由用户说。 */
@@ -231,6 +235,15 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     opening();
   }
   function motion() { const on = sceneShown && route() === 'today' && !doc.hidden; scene?.play(on); cranes?.play(on); }
+  /** 左上那几行字长了，会盖到山上的「神清」「易困」：把小字往下让到字的下面。 */
+  function clearNotes() {
+    const words = [...($('todayHead')?.querySelectorAll('.td-date :is(p, b, small)') || [])].map(node => { const range = doc.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect?.(); }).filter(box => box?.width);
+    for (const note of $('todayPins')?.querySelectorAll('.td-note') || []) {
+      note.style.removeProperty('--push'); const own = note.getBoundingClientRect(); let push = 0;
+      for (const box of words) if (box.right + 8 > own.left && box.left - 8 < own.right && box.bottom + 6 > own.top + push && box.top - 6 < own.bottom + push) push = box.bottom + 6 - own.top;
+      if (push > 0) note.style.setProperty('--push', `${Math.ceil(push)}px`);
+    }
+  }
   function paintScene(view, items, wx) {
     const { now, curve } = view; if (pan === null) pan = centred(now);
     const place = view.city || undefined; const altitude = sunAltitude(now, place); const times = sunTimes(now, place); const light = lightAt(altitude, wx?.cloud || 0);
@@ -241,6 +254,7 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     scene?.update({ points: curve.points, band: curve.band, wake: hourToX(curve.wake), now: here, light, weather: wx, pan, world: sceneBox.world, sun: { x: hourToX(beijingHour(now)), y: 0.5 + 0.38 * Math.sin(Math.PI * k), a: Math.min(1, Math.max(0, (altitude + 3) / 3)) }, moon: { x: 0.2 + 0.6 * moonAt, y: 0.84, a: Math.min(1, Math.max(0, (-2 - altitude) / 5)), phase: moon.phase } });
     cranes?.tone(light.night > 0.45 ? '#d9e0e6' : '#24323c'); cranes?.set(Math.min(16, doneToday(now)));
     paint($('todayPins'), pinsMarkup({ items, now, day: dayStart(now), toLeft, curve, ridge: x => scene?.ridge(x) ?? 0.5, narrow: sceneBox.view < 1.5 }));
+    clearNotes();
     motion();
   }
   /** 每天第一次打开，先看一遍开卷：墨在绢上晕开成山水。点一下、按任意键都能跳过。 */
@@ -248,6 +262,7 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     const box = $('todayOpening'); const today = beijingDay(clock());
     if (!box || calm || navigator.connection?.saveData || readJSON(OPENING_KEY, '') === today || doc.hidden) return;
     writeJSON(OPENING_KEY, today);
+    if (doc.documentElement.classList.contains('koi-run')) return; // 刚从首页跟着墨鱼进来，已经看过一场了，不再叠一场
     box.innerHTML = '<video muted playsinline preload="auto" aria-hidden="true"><source src="./assets/life/opening.webm" type="video/webm"><source src="./assets/life/opening.mp4" type="video/mp4"></video><button type="button">跳过</button>';
     const video = box.querySelector('video'); box.hidden = false; let over = false;
     const end = () => { if (over) return; over = true; doc.removeEventListener('keydown', end); box.classList.add('is-over'); scene?.replay(); window.setTimeout(() => { box.hidden = true; box.innerHTML = ''; box.classList.remove('is-over'); }, 900); };
@@ -428,6 +443,17 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     pack: () => JSON.parse(serializeLife(life)),
     unpack(raw) { if (!raw) return 0; const incoming = readLife(raw); save(absorb(life, Object.values(incoming.records).map(cleanRecord).filter(Boolean))); return countEntries(incoming); },
     size: () => countEntries(life),
+    /** 锻炼只有这一本账：今日说一句、六司里记、观澜里手记，都落在司身。没有时长的（只说了公里）不算进来。 */
+    moves: () => recordsOf(life, 'move').filter(record => record.data.minutes > 0).map(record => ({ id: record.id, activity: record.data.activity, minutes: record.data.minutes, date: beijingDay(record.at), at: record.at })),
+    moveTarget: () => settingsOf(life).moveTarget,
+    logMove({ activity, minutes, date }) {
+      const now = clock(); const today = beijingDay(now);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !Number.isFinite(dayStart(date))) throw new Error('日期无效');
+      if (date > today) throw new Error('那天还没到，练过了再记');
+      if (!(minutes >= 1 && minutes <= 720)) throw new Error('时长需在 1 到 720 分钟之间');
+      return put('move', { activity, minutes: Math.round(minutes) }, date === today ? now : dayStart(date) + 12 * HOUR);
+    },
+    dropMove(id) { if (life.records[id]?.kind === 'move') save(dropRecord(life, id, clock())); },
     moneyLine: () => moneyLine(ledger(life, clock())), kinds: KINDS, officesMarkup, heatMarkup, sharesMarkup,
   };
 }

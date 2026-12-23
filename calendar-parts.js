@@ -157,10 +157,10 @@ export function quarterMarkup({ items, entriesOf, ledger = [], start, now, openI
     }).join('');
     return `<div class="qt-band is-${slot.key}"><div class="qt-name"><b>${slot.name}</b><small>${slot.gloss}</small></div>${cells}</div>`;
   }).join('');
-  const most = Math.max(60, ...ledger.map(day => day.study + day.leisure));
+  const most = Math.max(60, ...ledger.map(day => day.study + day.move));
   const minutes = value => (value >= 60 ? `${Number((value / 60).toFixed(1))} 小时` : `${value} 分`);
-  const foot = days.map((day, index) => { const entry = ledger.find(row => row.date === beijingDay(day)) || { study: 0, leisure: 0 }; const all = entry.study + entry.leisure; return `<div class="qt-log${state(index)}">${all ? `<i aria-hidden="true"><b style="width:${(entry.study / most * 100).toFixed(1)}%"></b><b class="is-leisure" style="width:${(entry.leisure / most * 100).toFixed(1)}%"></b></i><span>${[entry.study && `学 ${minutes(entry.study)}`, entry.leisure && `休 ${minutes(entry.leisure)}`].filter(Boolean).join(' · ')}</span>` : ''}</div>`; }).join('');
-  return `<div class="qt"><div class="qt-heads"><i aria-hidden="true"></i>${heads}</div>${bands}<div class="qt-foot"><a href="#/focus">学休</a>${foot}</div></div>`;
+  const foot = days.map((day, index) => { const entry = ledger.find(row => row.date === beijingDay(day)) || { study: 0, move: 0 }; const all = entry.study + entry.move; return `<div class="qt-log${state(index)}">${all ? `<i aria-hidden="true"><b style="width:${(entry.study / most * 100).toFixed(1)}%"></b><b class="is-move" style="width:${(entry.move / most * 100).toFixed(1)}%"></b></i><span>${[entry.study && `学 ${minutes(entry.study)}`, entry.move && `练 ${minutes(entry.move)}`].filter(Boolean).join(' · ')}</span>` : ''}</div>`; }).join('');
+  return `<div class="qt"><div class="qt-heads"><i aria-hidden="true"></i>${heads}</div>${bands}<div class="qt-foot"><a href="#/focus">学与练</a>${foot}</div></div>`;
 }
 
 // ---- 案头：本周（月）志，和还没定哪天的事 ------------------------------------------------------------------

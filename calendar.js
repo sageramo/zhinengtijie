@@ -6,6 +6,7 @@
  * undefined items are listed beside the week. Blocks carry data-cal-item and
  * data-cal-layer so a click can open the matching entry.
  */
+import { paperMenuMarkup } from './papers.js';
 
 const DAY = 86400000;
 const HOUR = 3600000;
@@ -382,7 +383,7 @@ export const CALENDAR_VIEWS = [['week', '周'], ['quarter', '四时'], ['month',
  * headNote(day) 写农历与节气，allday(day, index) 是每天顶上的「当日事」，ridge({ weights, … }) 是列头上那道活山水，
  * desk 是右侧的案头。result 还没回来时用 local（本机清单排出的同形状条目）先把日历画出来。
  */
-export function calendarMarkup({ result, local: localItems = null, start, now, view = 'week', loading = false, error = '', undo = '', note = '', changes = [], plans = null, weighs = {}, focus = '', analyzed = true, desk = '', deskOpen = false, deskCount = 0, futureRef = '', board = '', month = null, hiddenDeadlineIds = null, headNote = null, allday = null, ridge = null, dragRef = null, band = null, ribbon = null, bandLegend = '', banner = '', sideTop = '', sideToday = '', alertLabel = '', rhythmStrip = '', calBg = 'painting', calBgPhoto = '', calBgMenu = false, mobileSpan = 'week', mobileDayOffset = 0, stale = null } = {}) {
+export function calendarMarkup({ result, local: localItems = null, start, now, view = 'week', loading = false, error = '', undo = '', note = '', changes = [], plans = null, weighs = {}, focus = '', analyzed = true, desk = '', deskOpen = false, deskCount = 0, futureRef = '', board = '', month = null, hiddenDeadlineIds = null, headNote = null, allday = null, ridge = null, dragRef = null, band = null, ribbon = null, bandLegend = '', banner = '', sideTop = '', sideToday = '', alertLabel = '', rhythmStrip = '', calBg = 'clean', calBgPhoto = '', calBgDepth = 0.6, calBgMenu = false, mobileSpan = 'week', mobileDayOffset = 0, stale = null } = {}) {
   const weekConflicts = visibleConflicts(conflictsInWeek(result?.conflicts || [], start), hiddenDeadlineIds);
   const weekUndefined = undefinedInWeek(result, start);
   const items = result ? calendarItems(result, start) : localItems || [];
@@ -493,19 +494,13 @@ export function calendarMarkup({ result, local: localItems = null, start, now, v
     </div>` : '';
   const refBtn = futureRef ? `<button type="button" class="cal-ref-btn" data-use-now>自 ${escape(futureRef)} 起排 · 改用现在</button>` : '';
   const spanBtn = view === 'week' ? `<button type="button" class="text-button cal-span-btn" data-cal-span-toggle aria-pressed="${mobileSpan === '3day' ? 'true' : 'false'}">${mobileSpan === '3day' ? '全周' : '三天'}</button>` : '';
-  const bgChoices = [
-    ['clean', '素白'],
-    ['painting', '山水'],
-    ['sky', '晴空'],
-    ['custom', '自选图片'],
-  ];
-  const bgBtn = view === 'week' ? `<div class="cal-bg-wrap"><button type="button" class="text-button cal-bg-btn" data-cal-bg-toggle aria-expanded="${calBgMenu ? 'true' : 'false'}" title="更换日历底纹">底纹</button>${calBgMenu ? `<div class="cal-bg-pop" role="menu" aria-label="日历底纹">${bgChoices.map(([key, label]) => `<button type="button" role="menuitemradio" aria-checked="${calBg === key ? 'true' : 'false'}" class="cal-bg-opt${calBg === key ? ' is-active' : ''}" data-cal-bg-pick="${key}">${label}</button>`).join('')}<button type="button" class="cal-bg-opt is-upload" data-cal-bg-upload>上传图片…</button></div>` : ''}</div>` : '';
+  const bgBtn = `<div class="cal-bg-wrap"><button type="button" class="text-button cal-bg-btn" data-cal-bg-toggle aria-expanded="${calBgMenu ? 'true' : 'false'}" title="换一张纸来写日历">底纹</button>${calBgMenu ? paperMenuMarkup({ paper: calBg, photo: calBgPhoto, depth: calBgDepth, at: start + 3 * DAY }) : ''}</div>`;
   const alerts = [weekConflicts.length ? `${weekConflicts.length} 处叠墨` : '', alertLabel].filter(Boolean).join(' · ');
   const views = `<div class="cal-views" role="group" aria-label="日历的粗细">${CALENDAR_VIEWS.map(([key, name]) => `<button type="button" data-cal-mode="${key}" aria-pressed="${view === key}">${name}</button>`).join('')}</div>`;
   const isMonth = view === 'month' && month;
   const unit = isMonth ? '月' : '周';
   const bar = `<header class="cal-bar" aria-label="日历的日期与视图">
-      <div class="cal-bar-title"><h2 class="cal-range" id="calendarHeading">${isMonth ? escape(month.title) : `<span class="cal-range-full">${range}</span><span class="cal-range-short">${shortRange}</span>`}</h2><p class="cal-eyebrow">${isMonth ? escape(month.note) : `${weekYear(start)} · 第 ${weekNumber(start)} 周`}</p></div>
+      <div class="cal-bar-title"><h2 class="cal-range" id="calendarHeading"><button type="button" class="cal-range-btn" data-cal-pick aria-haspopup="dialog" aria-expanded="false" aria-controls="calPicker" title="点日期，直接跳到某一天">${isMonth ? escape(month.title) : `<span class="cal-range-full">${range}</span><span class="cal-range-short">${shortRange}</span>`}<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2><p class="cal-eyebrow">${isMonth ? escape(month.note) : `${weekYear(start)} · 第 ${weekNumber(start)} 周`}</p></div>
       <div class="cal-nav"><button type="button" data-cal-week="-1" aria-label="上一${unit}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="cal-today-btn" data-cal-week="0">今天</button><button type="button" data-cal-week="1" aria-label="下一${unit}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       ${views}
       ${view === 'week' ? remain : ''}
@@ -544,7 +539,7 @@ export function calendarMarkup({ result, local: localItems = null, start, now, v
     ${bar}
     ${staleNote}${banner}
     <div class="cal-body">
-      <div class="cal-board" data-cal-bg="${escape(calBg)}" data-cal-span="${escape(mobileSpan)}"${calBg === 'custom' && calBgPhoto ? ` style="--cal-bg-photo:url('${escape(calBgPhoto)}')"` : ''}>${view === 'week' ? waiting + week : isMonth ? month.html : board}</div>
+      <div class="cal-board" data-cal-span="${escape(mobileSpan)}">${view === 'week' ? waiting + week : isMonth ? month.html : board}</div>
       ${analysis}${deskAside}
     </div>
   </div>`;

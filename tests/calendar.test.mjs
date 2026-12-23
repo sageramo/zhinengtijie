@@ -220,7 +220,7 @@ test('mobile 3-day zoom and background selector render compact header & active c
     mobileSpan: '3day',
     mobileDayOffset: 0,
   });
-  assert.match(html, /data-cal-bg="clean"/);
+  assert.match(html, /data-cal-pick/);
   assert.match(html, /data-cal-span="3day"/);
   assert.match(html, /data-cal-span-toggle/);
   assert.match(html, /data-cal-bg-toggle/);

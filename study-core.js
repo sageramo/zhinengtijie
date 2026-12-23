@@ -54,7 +54,7 @@ export function reviveSitting(raw, now) {
 }
 
 // ---- 一起坐过的日子 ------------------------------------------------------------------------
-/** 从学休账里数：只认伴读记下的专注。连着几天算到今天；今天还没坐，就算到昨天。 */
+/** 从专注账里数：只认伴读记下的专注。连着几天算到今天；今天还没坐，就算到昨天。 */
 export function together(logs, today) {
   const mine = (logs || []).filter(log => log.kind === 'study' && log.source === 'focus');
   const days = new Set(mine.map(log => log.date));

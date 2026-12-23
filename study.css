@@ -4,6 +4,11 @@
 .study-stage { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #e9dfca; container: study / size; }
 .study-stage[hidden] { display: none; }
 html.study-open { overflow: hidden; }
+/* 伴读自成一页时，左缘的侧栏浮在书斋上面；坐定不动了，把手也隐去 */
+.study-page :is(.side-nav, .side-nav-edge) { z-index: 62; }
+.study-page:has(.sm[data-light="night"]) .side-nav-edge i { background: #f1e9d8; box-shadow: none; opacity: .34; }
+.study-page:has(.is-still.is-running) .side-nav-edge i { opacity: 0; }
+.study-page.side-nav-pinned .study-stage { left: var(--side-w, 0px); }
 .sm { --fx: .5; --paper: rgba(251, 246, 234, .9); --word: #1e2a35; --word-2: #4a5761; --line: rgba(30, 42, 53, .16); --go: #1d4660; --halo: #f6f0e2; position: absolute; inset: 0; color: var(--word); font-family: var(--font-ui); }
 .sm[data-light="night"] { --paper: rgba(24, 28, 34, .8); --word: #f1e9d8; --word-2: #c3bba9; --line: rgba(241, 233, 216, .2); --go: #c99a5b; --halo: #14181e; }
 .sm-scene { --w: max(100cqw, 177.78cqh); position: absolute; top: 50%; left: calc((100cqw - var(--w)) * var(--fx)); width: var(--w); aspect-ratio: 16 / 9; transform: translateY(-50%); transition: left .6s cubic-bezier(.3, .7, .2, 1); }

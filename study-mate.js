@@ -3,7 +3,9 @@
  * 画面是同一间书斋的六段循环（写 / 茶 / 抬头 × 昼 / 夜），机位和陈设一丝不差，所以换神态就是一次叠化。
  * 一坐怎么走在 study-core.js，声音在 study-sound.js；和司序其余部分只通过 host 来往：
  *
- * host: { storage, tasks(), log({ kind, title, minutes, taskId }), logs(), today(), finishTask(id), jot(text), suggestion(), next(), note(), tell(text, type), notify(title, body) }
+ * 有两种打开法：侧栏的「伴读」是一页（show({ page: true })，左缘的侧栏照旧能唤出来）；别处的「现在就做」是盖在当前页上，收起就回到原处。
+ *
+ * host: { storage, tasks(), log({ kind, title, minutes, taskId }), logs(), today(), finishTask(id), jot(text), suggestion(), next(), note(), leave(), tell(text, type), notify(title, body) }
  */
 import { MINUTE } from './life-core.js';
 import { formatClock, sceneMix } from './companion.js';
@@ -120,7 +122,7 @@ export function createStudyMate({ win = window, stage, host, clock = () => Date.
   const state = { plan: cleanPlan(kept.plan), levels: kept.levels ? cleanLevels(kept.levels) : defaultLevels(), light: ['auto', 'day', 'night'].includes(kept.light) ? kept.light : 'auto', picked: kept.picked || '', title: kept.title || '' };
   let sitting = reviveSitting(kept.sitting, clock()) || emptySitting(state.plan);
   let ask = null; let open = false; let drawer = ''; let custom = !SEATS.some(seat => seat.focus === state.plan.focus && seat.rest === state.plan.rest); let suggestion = null;
-  let scene = null; let rain = null; let timer = 0; let lastTick = clock(); let halfway = false; let looking = 0; let idle = 0; let typing = 0; let float = null; let seed = Math.floor(clock() / MINUTE); let oldTitle = ''; let cameFrom = null; let saved = false; let stacked = false;
+  let scene = null; let rain = null; let timer = 0; let lastTick = clock(); let halfway = false; let looking = 0; let idle = 0; let typing = 0; let float = null; let seed = Math.floor(clock() / MINUTE); let oldTitle = ''; let cameFrom = null; let saved = false; let stacked = false; let asPage = false;
   const me = Math.random().toString(36).slice(2); // 开着好几个标签页时，只有最后动过的那一页负责到点记账
 
   const keep = () => { const held = ask?.held || sitting; try { host.storage.setItem(STUDY_KEY, JSON.stringify({ owner: me, plan: state.plan, levels: state.levels, light: state.light, picked: state.picked, title: state.title, sitting: ['focus', 'rest'].includes(held.phase) ? { phase: held.phase, running: held.running, plan: held.plan, round: held.round, until: held.until, left: held.left, begun: held.begun } : null })); saved = true; } catch { saved = false; /* 存不下也照常坐 */ } };
@@ -200,8 +202,8 @@ export function createStudyMate({ win = window, stage, host, clock = () => Date.
     if (write) keep(); render(); pose();
   }
   function record(minutes) {
-    if (minutes < 1) return false; const kind = sitting.phase === 'rest' ? 'leisure' : 'study'; const linked = task();
-    host.log({ kind, title: kind === 'study' ? title() || '案头砚耕' : '喝茶歇脚', minutes, taskId: kind === 'study' ? linked?.id || null : null }); return true;
+    if (minutes < 1 || sitting.phase === 'rest') return false; // 歇脚不记账
+    host.log({ kind: 'study', title: title() || '案头砚耕', minutes, taskId: task()?.id || null }); return true;
   }
   function slip() {
     const node = $('smSlip'); if (!open || !node) return; const got = slipAt(stats().sittings - 1);
@@ -223,7 +225,7 @@ export function createStudyMate({ win = window, stage, host, clock = () => Date.
   // ---- 手 ----
   function act(kind, button) {
     const { id } = button.dataset;
-    if (kind === 'close') hide();
+    if (kind === 'close') close();
     else if (kind === 'tap') { pose(5200); say(sitting.phase === 'rest' ? 'sip' : 'tap'); }
     else if (kind === 'seat') { const seat = SEATS.find(entry => entry.id === id); custom = false; state.plan = cleanPlan(seat); sitting = emptySitting(state.plan); keep(); render(); }
     else if (kind === 'custom') { custom = !custom; render(); }
@@ -234,7 +236,7 @@ export function createStudyMate({ win = window, stage, host, clock = () => Date.
     else if (kind === 'pause') { set(pause(sitting, clock())); say('pause'); voice.hush(); }
     else if (kind === 'resume') { set(resume(sitting, clock())); say('resume'); voice.play(state.levels); }
     else if (kind === 'wrap') { const minutes = Math.floor(spentOf(sitting, clock()) / MINUTE); if (sitting.phase === 'focus' && minutes < 1) { host.tell('还不到一分钟，先不记。', 'warning'); return; } ended({ minutes }); }
-    else if (kind === 'leave') { const minutes = Math.floor(spentOf(sitting, clock()) / MINUTE); const logged = record(minutes); set(emptySitting(state.plan)); say('leave'); voice.hush(); if (logged) host.tell(`${minutes} 分钟记进学休账了。`); }
+    else if (kind === 'leave') { const minutes = Math.floor(spentOf(sitting, clock()) / MINUTE); const logged = record(minutes); set(emptySitting(state.plan)); say('leave'); voice.hush(); if (logged) host.tell(`${minutes} 分钟记进观澜了。`); }
     else if (kind === 'ask-yes') { const { minutes } = ask; ask = null; record(minutes); slip(); const next = follow(sitting, clock()); set(next.phase === 'rest' ? pause(next, clock()) : next); say('rest', { minutes }); }
     else if (kind === 'ask-no') { ask = null; set(emptySitting(state.plan)); say('hello'); }
     else if (kind === 'drawer') { drawer = drawer === id ? '' : id; $('smDrawer')._html = ''; render(); if (drawer) $('smDrawer').focus({ preventScroll: true }); }
@@ -254,10 +256,10 @@ export function createStudyMate({ win = window, stage, host, clock = () => Date.
   stage.addEventListener('input', event => { const { smVoice } = event.target.dataset; if (!smVoice) return; const value = Number(event.target.value) / 100; event.target.style.setProperty('--v', `${event.target.value}%`); state.levels[smVoice] = value; voice.play(state.levels); rain?.set(state.levels.rain); keep(); });
   const wakeUi = () => { const box = stage.querySelector('.sm'); if (!box) return; box.classList.remove('is-still'); win.clearTimeout(idle); idle = win.setTimeout(() => { if (sitting.running && !drawer && !stage.contains(doc.activeElement?.closest?.('input') || null)) box.classList.add('is-still'); }, 5000); };
   for (const type of ['pointermove', 'pointerdown', 'keydown', 'focusin']) stage.addEventListener(type, wakeUi, { passive: true });
-  doc.addEventListener('keydown', event => { if (!open || event.key !== 'Escape' || doc.fullscreenElement || event.isComposing) return; if (drawer) { const back = stage.querySelector(`[data-sm="drawer"][data-id="${drawer}"]`); drawer = ''; render(); back?.focus(); } else hide(); });
+  doc.addEventListener('keydown', event => { if (!open || event.key !== 'Escape' || doc.fullscreenElement || event.isComposing) return; if (drawer) { const back = stage.querySelector(`[data-sm="drawer"][data-id="${drawer}"]`); drawer = ''; render(); back?.focus(); } else close(); });
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) { scene?.rest(true); return; } if (open) scene?.rest(false); if (oldTitle) { doc.title = oldTitle; oldTitle = ''; } if (sitting.running) { if (saved && read().sitting?.begun === sitting.begun) keep(); tick(); } });
   win.addEventListener('storage', event => { if (event.key !== STUDY_KEY || !event.newValue) return; const held = read(); if (held.owner !== me) { const was = JSON.stringify([sitting.begun, sitting.running, sitting.phase, state.picked]); const next = held.sitting || {}; if (was !== JSON.stringify([next.begun, next.running, next.phase, held.picked])) adopt(held); } });
-  doc.addEventListener('sixu:route', () => { oldTitle = ''; hide({ back: false }); });
+  doc.addEventListener('sixu:route', event => { oldTitle = ''; if (event.detail === 'study') show({ page: true }); else hide({ back: false }); });
   win.addEventListener('popstate', () => { if (stacked && !win.history.state?.study) { stacked = false; hide(); } });
 
   // ---- 浮窗：Chrome 的画中画文档，盖在别的应用上面 ----
@@ -272,14 +274,21 @@ export function createStudyMate({ win = window, stage, host, clock = () => Date.
       render() { const now = clock(); this.time(alive() ? formatClock(Math.ceil(leftOf(sitting, now) / 1000)) : '', progressOf(sitting, now)); body.querySelector('span').textContent = ask ? '回来看一眼' : sitting.phase === 'rest' ? '歇一会儿' : sitting.phase === 'focus' ? title() || '专注' : sitting.phase === 'done' ? '坐满了' : '还没坐下'; button.textContent = !alive() || ask ? '回书斋' : sitting.running ? '停一下' : '接着来'; },
     };
     button.addEventListener('click', () => { if (!alive() || ask) { win.focus(); pip.close(); show(); } else act(sitting.running ? 'pause' : 'resume', button); });
-    pip.addEventListener('pagehide', () => { float = null; if (!open && !alive()) voice.hush(); }); float.pose(); float.render(); hide();
+    pip.addEventListener('pagehide', () => { float = null; if (!open && !alive()) voice.hush(); }); float.pose(); float.render(); close();
   }
 
   /** 铺满的时候，后面的页面不接 Tab 键，也不读给读屏软件。 */
-  const cover = on => { for (const node of stage.parentElement.children) if (node !== stage && !/^(SCRIPT|STYLE|LINK)$/.test(node.tagName)) node.toggleAttribute('inert', on); };
-  function show({ minutes = 0, taskId = '' } = {}) {
+  const cover = on => {
+    const under = [...stage.parentElement.children].filter(node => node !== stage && !/^(SCRIPT|STYLE|LINK)$/.test(node.tagName));
+    for (const node of under) node.toggleAttribute('inert', on && !(asPage && node.matches('[data-app]')));
+    for (const node of doc.querySelector('[data-app]')?.children || []) if (!node.matches('.side-nav, .side-nav-edge')) node.toggleAttribute('inert', on && asPage); // 当一页打开时，侧栏还要能用
+  };
+  const close = () => { if (asPage) host.leave(); else hide(); };
+  function show({ minutes = 0, taskId = '', page = false } = {}) {
+    if (page && open && !asPage) hide({ back: false });
     if (!open) {
-      open = true; cameFrom = doc.activeElement; if (win.matchMedia?.('(max-width: 760px)').matches && !stacked) { win.history.pushState({ study: true }, '', win.location.href); stacked = true; } // 手机上按返回，先收起伴读
+      asPage = page; doc.documentElement.classList.toggle('study-page', page);
+      open = true; cameFrom = doc.activeElement; if (win.matchMedia?.('(max-width: 760px)').matches && !stacked && !page) { win.history.pushState({ study: true }, '', win.location.href); stacked = true; } // 手机上按返回，先收起伴读
       stage.hidden = false; stage.innerHTML = shell(); doc.documentElement.classList.add('study-open'); cover(true);
       const root = stage.querySelector('.sm'); scene = createScene(win, root, version); rain = createRain(win, stage.querySelector('.sm-rain')); stage.querySelector('[data-sm="float"]').hidden = !win.documentPictureInPicture;
     }
@@ -294,7 +303,7 @@ export function createStudyMate({ win = window, stage, host, clock = () => Date.
   function hide({ back = true } = {}) {
     if (!open) return; open = false; if (stacked) { stacked = false; if (back && win.history.state?.study) win.history.back(); } drawer = ''; win.clearTimeout(looking); win.clearTimeout(idle); win.clearInterval(typing); rain?.stop(); if (!float) scene = null;
     if (doc.fullscreenElement) doc.exitFullscreen?.()?.catch?.(() => {});
-    stage.hidden = true; stage.innerHTML = ''; doc.documentElement.classList.remove('study-open'); cover(false); if (!sitting.running) voice.hush(); chip();
+    stage.hidden = true; stage.innerHTML = ''; doc.documentElement.classList.remove('study-open', 'study-page'); cover(false); asPage = false; if (!sitting.running) voice.hush(); chip();
     const home = cameFrom?.isConnected && cameFrom !== doc.body ? cameFrom : $('studyChip'); if (home && !home.hidden) home.focus?.({ preventScroll: true }); cameFrom = null;
   }
   // 上回没坐完就关了页面：还没到点就接着走，到点了就问一句。

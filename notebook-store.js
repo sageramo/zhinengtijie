@@ -195,6 +195,57 @@ export function createNotebookStore({ scope, indexedDB = globalThis.indexedDB, d
     });
   }
 
+  /** 写不写得进去只看三样：删没删过、有没有、版本对不对。keepTime：整批收进来的沿用文件自己的时间。 */
+  function decide(clean, expectedRevision, existingRaw, tombstoneRaw, keepTime = false) {
+    const existing = existingRaw ? stripInternalRecord(existingRaw) : null;
+    const no = (reason, current = null) => ({ outcome: { ok: false, code: 'conflict', reason, current } });
+    if (tombstoneRaw) return no('deleted');
+    if (expectedRevision === 0 && existing) return no('exists', existing);
+    if (expectedRevision > 0 && !existing) return no('missing');
+    if (existing && existing.revision !== expectedRevision) return no('revision_mismatch', existing);
+    const nowIso = beijingIso();
+    const saved = {
+      ...clean,
+      revision: expectedRevision + 1,
+      createdAt: existing ? existing.createdAt : clean.createdAt || nowIso,
+      updatedAt: keepTime ? clean.updatedAt : nowIso,
+    };
+    return { saved, outcome: { ok: true, note: normalizeNote(saved) } };
+  }
+
+  /** 一批在同一个事务里写：要么这一批都落盘，要么一篇都没动。entries: [{ note, expected }]，按顺序返回每篇的结果。 */
+  async function saveMany(entries) {
+    assertOpen();
+    const rows = entries.map(({ note, expected }) => {
+      if (!Number.isInteger(expected) || expected < 0) throw new NotebookStoreError('INVALID_REVISION', 'expected 必须是非负整数。');
+      const clean = normalizeNote(note);
+      return { clean, expected, key: makeStorageKey(boundScope, clean.id) };
+    });
+    if (!rows.length) return [];
+    const db = await openDb();
+    assertOpen();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([STORE_NOTES, STORE_TOMBSTONES], 'readwrite');
+      const noteStore = tx.objectStore(STORE_NOTES);
+      const tombStore = tx.objectStore(STORE_TOMBSTONES);
+      const outcomes = [];
+      tx.oncomplete = () => { try { assertOpen(); resolve(outcomes); } catch (err) { reject(err); } };
+      tx.onabort = () => reject(mapWriteFailure(tx.error));
+      tx.onerror = () => reject(mapWriteFailure(tx.error));
+      rows.forEach(({ clean, expected, key }, index) => {
+        const noteReq = noteStore.get(key);
+        noteReq.onsuccess = () => {
+          const tombReq = tombStore.get(key);
+          tombReq.onsuccess = () => {
+            const verdict = decide(clean, expected, noteReq.result, tombReq.result, true);
+            outcomes[index] = verdict.outcome;
+            if (verdict.saved) noteStore.put({ ...verdict.saved, storageKey: key, scope: boundScope });
+          };
+        };
+      });
+    });
+  }
+
   async function save(note, expectedRevision) {
     assertOpen();
     if (!Number.isInteger(expectedRevision) || expectedRevision < 0) {
@@ -248,46 +299,11 @@ export function createNotebookStore({ scope, indexedDB = globalThis.indexedDB, d
           try { tx.abort(); } catch { /* noop */ }
           return;
         }
-        const existing = existingRaw ? stripInternalRecord(existingRaw) : null;
-        if (tombstoneRaw) {
-          outcome = { ok: false, code: 'conflict', reason: 'deleted', current: null };
-          return;
-        }
-        if (expectedRevision === 0) {
-          if (existing) {
-            outcome = { ok: false, code: 'conflict', reason: 'exists', current: existing };
-            return;
-          }
-          const nowIso = beijingIso();
-          const saved = {
-            ...cleanInput,
-            revision: 1,
-            createdAt: cleanInput.createdAt || nowIso,
-            updatedAt: nowIso,
-          };
-          const putReq = noteStore.put({ ...saved, storageKey: key, scope: boundScope });
-          putReq.onerror = () => fail(putReq.error);
-          outcome = { ok: true, note: normalizeNote(saved) };
-          return;
-        }
-        if (!existing) {
-          outcome = { ok: false, code: 'conflict', reason: 'missing', current: null };
-          return;
-        }
-        if (existing.revision !== expectedRevision) {
-          outcome = { ok: false, code: 'conflict', reason: 'revision_mismatch', current: existing };
-          return;
-        }
-        const nowIso = beijingIso();
-        const saved = {
-          ...cleanInput,
-          revision: existing.revision + 1,
-          createdAt: existing.createdAt,
-          updatedAt: nowIso,
-        };
-        const putReq = noteStore.put({ ...saved, storageKey: key, scope: boundScope });
+        const verdict = decide(cleanInput, expectedRevision, existingRaw, tombstoneRaw);
+        outcome = verdict.outcome;
+        if (!verdict.saved) return;
+        const putReq = noteStore.put({ ...verdict.saved, storageKey: key, scope: boundScope });
         putReq.onerror = () => fail(putReq.error);
-        outcome = { ok: true, note: normalizeNote(saved) };
       };
 
       noteReq.onsuccess = () => { existingRaw = noteReq.result || null; gotNote = true; decideAndWrite(); };
@@ -401,6 +417,7 @@ export function createNotebookStore({ scope, indexedDB = globalThis.indexedDB, d
     list,
     get,
     save,
+    saveMany,
     remove,
     close,
     isClosed: () => closed,

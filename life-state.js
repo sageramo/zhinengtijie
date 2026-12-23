@@ -112,20 +112,18 @@ function shen(life, settings, now) {
   return known(score, { headline, facts, confidence: clamp(recent.length / 5), debt, moved });
 }
 
-function xin(life, settings, now, logs) {
+function xin(life, now) {
   const moods = recordsOf(life, 'mood').filter(record => record.at <= now && record.at > now - 14 * DAY);
-  const rest = logs.filter(log => log.kind === 'leisure' && dayStart(log.date) >= weekStartOf(now)).reduce((sum, log) => sum + log.minutes, 0);
   const facts = [];
   if (moods.length) facts.push({ label: `近 ${moods.length} 次心情`, value: moods.slice(-7).map(record => record.data.score).join(' · ') });
-  if (rest) facts.push({ label: '本周留白休歇', value: minutesText(rest) });
-  if (!moods.length) return unknown({ headline: '还不知道你这几天心情如何', facts, ask: '现在心情几分？', confidence: 0, rest });
+  if (!moods.length) return unknown({ headline: '还不知道你这几天心情如何', facts, ask: '现在心情几分？', confidence: 0 });
   // 指数加权，半衰期三天：昨天的低落比上周的开心更要紧
   let weight = 0; let sum = 0;
   for (const record of moods) { const w = 2 ** (-(now - record.at) / (3 * DAY)); weight += w; sum += w * record.data.score; }
   const level = sum / weight;
   const lows = moods.slice(-3).filter(record => record.data.score <= 2).length;
   const headline = lows >= 3 ? '连着几次都低落，先别给自己加事' : level >= 3.8 ? '这几天心里敞亮' : level >= 2.8 ? '平平稳稳' : '有些沉，留点空给自己';
-  return known((level - 1) / 4, { headline, facts, confidence: clamp(weight / 2), rest, low: lows >= 3 });
+  return known((level - 1) / 4, { headline, facts, confidence: clamp(weight / 2), low: lows >= 3 });
 }
 
 /** 亲疏：上次来往之后按“希望多久见一次”指数冷却，正好到期时是 0.5。 */
@@ -246,7 +244,7 @@ export function estimateLife({ life, snapshot = null, xieyi = null, freeMinutes 
   const logs = xieyi?.logs || [];
   const week = weekStartOf(now);
   const focus = logs.filter(log => log.kind === 'study' && dayStart(log.date) >= week).reduce((sum, log) => sum + log.minutes, 0);
-  const states = { xue: xue(snapshot, freeMinutes, focus, now), shen: shen(life, settings, now), xin: xin(life, settings, now, logs), qin: qin(life, now), cai: cai(life, now), zhi: zhi(life, settings, xieyi, now) };
+  const states = { xue: xue(snapshot, freeMinutes, focus, now), shen: shen(life, settings, now), xin: xin(life, now), qin: qin(life, now), cai: cai(life, now), zhi: zhi(life, settings, xieyi, now) };
   return OFFICES.map(office => ({ ...office, ...states[office.id] }));
 }
 

@@ -225,7 +225,7 @@ th { color: var(--muted); font-weight: 550; }
 [data-page], [data-app] { display: none; }
 html[data-current="home"] #home { display: block; }
 html:not([data-current="home"]) [data-app] { display: block; }
-html[data-current="items"] [data-page="items"], html[data-current="time"] [data-page="time"], html[data-current="focus"] [data-page="focus"], html[data-current="agent"] [data-page="agent"] { display: block; }
+html[data-current="items"] [data-page="items"], html[data-current="time"] [data-page="time"], html[data-current="focus"] [data-page="focus"], html[data-current="study"] [data-page="study"], html[data-current="agent"] [data-page="agent"] { display: block; }
 html[data-current="home"], html[data-current="home"] body { background: #eef6fd; }
 /* Landing (Marshal · Know What Comes First): a sunny hand-painted afternoon. The scene is one 9:8 plate
    with its looping film laid over it (the film is the plate mirror-padded 120/1920 top and bottom, so it
@@ -1489,14 +1489,6 @@ html[data-current="time"] [data-app] .workspace:has(> [data-page="time"] > .roll
 /* 按钮看得见就点得了：只在完全透明时才不接收点击（原先透明度 0.6 以下都点不动，Codex 实测 0.218 时无响应）。 */
 .hero.is-genie .hero-frame:not(.is-words) .hero-actions { pointer-events: none; }
 .hero.is-genie .hero-frame:not(.is-words) .hero-actions .cta { visibility: hidden; }
-/* ==== 墨鱼入砚 (koi.js) ============================================================================= */
-.koi-layer { position: fixed; inset: 0; z-index: 9000; pointer-events: none; }
-.koi-trail { position: absolute; inset: 0; overflow: visible; }
-.koi-trail path { fill: none; stroke: rgba(29, 43, 58, .32); stroke-width: 3; stroke-linecap: round; filter: blur(1.2px); }
-.koi-ring { position: absolute; width: 140px; height: 44px; border: 1.5px solid rgba(29, 53, 80, .45); border-radius: 50%; transform: translate(-50%, -50%) scale(.2); opacity: 0; }
-.koi-fish { position: absolute; left: 0; top: 0; offset-rotate: auto; offset-distance: 0%; opacity: 0; filter: drop-shadow(0 6px 10px rgba(22, 34, 47, .25)); }
-.koi-fish svg { display: block; overflow: visible; }
-.koi-tail { transform-box: fill-box; transform-origin: 100% 50%; }
 /* The whole title (not the brand block) travels from the middle of the lens back to its place. */
 .hero.is-genie .hero-brand { transform: none; }
 .hero.is-genie .hero-title {
@@ -1517,8 +1509,6 @@ html[data-current="time"] [data-app] .workspace:has(> [data-page="time"] > .roll
 .route-veil .ink-3 { background: radial-gradient(circle, #fbf9f4 0%, #f7f4ec 70%); }
 .route-veil .veil-mark .mark-ring { color: #2a3a4c; }
 html.intro .route-veil { background: #f7f4ec; }
-/* Under the 墨韵 washes (z 50), so the washes cover the fish and its trail as they bloom. */
-.koi-layer { z-index: 45; }
 /* ==== 进入页：暮色 ================================================================================
    Outside the lens the painting sinks into dusk (dark, vignetted); the lens glows like a lamp. As it
    opens the dusk lifts. Header and hint are light while it is dark, and turn to ink once it is open. */
@@ -1538,26 +1528,17 @@ html.intro .route-veil { background: #f7f4ec; }
 .hero.is-genie .hero-frame.is-open .hero-logo, .hero.is-genie .hero-frame.is-open .hero-nav a { color: var(--ink); }
 .hero.is-genie .hero-frame.is-open .hero-nav { background: rgba(255, 253, 248, .6); border-color: rgba(29, 53, 80, .12); }
 .hero.is-genie .hero-frame.is-open .hero-join { background: var(--ink); color: #fff; }
-/* ==== 墨鱼入砚 v2 ================================================================================== */
-.koi-layer { position: fixed; inset: 0; z-index: 9000; pointer-events: none; overflow: hidden; }
-.kv-paint { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; opacity: 0; }
-.koi-trail path { stroke: rgba(15, 24, 34, .38); stroke-width: 4; filter: blur(1.4px); }
-.koi-ring { width: 180px; height: 56px; border: 2px solid rgba(15, 24, 34, .5); }
-.koi-fish { filter: drop-shadow(0 10px 14px rgba(15, 24, 34, .28)); }
-.koi-fin { transform-box: fill-box; transform-origin: 100% 50%; }
-.koi-splash { position: absolute; width: 150px; height: 150px; border: 2.5px solid rgba(15, 24, 34, .55); border-radius: 50%; transform: translate(-50%, -50%) scale(.15); opacity: 0; }
-.koi-bloom { position: absolute; width: 320px; height: 320px; border-radius: 50%; transform: translate(-50%, -50%) scale(.1); opacity: 0;
-  background: radial-gradient(circle, rgba(15, 24, 34, .7) 0%, rgba(34, 52, 74, .4) 38%, rgba(76, 99, 128, 0) 70%); filter: blur(6px);
-}
-/* 研墨 keeps the scroll painting as a faint background: what the crossing fades into. */
-/* Arrival: 研墨's parts wait while the fish swims, then come up in turn as it dives in. */
-html.koi-landed .site-header { animation: koi-fade 600ms ease 640ms both; }
-@keyframes koi-stone { 0% { opacity: 0; transform: scale(.55); } 60% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
-@keyframes koi-rise { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
-@keyframes koi-up { from { opacity: 0; translate: 0 48px; } to { opacity: 1; translate: 0 0; } }
-@keyframes koi-slide { from { opacity: 0; translate: -36px 0; } to { opacity: 1; translate: 0 0; } }
-@keyframes koi-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes koi-stone { 0% { opacity: 0; transform: scale(.6); } 55% { opacity: 1; transform: scale(1.4); } 100% { opacity: 1; transform: scale(1); } }
+/* ==== 墨鱼入砚 (koi.js)：画、墨晕、鱼、涟漪都在这一块画布上；页面这边只管落笔框怎么写出来 ================ */
+.koi-layer { position: fixed; inset: 0; z-index: 9000; width: 100%; height: 100%; pointer-events: none; }
+html.koi-run, html.koi-run body { overflow: hidden; }
+/* 鱼还没到，墨池先空着、那一行先收着；鱼一入池，墨点胀开，落笔框从墨池往右写出来 */
+html.koi-arriving .td-say-pool .ink-pool-stain, html.koi-arriving .ink-fab .ink-pool-stain { animation: none; transform: scale(.34); }
+html.koi-arriving .td-say :is(input, .lf-primary) { opacity: 0; }
+html.koi-arriving .td-say { clip-path: inset(-40px calc(100% - 66px) -60px -40px round 8px); }
+html.koi-arriving.koi-landed .td-say { clip-path: inset(-40px -40px -60px -40px round 8px); transition: clip-path .72s cubic-bezier(.2, .75, .2, 1) .06s; }
+html.koi-arriving.koi-landed .td-say :is(input, .lf-primary) { opacity: 1; transition: opacity .5s ease .34s; }
+html.koi-arriving.koi-landed .ink-pool-stain { animation: koi-stain .82s cubic-bezier(.3, 1.4, .4, 1) both; }
+@keyframes koi-stain { 0% { transform: scale(.34); } 38% { transform: scale(1.32, 1.2); } 66% { transform: scale(.93, .98); } 100% { transform: scale(1); } }
 /* ==== 进入页标题：白色书法 + 朱印 + 金线 + 疏朗标语 =====================================================
    The lettering and its seal are one transparent image lifted from the brand artwork (white brush,
    red seal), raised off the painting by a soft dark shadow. Under it, centred, a gold glow line and the
@@ -1940,7 +1921,7 @@ html:not([data-current="home"]) body::after { display: none; }
   line-height: 1.5; word-break: break-all; background: rgba(255, 255, 255, .85);
 }
 #icsScope { max-width: 100%; }
-/* ==== 画卷双视图（工笔/写意四时手卷）、远山志与学休账卷（.87 字体统一与账卷重构）================ */
+/* ==== 画卷双视图（工笔/写意四时手卷）、远山志（.87 字体统一）================ */
 .ss-seal.is-xieyi text { font-family: var(--font-editorial); }
 .xy-seal {
   display: inline-grid; place-items: center; width: 17px; height: 17px; flex: none;
@@ -1953,41 +1934,6 @@ html:not([data-current="home"]) body::after { display: none; }
 }
 .xy-del:hover { color: #a8372c; }
 .xy-empty-hint { margin: 0; font-size: .8rem; color: #6a6358; font-family: var(--font-ui); line-height: 1.55; }
-/* ---- 本周学休账卷（宋元账帖：嵌入解析画卷侧栏与案头伴读抽屉） ---- */
-.xy-ledger {
-  font-family: var(--font-ui); padding: 14px 15px; border-radius: 10px;
-  background: #fbf8f1; border: 1px solid rgba(30, 42, 53, .12);
-  box-shadow: 0 10px 24px -20px rgba(19, 40, 74, .45); display: grid; gap: 11px;
-}
-.xy-ledger-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.xy-ledger-eyebrow { margin: 0; font-size: .68rem; letter-spacing: .14em; color: #8c2d23; font-weight: 600; }
-.xy-ledger-head h3 { margin: 2px 0 0; font-family: var(--font-editorial); font-size: 1rem; font-weight: 700; color: #1e2a35; }
-.xy-ratio-pill {
-  font-size: .7rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
-  background: rgba(43, 74, 94, .1); color: #2b4a5e;
-}
-.xy-ratio-pill.is-idle { background: rgba(30, 42, 53, .06); color: #6a6358; }
-.xy-kpis {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-block: 1px solid rgba(30, 42, 53, .1); padding-block: 8px; gap: 6px;
-}
-.xy-kpis span { display: grid; gap: 2px; min-width: 0; }
-.xy-kpis span + span { border-left: 1px solid rgba(30, 42, 53, .08); padding-left: 8px; }
-.xy-kpis em { font-style: normal; font-size: .68rem; color: #6a6358; }
-.xy-kpis strong { font-family: var(--font-editorial); font-size: .92rem; font-weight: 700; color: #1e2a35; font-variant-numeric: tabular-nums; }
-.xy-kpis span.is-study strong { color: #2b4a5e; }
-.xy-kpis span.is-leisure strong { color: #9c5e33; }
-.xy-ratio-track { display: flex; height: 5px; border-radius: 999px; overflow: hidden; background: rgba(30, 42, 53, .08); }
-.xy-ratio-track .is-study { background: #2b4a5e; }
-.xy-ratio-track .is-leisure { background: #c07f4f; }
-.xy-chart {
-  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; align-items: end;
-  padding: 6px 4px 2px; border-bottom: 1px solid rgba(30, 42, 53, .1);
-}
-.xy-cols { display: flex; align-items: flex-end; gap: 2px; height: 34px; }
-.xy-col { width: 5px; min-height: 2px; border-radius: 2px 2px 0 0; }
-.xy-col.is-study { background: #2b4a5e; }
-.xy-col.is-leisure { background: #c07f4f; }
 /* ==== 写意四时手卷：减噪重排（.90）================================================================ */
 /* ==== 顶栏极简单行收窄 + 细节修整（.88）=============================================================== */
 select::picker-icon { display: none; }
@@ -2021,7 +1967,7 @@ select::picker-icon { display: none; }
 .pool-tier-badge.is-pending { background: rgba(30, 42, 53, .08); color: #6a6358; }
 /* 西湖三时景致案头伴读（象牙微透字体 + 渐进暗角保证昼/暮/夜与窄屏高对比） */
 /* ==== UI .99 · 青绿重塑 ===============================================================================
-   取《千里江山图》的石青、石绿、赭石与朱砂作一套色：石青为专注与主色，石绿为生长，赭石为闲暇，朱砂只用于印与今天。
+   取《千里江山图》的石青、石绿、赭石与朱砂作一套色：石青为专注与主色，石绿为生长，赭石为锻炼，朱砂只用于印与今天。
    观澜独立成页；手札卷添七日烟波与远山志山形；翻页书签、封面题签与案头活景随之统一。 */
 :root {
   --qing: #1d4660;
@@ -2038,17 +1984,6 @@ select::picker-icon { display: none; }
 .guanlan { display: grid; gap: 22px; padding-bottom: 28px; }
 .gl-eyebrow { margin: 0 0 6px; font-family: var(--font-kai); font-size: .875rem; letter-spacing: .4em; color: var(--zhu); }
 .gl-eyebrow.is-light { color: #f2c9a8; }
-.gl-desk { position: relative; overflow: hidden; min-height: 340px; border-radius: 20px; background: #141a21; color: #f6f1e6; box-shadow: 0 30px 60px -40px rgba(10, 14, 20, .8); }
-.gl-desk::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(12, 15, 20, .82) 0%, rgba(12, 15, 20, .5) 48%, rgba(12, 15, 20, .05) 100%), linear-gradient(0deg, rgba(12, 15, 20, .6), rgba(12, 15, 20, 0) 55%); }
-.gl-desk-body { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; min-height: 340px; padding: 30px 32px; max-width: 30rem; }
-.gl-desk h3 { margin: 0; font-family: var(--font-kai); font-size: clamp(1.5rem, 2.4vw, 2.05rem); font-weight: 400; letter-spacing: .12em; text-shadow: 0 2px 20px rgba(0, 0, 0, .5); }
-.gl-desk-note { margin: 10px 0 0; color: rgba(246, 241, 230, .82); font-size: .9rem; line-height: 1.7; }
-.gl-desk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
-.gl-desk-open { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; background: #f6f1e6; color: #141a21; font-weight: 700; letter-spacing: .12em; box-shadow: 0 10px 30px -10px rgba(246, 241, 230, .5); }
-.gl-desk-open:hover { background: #fff; }
-.gl-preset { min-height: 36px; padding: 0 14px; border: 1px solid rgba(246, 241, 230, .4); border-radius: 999px; background: rgba(20, 26, 33, .35); color: #f6f1e6; font-size: .82rem; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.gl-preset:hover { background: rgba(246, 241, 230, .18); }
-.gl-desk-today { margin: 14px 0 0; font-size: .82rem; color: rgba(246, 241, 230, .72); letter-spacing: .06em; }
 /* ---- 案头活景 */
 /* 远山志封面与卷面山景 */
 .xingyun { display: block; width: 100%; height: 100%; }
@@ -2066,8 +2001,8 @@ select::picker-icon { display: none; }
 @keyframes yun-drift { from { translate: -6px 0; } to { translate: 8px 0; } }
 .ss-seal.is-xingyun rect { fill: var(--zhu, #a8372c); }
 .ss-seal.is-xingyun text { fill: #fdf3e7; font-family: var(--font-kai); font-size: 14px; text-anchor: middle; }
-/* ==== UI .108 · 观澜一套字体：宋体为正文与数字，楷体只做疏排的小题（观澜 · 七日学休、案头伴读…）============ */
-.guanlan, .guanlan .gl-desk h3, .guanlan .gl-desk-note, .guanlan .gl-desk-today, .guanlan .gl-preset, .guanlan .gl-desk-open, .guanlan .xy-empty-hint { font-family: var(--font-serif); }
+/* ==== UI .108 · 观澜一套字体：宋体为正文与数字，楷体只做疏排的小题（观澜、案头伴读…）============ */
+.guanlan, .guanlan .xy-empty-hint { font-family: var(--font-serif); }
 .guanlan .gl-eyebrow { font-family: var(--font-kai); }
 /* 卷面卡片是半透明的，翻动的半页要垫一层纸，免得透出底下的新页 */
 /* ==== UI .110 · 顶栏账号同步胶囊 + 下沉导出清空 + 司策三层聚焦重构 ======================================= */
@@ -2536,27 +2471,9 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .ov { display: grid; gap: 22px; padding: 6px 2px 18px; font-family: var(--font-serif); color: var(--mo, #1e2a35); }
 /* ==== UI .124 · 观澜重排：与题跋同一套纸——一行页头，下面两行各两张纸；书房画面缩成一扇窗 ================ */
 .guanlan.gx { gap: 20px; }
-.gx .gl-desk { position: relative; border-radius: 18px; background: var(--juan, #f3ecdd); color: var(--mo, #1e2a35); box-shadow: 0 0 0 1px rgba(29, 70, 96, .08), 0 30px 60px -48px rgba(29, 70, 96, .5); padding: 22px 24px; }
 /* 焚香：浅纸，主按钮青墨；书房是右侧一扇窗 */
-.gx .gl-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 34%); gap: 18px; align-items: stretch; min-height: 0; overflow: hidden; }
-.gx .gl-desk::after { display: none; }
-.gx .gl-desk-body { display: flex; flex-direction: column; justify-content: center; min-height: 0; height: auto; padding: 0; max-width: none; }
-.gx .gl-desk h3 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.2vw, 1.9rem); font-weight: 700; letter-spacing: .14em; text-shadow: none; color: var(--mo, #1e2a35); }
-.gx .gl-desk-note { color: #4d5a64; font-size: .9rem; line-height: 1.75; }
-.gx .gl-desk-actions { margin-top: 18px; }
-.gx .gl-desk-open { background: var(--qing, #1d4660); color: #f6f1e6; border-radius: 6px; box-shadow: 0 10px 24px -14px rgba(29, 70, 96, .9); }
-.gx .gl-desk-open:hover { background: #163a51; }
-.gx .gl-preset { border: 1px solid rgba(29, 70, 96, .22); border-radius: 6px; background: rgba(255, 255, 255, .55); color: var(--qing, #1d4660); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.gx .gl-preset:hover { background: #fff; border-color: var(--qing, #1d4660); }
-.gx .gl-desk-today { color: #6b7781; }
 /* 七日之澜：裁去上方空天，字按缩小后的宽度放大 */
 /* 手记与墨痕 */
-@media (max-width: 640px) {
-  .gx .gl-desk { grid-template-columns: minmax(0, 1fr); }
-}
-.gx .gl-desk-actions { gap: 6px; }
-.gx .gl-preset { min-height: 34px; padding: 0 10px; }
-.gx .gl-desk-open { padding: 0 18px; }
 /* ==== UI .125 · 时序与行云铺在画上：时序的近山只在亭子右侧的江面上起伏，淡墨一层；总览去掉页头、四幅一屏看全 ==== */
 .shanshui .ss-near.is-painted { opacity: .9; }
 .shanshui .ss-far.is-painted { opacity: .4; }
@@ -2604,36 +2521,7 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .gov-trust-btn.is-l2 { background: #1d4660; color: #f6f1e6; border-color: #1d4660; }
 .gov-redline { margin: 10px 0 0; font-size: .76rem; color: #8c452b; line-height: 1.45; }
 /* ==== UI .133 · 观澜是主场：此刻（司序挑好时长与事项）+ 香炉；今日一线；宜静时辰；七日之澜与四周墨痕；手记 ==== */
-.gx .gl-now { grid-template-columns: minmax(0, 1fr) minmax(200px, 300px); gap: 28px; padding: clamp(24px, 3vw, 38px) clamp(24px, 3.4vw, 44px); background: linear-gradient(120deg, rgba(246, 240, 228, .97) 0%, rgba(243, 236, 221, .93) 55%, rgba(236, 232, 220, .88) 100%); box-shadow: 0 0 0 1px rgba(29, 70, 96, .1), 0 40px 80px -50px rgba(29, 70, 96, .6); }
-.gx .gl-now .gl-desk-body { gap: 0; }
-.gx .gl-now-line { margin: 6px 0 0; font-family: var(--font-serif); font-size: clamp(1.6rem, 2.8vw, 2.4rem); font-weight: 700; letter-spacing: .04em; line-height: 1.3; color: var(--mo, #1e2a35); text-shadow: none; }
-.gx .gl-now-line b { color: var(--zhu, #a8372c); font-variant-numeric: lining-nums tabular-nums; }
-.gx .gl-now .gl-desk-note { margin-top: 10px; font-size: 1rem; }
-.gl-now-task { display: flex; align-items: center; gap: 12px; margin-top: 18px; max-width: 34rem; }
-.gl-now-task span { flex: none; font-family: var(--font-kai); font-size: .9rem; letter-spacing: .14em; color: #6b7781; }
-.gl-now-task select { flex: 1; min-width: 0; min-height: 38px; padding: 6px 4px; border: 0; border-bottom: 1px solid rgba(29, 70, 96, .3); border-radius: 0; background: transparent; font-family: var(--font-serif); font-size: 1rem; color: var(--mo, #1e2a35); }
-.gl-now-task select:focus { outline: none; border-bottom-color: var(--qing, #1d4660); }
-.gx .gl-now .gl-desk-actions { margin-top: 20px; }
-.gx .gl-now .gl-desk-open { min-height: 46px; padding: 0 26px; font-size: 1rem; }
-.gx .gl-preset.is-rec { border-color: var(--zhu, #a8372c); color: var(--zhu, #a8372c); }
-.gx .gl-preset small { margin-left: 4px; font-family: var(--font-kai); font-size: .7rem; }
 /* 香炉 */
-.gl-censer { display: grid; justify-items: center; align-content: center; gap: 6px; margin: 0; }
-.gl-censer svg { width: 100%; max-width: 260px; height: auto; overflow: visible; }
-.gl-censer-bowl { fill: rgba(29, 70, 96, .08); stroke: #3d5a70; stroke-width: 2; }
-.gl-censer-rim, .gl-censer-ear, .gl-censer-leg { fill: none; stroke: #3d5a70; stroke-width: 2.4; stroke-linecap: round; }
-.gl-censer-ash { fill: #d9cfbd; }
-.gl-stick { stroke: #8a5a2b; stroke-width: 1.6; stroke-linecap: round; }
-.gl-ember { fill: var(--zhu, #a8372c); }
-.gl-smoke { fill: none; stroke: rgba(110, 120, 128, .45); stroke-width: 1.4; stroke-linecap: round; }
-.gl-smoke.is-2 { stroke: rgba(110, 120, 128, .28); }
-@media (prefers-reduced-motion: no-preference) {
-  .gl-smoke { animation: gl-smoke 5s ease-in-out infinite; transform-origin: 100px 54px; }
-  .gl-smoke.is-2 { animation-delay: -2.4s; }
-}
-@keyframes gl-smoke { 0%, 100% { transform: translateY(0) scaleX(1); opacity: .9; } 50% { transform: translateY(-6px) scaleX(-1); opacity: .5; } }
-.gl-censer figcaption { font-family: var(--font-serif); font-size: .9rem; color: #5d6873; letter-spacing: .06em; }
-.gl-censer figcaption b { color: var(--zhu, #a8372c); font-size: 1.2rem; font-variant-numeric: lining-nums; }
 /* 今日一线 */
 .gl-line { margin-top: 18px; }
 .gl-line-track { position: relative; height: 38px; border-radius: 6px; background: repeating-linear-gradient(90deg, rgba(29, 70, 96, .06) 0 1px, transparent 1px calc(100% / 6)), rgba(255, 255, 255, .45); box-shadow: inset 0 0 0 1px rgba(29, 70, 96, .1); }
@@ -2649,53 +2537,16 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .gl-line-ticks span:last-child { transform: translateX(-100%); }
 .gl-line-note { margin: 10px 0 0; font-size: .84rem; color: #8a949c; }
 /* 宜静时辰 */
-@media (max-width: 720px) {
-  .gx .gl-now { grid-template-columns: minmax(0, 1fr); }
-  .gl-censer svg { max-width: 180px; }
-}
 /* ==== UI .133 · 观澜自有一套颜色：不用题跋的绢黄纸卡。「此刻」是一张深青的主卡（像夜里的湖面），
    其余是偏冷的半透明白卡，叠在远山湖水的底图上，透得见画 ==== */
 .gx .gl-eyebrow { color: #2c6a68; }
 .gx .gl-line-track { background: repeating-linear-gradient(90deg, rgba(29, 70, 96, .07) 0 1px, transparent 1px calc(100% / 6)), rgba(255, 255, 255, .6); }
 /* 此刻：深青主卡 */
-.gx .gl-now { background: radial-gradient(120% 140% at 85% 20%, #2f6372 0%, #24485a 45%, #1a3443 100%); color: #eef1ec; box-shadow: 0 40px 80px -46px rgba(14, 36, 50, .85); }
-.gx .gl-now .gl-eyebrow { color: #e7b99a; }
-.gx .gl-now .gl-now-line { color: #f4f1e8; }
-.gx .gl-now .gl-now-line b { color: #f3c49c; }
-.gx .gl-now .gl-desk-note, .gx .gl-now .gl-desk-today { color: rgba(238, 241, 236, .78); }
-.gx .gl-now .gl-now-task span { color: rgba(238, 241, 236, .7); }
-.gx .gl-now .gl-now-task select { color: #f4f1e8; border-bottom-color: rgba(238, 241, 236, .4); }
-.gx .gl-now .gl-now-task select option { color: #1e2a35; }
-.gx .gl-now .gl-desk-open { background: #f3ecdd; color: #1a3443; box-shadow: 0 12px 26px -14px rgba(0, 0, 0, .6); }
-.gx .gl-now .gl-desk-open:hover { background: #fff; }
-.gx .gl-now .gl-preset { border-color: rgba(238, 241, 236, .35); background: rgba(255, 255, 255, .06); color: #eef1ec; }
-.gx .gl-now .gl-preset:hover { background: rgba(255, 255, 255, .14); border-color: rgba(238, 241, 236, .7); }
-.gx .gl-now .gl-preset.is-rec { border-color: #f3c49c; color: #f3c49c; }
-.gx .gl-now .gl-censer-bowl { fill: rgba(238, 241, 236, .08); stroke: rgba(238, 241, 236, .85); }
-.gx .gl-now .gl-censer-rim, .gx .gl-now .gl-censer-ear, .gx .gl-now .gl-censer-leg { stroke: rgba(238, 241, 236, .85); }
-.gx .gl-now .gl-censer-ash { fill: rgba(238, 241, 236, .28); }
-.gx .gl-now .gl-stick { stroke: #d9a877; }
-.gx .gl-now .gl-ember { fill: #ff9a6a; filter: drop-shadow(0 0 3px rgba(255, 140, 90, .9)); }
-.gx .gl-now .gl-smoke { stroke: rgba(238, 241, 236, .5); }
-.gx .gl-now .gl-smoke.is-2 { stroke: rgba(238, 241, 236, .3); }
-.gx .gl-now .gl-censer figcaption { color: rgba(238, 241, 236, .8); }
-.gx .gl-now .gl-censer figcaption b { color: #f3c49c; }
 /* .133 总览上下留白一致：四幅在一屏内竖向居中 */
 @media (min-width: 761px) {
   .ov { min-height: calc(100vh - 52px); align-content: center; padding-bottom: 0; }
 }
 /* ==== UI .139 · 观澜：七日之澜在上；「此刻 · 焚香」以书房实景作底（同焚香台的三时画，按卡片比例截窗、湖与案头） ==== */
-.gx .gl-now { background:
-    linear-gradient(90deg, rgba(14, 28, 38, .9) 0%, rgba(14, 28, 38, .78) 34%, rgba(14, 28, 38, .32) 62%, rgba(14, 28, 38, .05) 100%),
-    var(--gl-art, none) 50% 18% / cover no-repeat, #1d3442;
-}
-.gx .gl-now.is-day { background:
-    linear-gradient(90deg, rgba(14, 28, 38, .86) 0%, rgba(14, 28, 38, .7) 34%, rgba(14, 28, 38, .22) 62%, rgba(14, 28, 38, 0) 100%),
-    var(--gl-art, none) 50% 18% / cover no-repeat, #1d3442;
-}
-.gx .gl-now .gl-censer svg { display: none; }
-.gx .gl-now .gl-censer { align-self: end; justify-self: end; }
-.gx .gl-now .gl-censer figcaption { padding: 4px 12px; border-radius: 999px; background: rgba(14, 28, 38, .55); backdrop-filter: blur(4px); }
 /* 落笔弹窗（.139）：点时序山水的留白即开 */
 #penStage footer .primary-button { border-radius: 4px; background: var(--qing, #1d4660); border-color: var(--qing, #1d4660); color: #f6f1e6; padding: 7px 16px; font-family: var(--font-serif); letter-spacing: .08em; }
 .ov { position: relative; }
@@ -2745,18 +2596,9 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .diff-op.is-add .diff-tag { background: #e3efe6; color: #2f6a45; }
 .gov-carried { margin-top: 10px; }
 .gov-carried > summary { cursor: pointer; color: var(--muted); font-size: .8125rem; }
-/* ==== UI .155 · 学业规划：铺纸「方案」整理数据，青云之志看进度 ============================================== */
-.roll[data-roll="plan"] { --layer-art: url("./assets/layer-entrances/plan.webp?v=2026.12.23.4"); }
-@media (min-width: 761px) {
-  [data-page="time"] > .rolls:not([data-open]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  [data-page="time"] .roll-face { padding-inline: clamp(24px, 4.4vw, 84px); }
-  [data-page="time"] .roll-name { font-size: clamp(3rem, 5.9vw, 6.6rem); }
-}
+/* ==== UI .155 · 学业规划：题跋「方案」整理数据，青云之志看进度 ============================================== */
+#academicPlan[hidden] { display: none; }
 #academicPlan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-@media (max-width: 760px) {
-  .roll[data-roll="plan"] .roll-body { padding-inline: 10px; }
-  /* 手机上翻页签只留箭头，去向由 aria-label 说明；填表、确认、展开明细时让位给里面的按钮。 */
-}
 /* ==== UI .158 · 草堂笔记（第三阶段）============================================================
    纸面干净，正文以久看不累为先：不铺图案、不做动画；淡青只勾边，朱砂只给印和要紧处。 */
 .nb[hidden] { display: none; }
@@ -2877,6 +2719,44 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .nb-restore li + li { border-top: 1px solid rgba(29, 70, 96, .1); }
 .nb-restore strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nb-restore small { flex: none; color: #56666f; }
+/* 从 Obsidian 收笔记 */
+.nb-vault { display: grid; gap: 12px; }
+.nb-rows li { padding: 0; }
+.nb-sheet .nb-rows label { display: flex; align-items: center; gap: 10px; flex: 1; min-height: 40px; color: inherit; font-size: .875rem; cursor: pointer; }
+.nb-rows label span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb .nb-rows input[type="checkbox"] { flex: none; width: 17px; height: 17px; min-height: 0; margin: 0; padding: 0; accent-color: var(--qing, #1d4660); }
+.nb-rows li[data-depth="1"] { padding-left: 26px; }
+.nb-rows li[data-depth="2"] { padding-left: 52px; }
+.nb-rows li:has(input:disabled) { opacity: .62; }
+.nb-progress { width: 100%; height: 6px; border: 0; border-radius: 3px; background: #dbe8ee; overflow: hidden; accent-color: var(--qing, #1d4660); }
+.nb-progress::-webkit-progress-bar { background: #dbe8ee; }
+.nb-progress::-webkit-progress-value { background: var(--qing, #1d4660); transition: width .2s; }
+.nb-blank-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.nb-drop { position: absolute; inset: 0; z-index: 8; display: none; place-content: center; justify-items: center; gap: 6px; border: 2px dashed var(--qing, #1d4660); border-radius: 8px; background: rgba(238, 244, 246, .94); color: var(--qing, #1d4660); pointer-events: none; }
+.nb-drop b { font: 400 2rem/1.3 var(--font-kai); }
+.nb-drop span { color: #4d5a64; font-size: .875rem; }
+.nb.is-drop .nb-drop { display: grid; }
+.nb-rest { padding: 10px 6px; }
+.nb .nb-rest button { width: 100%; }
+/* 预览里的双链、引用、表格 */
+.nb :is(.nb-wiki, .nb-out) { display: inline; min-height: 0; padding: 0; border: 0; border-bottom: 1px solid rgba(29, 70, 96, .4); border-radius: 0; background: none; color: var(--qing, #1d4660); font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.nb :is(.nb-wiki, .nb-out):hover { border-bottom-color: var(--zhu, #a8372c); color: #94291f; }
+.nb .nb-wiki.is-missing { border-bottom-style: dashed; color: #56666f; font-weight: 400; }
+.nb .nb-out { border-bottom-style: dotted; font-weight: 400; }
+.nb-left { color: #56666f; font-size: .875em; }
+.nb-read mark { padding: 0 2px; background: linear-gradient(transparent 55%, #f0dfa8 55%); color: inherit; }
+.nb-read hr { height: 1px; border: 0; background: var(--nb-line); }
+.nb-read blockquote { margin: 0; padding: 2px 0 2px 18px; border-left: 2px solid #9cb4c1; color: #46555f; }
+.nb-read blockquote > * + * { margin-top: .6em; }
+.nb-read .nb-call { padding: 12px 16px; border: 0; border-radius: 4px; background: #eef4f6; color: inherit; }
+.nb-call-name { color: var(--qing, #1d4660); font: 700 1rem/1.6 var(--font-serif); }
+.nb-table { overflow-x: auto; }
+.nb-read table { width: 100%; border-collapse: collapse; font-size: .9375rem; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.nb-read :is(th, td) { padding: 8px 14px 8px 0; border-bottom: 1px solid rgba(29, 70, 96, .14); text-align: left; vertical-align: top; }
+.nb-read th { border-bottom-color: var(--qing, #1d4660); color: var(--qing, #1d4660); font-family: var(--font-serif); white-space: nowrap; }
+.nb-tags { display: flex; flex-wrap: wrap; gap: 6px 12px; color: #56666f; font-size: .8125rem; line-height: 1.6; }
+.nb-back-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding-top: 16px; border-top: 1px solid var(--nb-line); font-size: .9375rem; }
+.nb .nb-back-links h4 { flex-basis: 100%; font-size: .875rem; }
 @media (max-width: 760px) {
   .nb, .nb[data-folded="true"] { grid-template-columns: minmax(0, 1fr); height: calc(var(--nb-vh, 100dvh) - var(--hdr-h, 110px) - 92px); min-height: 300px; }
   .nb[data-folded="true"] .nb-dir { display: grid; }

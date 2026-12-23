@@ -6,14 +6,19 @@
 .ink-pool { display: block; flex: none; overflow: visible; }
 .ink-pool-stain { fill: #17232e; transform-box: fill-box; transform-origin: 50% 50%; }
 .ink-pool-swirl { stroke: #b9c9cf; stroke-width: 1.5; opacity: .75; transform-box: view-box; transform-origin: 20px 20px; }
-.ink-fab { position: fixed; z-index: 39; right: 26px; bottom: 26px; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 7px 18px 7px 9px; border: 0; border-radius: 30px; background: var(--bd-white); color: var(--bd-ink); font: 400 1.18rem/1 var(--font-kai); cursor: pointer; box-shadow: 0 0 0 1px rgba(30, 42, 53, .1), 0 16px 34px -16px rgba(20, 36, 50, .55); transition: opacity .25s ease, transform .3s cubic-bezier(.2, .8, .3, 1), visibility .25s; }
-.ink-fab:hover { transform: translateY(-3px); }
+/* 平时只是一枚 44px 的墨池；鼠标停上来或键盘走到，名字和快捷键才从左边伸出来 */
+.ink-fab { position: fixed; z-index: 39; right: 22px; bottom: 22px; display: flex; flex-direction: row-reverse; align-items: center; height: 44px; min-height: 0; min-width: 0; padding: 0; border: 0; border-radius: 22px; background: var(--bd-white); color: var(--bd-ink); font: 400 1.06rem/1 var(--font-kai); white-space: nowrap; cursor: pointer; box-shadow: 0 0 0 1px rgba(30, 42, 53, .1), 0 12px 26px -14px rgba(20, 36, 50, .55); transition: opacity .25s ease, transform .25s ease, visibility .25s; }
+.ink-fab .ink-pool { width: 32px; height: 32px; margin: 6px; }
+.ink-fab-words { display: flex; align-items: center; gap: 8px; max-width: 0; overflow: hidden; opacity: 0; transition: max-width .32s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
+.ink-fab-words > :first-child { padding-left: 16px; }
+.ink-fab:is(:hover, :focus-visible) .ink-fab-words { max-width: 160px; opacity: 1; }
 .ink-fab:hover .ink-pool-swirl, .ink-waiting .ink-fab .ink-pool-swirl, .td-say-pool:hover .ink-pool-swirl { animation: ink-stir 2.6s linear infinite; }
 .ink-fab kbd { padding: 4px 7px; border-radius: 4px; background: rgba(30, 42, 53, .07); color: var(--bd-ink-3); font: 500 .75rem/1 var(--font-ui); }
-.ink-fab .ink-count { position: absolute; left: 36px; top: 3px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: var(--bd-red); color: #fbf6ea; font: 600 .75rem/1 var(--font-ui); box-shadow: 0 0 0 2px var(--bd-white); }
+.ink-fab .ink-count { position: absolute; right: -3px; top: -5px; display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: var(--bd-red); color: #fbf6ea; font: 600 .75rem/1 var(--font-ui); box-shadow: 0 0 0 2px var(--bd-white); }
 .ink-fab .ink-count:empty { display: none; }
-.ink-waiting .ink-fab .ink-count:empty { display: block; min-width: 11px; width: 11px; height: 11px; padding: 0; left: 40px; top: 7px; }
+.ink-waiting .ink-fab .ink-count:empty { display: block; min-width: 11px; width: 11px; height: 11px; padding: 0; right: 1px; top: 1px; }
 html:is([data-current="home"], [data-current="enter"], .ink-open, .say-in-view[data-current="today"]) .ink-fab { opacity: 0; visibility: hidden; transform: translateY(10px) scale(.94); }
+@media (prefers-reduced-motion: reduce) { .ink-fab-words { transition: none; } }
 @keyframes ink-stir { to { transform: rotate(-360deg); } }
 
 /* ---- 纸 ---- */

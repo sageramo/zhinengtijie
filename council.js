@@ -155,8 +155,7 @@ export function motionsOf({ states, xieyi = null, now }) {
   const shen = by.shen;
   if (shen.known || shen.moved === 0) for (let left = Math.max(0, (shen.target ?? 150) - (shen.moved || 0)), i = 0; left > 15 && i < 4; left -= 40, i += 1) out.shen.push({ title: shen.favourite ? shen.favourite : '出门走一走', minutes: Math.min(40, Math.max(25, left)), why: `这七天动了 ${shen.moved || 0} 分钟` });
   const xin = by.xin;
-  const restLeft = Math.max(0, (xin.target ?? 120) - (xin.rest || 0));
-  for (let left = restLeft, i = 0; left >= 25 && i < 3; left -= 40, i += 1) out.xin.push({ title: xin.low ? '什么都不做，歇一会儿' : '留一段给自己', minutes: 40, why: xin.low ? '连着几次心情都低' : `本周休歇 ${xin.rest || 0} 分钟` });
+  for (let left = xin.target ?? 120, i = 0; left >= 25 && i < 3; left -= 40, i += 1) out.xin.push({ title: xin.low ? '什么都不做，歇一会儿' : '留一段给自己', minutes: 40, why: xin.low ? '连着几次心情都低' : `每周想留 ${xin.target ?? 120} 分钟给自己` });
   const qin = by.qin;
   for (const person of (qin.soon || []).slice(0, 1)) out.qin.push({ title: `给${person.name}备生日`, minutes: 40, why: person.birthdayIn ? `${person.birthdayIn} 天后生日` : '今天生日' });
   for (const person of (qin.overdue || []).slice(0, 3)) out.qin.push({ title: `联系${person.name}`, minutes: 30, why: `${person.days} 天没联系` });

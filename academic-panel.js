@@ -338,12 +338,14 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
       const plan = activePlan(load().state);
       return (plan?.courses || []).map(course => ({ planId: plan.id, version: plan.version, courseId: course.id, title: course.title }));
     },
-    /** 铺纸「方案」那一幅上的一行概况。 */
-    faceLines() {
+    /** 题跋「关于你」里查课用：方案、修读记录，和还算数的那次核算结论。 */
+    overview() {
       sync();
-      const { state } = load();
-      const plan = activePlan(state);
-      return plan ? [`${plan.label} · ${plan.version}`, `${plan.groups.length} 个课程组 · ${state.attempts.length} 条修读记录`] : ['还没有方案', ''];
+      const { error: broken } = load();
+      const { state, plan, mark } = current();
+      const entry = activeResult(state);
+      const fresh = Boolean(entry && mark && entry.fingerprint === mark);
+      return { plan, attempts: state.attempts, substitutions: state.substitutions, result: fresh ? entry.response : null, stale: Boolean(entry) && !fresh, error: broken || '' };
     },
   };
 }

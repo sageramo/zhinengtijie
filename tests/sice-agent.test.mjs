@@ -69,9 +69,9 @@ test('computeLocalFeedback calculates real study minutes, alignment, optimism bi
     ],
   };
   const calibration = [{ estimated_minutes: 60, actual_minutes: 90 }];
-  const fb = computeLocalFeedback({ snapshot, xieyiState, calibration, now });
+  const fb = computeLocalFeedback({ snapshot, xieyiState, calibration, moves: [{ date: today, minutes: 20, activity: '跑步' }], now });
   assert.equal(fb.study_7d_minutes, 90);
-  assert.equal(fb.leisure_7d_minutes, 30);
+  assert.equal(fb.move_7d_minutes, 20, 'exercise comes from 司身; old rest is not counted');
   assert.equal(fb.overdue_tasks, 1);
   assert.equal(fb.optimism_factor, 1.5);
   assert.equal(fb.goal_alignment_pct, 100);
@@ -125,7 +125,6 @@ test('accountMenuMarkup renders the header popover; sicePageMarkup is 省 (校�
   assert.match(signedOpen, /云端已同步/);
 
   const page = sicePageMarkup({
-    profile: normalizeProfile({ major: '智能科学与技术', memory_facts: [{ id: 'm1', text: '早上推导' }] }),
     inbox: [
       { id: 'i1', kind: 'opportunity', title: '具身智能竞赛通知', summary: '匹配关键词', status: 'unread', created_at: '2026-11-29' },
       { id: 'i2', kind: 'deadline_alert', title: '实验报告', summary: '明天截止', status: 'dismissed', created_at: '2026-11-28' },
@@ -139,8 +138,7 @@ test('accountMenuMarkup renders the header popover; sicePageMarkup is 省 (校�
   assert.match(page, /看过的 1 条/);
   assert.match(page, /回头看一眼，下周排得更准/);
   assert.match(page, /记下两次「预估 → 实际」/, 'the empty ruler says how to start');
-  assert.match(page, /早上推导/);
-  assert.match(page, /data-sice-profile-form/);
+  assert.doesNotMatch(page, /data-sice-profile-form|sc-rhythm/, '记忆与作息搬到页首的「关于你」');
   assert.match(page, /学院公告/);
   assert.doesNotMatch(page, /data-sice-goal-form|data-sice-sim-form|sc-brief/);
 

@@ -1,4 +1,4 @@
-/** 学业的两处界面：铺纸里的「方案」（整理数据），青云里的「学业进度」（看缺口、加行动）。只产出 HTML。 */
+/** 学业的两处界面：题跋「关于你」下面的方案（整理数据），青云里的「学业进度」（看缺口、加行动）。只产出 HTML。 */
 import { DRAFT_KIND_LABEL, KIND_LABEL, STATUS_LABEL, SUBSTITUTION_LABEL, compareTerms, designated, groupsForAttempt, planKey } from './academic-import.js';
 import { GROUP_STATES, termColumns } from './academic-progress.js';
 
@@ -8,7 +8,7 @@ const COURSE_STATE = { passed: '已通过', in_progress: '在修', missing: '仍
 export const ruleText = group => ({ all: '列出的课全部要过', choose: `至少选 ${group.min_courses} 门`, credits: `至少修满 ${group.min_credits} 学分`, exclusive_branch: '几个方向只能选一个，待人工核对', manual_rule: '规则没有认出来，待人工核对' })[group.kind] + (group.rule_text ? `；另有待核规则：${group.rule_text}` : '');
 const planName = plan => `${plan.label} · ${plan.version}`;
 
-// ---- 铺纸 · 方案 ---------------------------------------------------------------------------------
+// ---- 题跋 · 方案 ---------------------------------------------------------------------------------
 const planForm = (plan, isNew) => `<form class="ac-form" data-ac-form="plan" data-new="${isNew}">
   <label>方案名称<input name="label" maxlength="80" required value="${esc(isNew ? '' : plan.label)}" placeholder="例如：传播学专业培养方案"></label>
   <label>版本<input name="version" maxlength="40" required value="${esc(isNew ? '' : plan.version)}" placeholder="例如：2024 级"></label>
@@ -90,7 +90,7 @@ function conflictMarkup(plan, conflicts) {
 }
 
 export function academicPlanMarkup({ state, plan, conflicts = [], error, owner, guestWaiting, ui, draftHtml, left }) {
-  const head = `<section class="ac-panel"><header class="ac-head"><div><h2>方案 <span class="layer-gloss">培养方案与修读记录</span></h2><p class="ac-muted">这里放学校的要求和你的修读情况；缺什么，去青云看。</p></div></header>
+  const head = `<section class="ac-panel"><header class="ac-head"><div><h2>方案 <span class="layer-gloss">培养方案与修读记录</span></h2><p class="ac-muted">这里放学校的要求和你的修读情况；缺什么，去青云看。</p></div><button type="button" class="text-button" data-about-plan>收起</button></header>
     <p class="ac-local"><b>只存在这台设备 · 暂不同步</b><span>${esc(owner)}。换账号看到的是各自的一份；不随清单备份和恢复码带走，请单独导出。</span></p>`;
   if (error) return `${head}<p class="ac-issue is-error">${esc(error)}</p><div class="ac-bar"><button type="button" data-ac="export-raw">导出原始内容</button><button type="button" class="danger-text" data-ac="delete-all">删除重来</button></div></section>`;
   if (draftHtml) return `${head}</section>${draftHtml}`;
@@ -165,7 +165,7 @@ function detailMarkup({ plan, group, result, attempts, states, entryAt, actionOf
     <h5>认定依据</h5>${result.counted.length ? `<ul>${evidence(result.counted).map(row).join('')}</ul>` : '<p class="ac-muted">还没有被认定的修读记录。</p>'}
     ${result.in_progress.length ? `<h5>在修，通过后才算</h5><ul>${evidence(result.in_progress).map(row).join('')}</ul>` : ''}
     ${others.length ? `<h5>没有计入的记录</h5><ul>${others.map(row).join('')}</ul>` : ''}
-    ${pending.length || result.state === 'pending' ? `<h5>待核原因</h5>${pending.length ? `<ul>${pending.map(item => `<li>${esc(readableMessage(item.message, plan, attempts))}</li>`).join('')}</ul><a class="text-button" href="#/time" data-ac-goto="plan">去铺纸核对或更正</a>` : '<p class="ac-muted">服务没有给出具体原因，请对照方案原文核对。</p>'}` : ''}
+    ${pending.length || result.state === 'pending' ? `<h5>待核原因</h5>${pending.length ? `<ul>${pending.map(item => `<li>${esc(readableMessage(item.message, plan, attempts))}</li>`).join('')}</ul><a class="text-button" href="#/agent" data-ac-goto="plan">去题跋核对或更正</a>` : '<p class="ac-muted">服务没有给出具体原因，请对照方案原文核对。</p>'}` : ''}
     ${candidates.length ? `<h5>${group.kind === 'all' ? '还没修的课' : '候选课'}</h5><ul>${candidates.map(course => `<li><b>${esc(course.title)}</b><small>${esc(course.id)} · ${esc(course.credits)} 学分${course.term ? ` · 建议 ${esc(course.term)}` : ''}</small></li>`).join('')}</ul><p class="ac-muted">是否开课、什么时候上，司序都不知道，所以不会把它们排进课表。</p>` : ''}
     ${suggestions.length ? `<h5>可以先做的一步</h5>${suggestions.map(item => suggestionMarkup({ item, action: actionOf(item), ui, weekDays, slots, group, plan })).join('')}` : ''}
     <button type="button" class="ac-back" data-ac="close-group">↑ 收起，回到课程组</button></div>`;
@@ -190,14 +190,14 @@ function scopeMarkup({ plan, payload, left, server, ui }) {
 
 export function academicBoardMarkup(view) {
   const { plan, state, payload, blocks, result, entryAt, stale, signedIn, loading, error, ui, left, states, trace } = view;
-  const head = (text = '') => `<section class="ac-board" id="academicBoard" aria-label="学业进度"><header class="ac-head"><div><p class="ac-eyebrow">学 业 进 度</p><h3>${plan ? esc(planName(plan)) : '从培养方案到本周的一步'}</h3>${text}</div><a class="text-button" href="#/time" data-ac-goto="plan">${plan ? '去铺纸改方案' : '去铺纸添加方案'}</a></header>`;
+  const head = (text = '') => `<section class="ac-board" id="academicBoard" aria-label="学业进度"><header class="ac-head"><div><p class="ac-eyebrow">学 业 进 度</p><h3>${plan ? esc(planName(plan)) : '从培养方案到本周的一步'}</h3>${text}</div><a class="text-button" href="#/agent" data-ac-goto="plan">${plan ? '去题跋改方案' : '去题跋放进方案'}</a></header>`;
   const traceCard = trace ? `<div class="ac-trace" id="acTrace" tabindex="-1" role="status"><p><b>${esc(trace.title)}</b></p><p>来源：${esc(trace.source)}${trace.at ? `，${esc(trace.at)} 加入` : ''}</p>${trace.note ? `<p class="ac-muted">${esc(trace.note)}</p>` : ''}<div class="ac-bar">${trace.switchKey ? `<button type="button" data-ac="switch-trace" data-id="${esc(trace.switchKey)}">切到这份方案</button>` : ''}<a class="button-link" href="#/calendar" data-ac-goto="xieyi">返回日历</a><button type="button" class="text-button" data-ac="close-trace">关闭</button></div></div>` : '';
   if (!plan) return `${head('<p class="ac-muted">把学校的要求和修读情况放进来，看清还缺什么，再挑一件这周能做的事。</p>')}${traceCard}</section>`;
   const shown = result && !stale;
   const terms = shown ? termColumns(plan, states) : { columns: [], untimed: [] };
   const byTerm = shown && ui.view === 'term' && terms.columns.length > 0;
   const status = loading ? '<p class="ac-status" role="status">正在核算…</p>'
-    : blocks?.length ? `<div class="ac-status is-error" role="alert"><p>现在不能核算，也不给结论：</p><ul>${blocks.map(text => `<li>${esc(text)}</li>`).join('')}</ul><p><a class="text-button" href="#/time" data-ac-goto="plan">去铺纸更正</a>，或切换到对应的方案。</p></div>`
+    : blocks?.length ? `<div class="ac-status is-error" role="alert"><p>现在不能核算，也不给结论：</p><ul>${blocks.map(text => `<li>${esc(text)}</li>`).join('')}</ul><p><a class="text-button" href="#/agent" data-ac-goto="plan">去题跋更正</a>，或切换到对应的方案。</p></div>`
     : error ? `<p class="ac-status is-error" role="alert">${esc(error)}</p>`
       : stale ? '<p class="ac-status" role="status">方案或修读记录改过了，上次的结果不再适用，请重新核算。</p>'
         : shown ? `<p class="ac-status" role="status">核算于 ${esc(entryAt)}，只依据你录入的记录，以学校最终认定为准。</p>` : '<p class="ac-status" role="status">还没有核算。下面先列出方案要求。</p>';

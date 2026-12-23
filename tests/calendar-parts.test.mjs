@@ -63,7 +63,7 @@ test('当日事: titles are escaped, the rest is one press away, and each part o
 
 test('四时: a class at 11:30 is 晨, 12:00 午, 13:30 晡, 18:00 暮; every day has a cell in every band to drop on', () => {
   assert.deepEqual([5, 11.5, 12, 13.4, 13.5, 17.9, 18, 23].map(slotOf), ['chen', 'chen', 'wu', 'wu', 'bu', 'bu', 'mu', 'mu']);
-  const html = quarterMarkup({ items: [block('routine', 0, 8, 10, '高数'), block('free', 0, 10, 12)], entriesOf: () => [], ledger: [{ date: '2026-12-21', study: 90, leisure: 30 }], start: monday, now: at(1, 14) });
+  const html = quarterMarkup({ items: [block('routine', 0, 8, 10, '高数'), block('free', 0, 10, 12)], entriesOf: () => [], ledger: [{ date: '2026-12-21', study: 90, move: 30 }], start: monday, now: at(1, 14) });
   assert.equal((html.match(/data-drop-slot="/g) || []).length, 28);
   assert.equal((html.match(/is-here/g) || []).length, 1, 'just one 此刻');
   assert.match(html, /is-chen[\s\S]*?高数/);
