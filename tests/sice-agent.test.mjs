@@ -197,3 +197,24 @@ test('alerts whose moment has passed drop out of the inbox (.124)', async () => 
   assert.equal(isStaleAlert({ kind: 'deadline_alert', title: '48 小时内截止 · c', source_key: 'local-dl:gone' }, now, tasks), true, 'deleted');
   assert.equal(isStaleAlert({ kind: 'weekly_report', title: '周报' }, now), false);
 });
+
+test('过了点的都不再算「要留意」：毫秒时刻的临近提醒、勾掉的事、昨天的预告；往期周报收进看过的', async () => {
+  const { currentInbox } = await import('../sice-agent.js');
+  const at = text => Date.parse(`${text}+08:00`);
+  const now = at('2026-12-23T18:00:00');
+  const item = (id, kind, title, created_at, payload = {}, status = 'unread') => ({ id, kind, title, created_at, payload, status });
+  const tasks = [{ id: 'done', status: 'completed' }, { id: 'open', status: 'active' }];
+  const shown = currentInbox([
+    item('过了', 'reminder', '虚构作业 · 还有 1 小时 48 分截止', '2026-12-20T14:11:02+08:00', { target_id: 'open', at: at('2026-12-20T15:59:00') }),
+    item('没过', 'reminder', '虚构作业 · 还有 50 分钟截止', '2026-12-23T17:50:00+08:00', { target_id: 'open', at: at('2026-12-23T18:40:00') }),
+    item('勾掉', 'reminder', '虚构作业 · 还有 50 分钟截止', '2026-12-23T17:50:00+08:00', { target_id: 'done', at: at('2026-12-23T18:40:00') }),
+    item('旧预告', 'daily_digest', '明日预告 · 12月12日 · 2 件', '2026-12-11T07:59:47+08:00'),
+    item('今日', 'daily_digest', '今日安排 · 12月23日 · 2 件', '2026-12-23T07:00:00+08:00'),
+    item('本周', 'weekly_report', '司序周报 · 12月21日 — 12月27日', '2026-12-20T16:34:51+00:00'),
+    item('上周', 'weekly_report', '司序周报 · 12月14日 — 12月20日', '2026-12-14T02:59:31+00:00'),
+    item('回头要的', 'weekly_report', '司序周报 · 12月14日 — 12月20日', '2026-12-23T09:00:00+00:00'),
+  ], now, tasks);
+  assert.deepEqual(shown.map(i => [i.id, i.status]), [['没过', 'unread'], ['今日', 'unread'], ['本周', 'unread'], ['上周', 'past'], ['回头要的', 'unread']]);
+  const yearEnd = item('跨年', 'weekly_report', '司序周报 · 12月28日 — 1月3日', '2026-12-27T16:30:00+00:00');
+  assert.deepEqual([at('2027-01-03T20:00:00'), at('2027-01-04T00:30:00')].map(time => currentInbox([yearEnd], time)[0].status), ['unread', 'past']);
+});

@@ -426,19 +426,44 @@ export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, 
   </div>`;
 }
 
-/** 截止 / 临近提醒里，时刻已经过去的那些（.124）：过了就不再占信箱和角标——提醒一件做不了的事只会让人麻木。
- * 后端的提醒带 payload.deadline_at / payload.at；本机扫出来的用 source_key 找回那件事，事情删了、完成了也算过去。 */
+/** 时刻：后端的临近提醒存毫秒数，截止提醒存带时区的文字。 */
+const momentOf = value => (typeof value === 'number' ? value : Date.parse(value || ''));
+/** 标题里最后一个「几月几日」那天结束的时刻（北京时间）。标题不带年份，取离收到那天最近的一年。 */
+function titleDayEnd(item) {
+  const day = [...String(item.title || '').matchAll(/(\d{1,2})月(\d{1,2})日/g)].at(-1);
+  const made = Date.parse(item.created_at || '');
+  if (!day || !Number.isFinite(made)) return NaN;
+  const year = new Date(made).getUTCFullYear();
+  const ends = [year - 1, year, year + 1].map(y => Date.UTC(y, Number(day[1]) - 1, Number(day[2]) + 1) - 8 * 3600000);
+  return ends.reduce((best, end) => (Math.abs(end - made) < Math.abs(best - made) ? end : best));
+}
+
+/** 时刻已经过去的提醒（.124）：过了就不再占信箱和角标——提醒一件做不了的事只会让人麻木。
+ * 那件事勾掉了也算过去；本机扫出来的用 source_key 找回那件事，删了也算。每日安排与预告过了说的那天就撤。 */
 export function isStaleAlert(item, now = Date.now(), tasks = []) {
-  if (!item || !['deadline_alert', 'reminder'].includes(item.kind)) return false;
+  if (!item) return false;
+  if (item.kind === 'daily_digest') return titleDayEnd(item) <= now;
+  if (!['deadline_alert', 'reminder'].includes(item.kind)) return false;
   if (/^已过截止/.test(item.title || '')) return true;
-  const at = Date.parse(item.payload?.deadline_at || item.payload?.at || '');
+  const find = id => (tasks || []).find(task => task.id === id);
+  const about = find(item.payload?.task_id || item.payload?.target_id);
+  if (about && about.status !== 'active') return true;
+  const at = momentOf(item.payload?.deadline_at || item.payload?.at);
   if (Number.isFinite(at)) return at < now;
   const local = /^local-dl:(.+)$/.exec(item.source_key || '');
   if (local) {
-    const task = (tasks || []).find(t => t.id === local[1]);
+    const task = find(local[1]);
     return !task || task.status !== 'active' || !(Date.parse(task.deadline_at) >= now);
   }
   return false;
+}
+
+/** 周报说的那一周过完了。刚写出来的不算：用户可能正是回头要上一周的。 */
+const isPastReport = (item, now) => item.kind === 'weekly_report' && titleDayEnd(item) <= now && now - Date.parse(item.created_at) > 2 * 86400000;
+
+/** 信箱此刻该给人看的：过期的提醒撤掉；往期周报不再算新到，收进「看过的」里还翻得到。 */
+export function currentInbox(items = [], now = Date.now(), tasks = []) {
+  return items.filter(item => !isStaleAlert(item, now, tasks)).map(item => (item.status === 'unread' && isPastReport(item, now) ? { ...item, status: 'past' } : item));
 }
 
 function inboxItemMarkup(item) {
@@ -450,7 +475,7 @@ function inboxItemMarkup(item) {
     ${item.payload?.markdown ? `<details class="sc-inbox-more"><summary>展开全文</summary><pre class="sc-report-pre">${escapeHTML(item.payload.markdown)}</pre></details>` : ''}
     <footer class="sc-inbox-ops">
       ${item.status === 'unread' && item.kind === 'opportunity' ? `<button type="button" class="primary-button" data-sice-inbox-accept="${escapeHTML(item.id)}">记进当日事</button>` : ''}
-      ${item.status === 'unread' ? `<button type="button" data-sice-inbox-dismiss="${escapeHTML(item.id)}">${item.kind === 'opportunity' ? '不必理会' : '知道了'}</button>` : `<em class="sc-done-tag">${item.status === 'accepted' ? '已记进当日事' : '已读'}</em>`}
+      ${item.status === 'unread' ? `<button type="button" data-sice-inbox-dismiss="${escapeHTML(item.id)}">${item.kind === 'opportunity' ? '不必理会' : '知道了'}</button>` : `<em class="sc-done-tag">${item.status === 'accepted' ? '已记进当日事' : item.status === 'past' ? '往期' : '已读'}</em>`}
     </footer>
   </article>`;
 }

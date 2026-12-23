@@ -37,7 +37,7 @@ import { resolveScene, suggestGapSession } from './companion.js';
 import { createStudyMate } from './study-mate.js';
 import { isBlankWorkspace, mergeWithBase, mergeWorkspaces, sameWorkspace, workspaceChanges } from './cloud-merge.js';
 import { addWish, orderWoyouItems, relatedTurnMarkup, removeWish, reorderWishes, updateWish, woyouBoardMarkup, woyouTabs, woyouSceneMarkup } from './woyou.js';
-import { SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, isStaleAlert, computeLocalFeedback, liangliMarkup, reachCardMarkup, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
+import { SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, currentInbox, computeLocalFeedback, liangliMarkup, reachCardMarkup, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
 import { computeLocalInterruptionCost, detectDroppedThreads, droppedThreadsCardMarkup, governanceSideCardMarkup, normalizeGovernance, recordTrustOutcome, setTrustLevelLocal, unionThreads } from './governance.js';
 import { markTitleEdited, stampNewItems, stampUnseen, userEditedFields } from './item-meta.js';
 import { beijingToday, friendlyError, hasRelativeWord, referenceFor } from './ink-input.js';
@@ -4882,6 +4882,21 @@ function pullCloud() {
   if (wait > 0 || typing()) { pullTimer = window.setTimeout(pullCloud, Math.max(wait, 2000)); return; }
   lastPull = Date.now();
   void workspaceSync.pull();
+  void pullInbox();
+}
+/** 在别处点过「知道了」的、刚到的，也跟上；页面开着时过了点的提醒，顺手撤掉。 */
+const INBOX_GAP = 60000;
+let lastInbox = Date.now();
+async function pullInbox() {
+  const current = workspaceSync.guard();
+  if (Date.now() - lastInbox >= INBOX_GAP) {
+    lastInbox = Date.now();
+    const res = await request('/api/v3/agent/inbox', undefined, apiBase, 15000).catch(() => null);
+    if (!current()) return;
+    if (Array.isArray(res?.items)) { siceState.inbox = res.items; writeLocalSice(); }
+  }
+  renderBadges();
+  renderSicePage();
 }
 window.addEventListener('focus', pullCloud);
 window.addEventListener('online', pullCloud);
@@ -4942,10 +4957,7 @@ async function refreshCloudAgentState() {
 }
 
 /** 信箱里还有意义的消息：已过截止 / 已过时刻的提醒不显示，也不计角标。 */
-function liveInbox() {
-  const now = Date.now();
-  return siceState.inbox.filter(item => !isStaleAlert(item, now, snapshot.tasks));
-}
+function liveInbox() { return currentInbox(siceState.inbox, Date.now(), snapshot.tasks); }
 
 function scanLocalDeadlinesToInbox() {
   const nowMs = Date.now();

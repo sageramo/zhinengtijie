@@ -1,5 +1,6 @@
 // 伴读的页面：真的 DOM、假的钟和假的声音。计时、记账、追问、多标签页都在这里对。
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { STUDY_KEY, createStudyMate } from '../study-mate.js';
@@ -85,4 +86,10 @@ test('手机上按返回先收起伴读；换页也收起；减弱动效时不�
   app.mate.show(); app.win.document.dispatchEvent(new app.win.CustomEvent('sixu:route', { detail: 'today' })); assert.equal(app.mate.isOpen(), false);
   const calm = room(t); calm.win.matchMedia = query => ({ matches: query.includes('reduce') }); calm.mate.show(); assert.equal(calm.find('.sm-film video'), null); assert.match(calm.find('.sm-still img').src, /mate-look-day\.webp\?v=9$/); assert.ok(calm.find('#smSay').textContent.length > 3, '话直接给全');
   const moving = room(t); moving.mate.show(); assert.match(moving.find('.sm-film video').src, /mate-look-day\.mp4\?v=9$/); assert.equal(moving.find('.sm-film video').muted, true);
+});
+
+test('盖在人身上的点击层压得过全站按钮的悬停底色，不会一碰就成一块白板', () => {
+  const rule = /([^{}]*\.sm-her)\s*\{([^}]*position: absolute[^}]*)\}/.exec(readFileSync(new URL('../study.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, ''));
+  assert.match(rule[2], /background: none/);
+  assert.ok(rule[1].match(/\./g).length >= 2, 'button:hover 是一个标签加一个伪类，只写一个类压不过它');
 });

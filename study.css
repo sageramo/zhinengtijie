@@ -12,7 +12,8 @@ html.study-open { overflow: hidden; }
 :is(.sm-still, .sm-film) .is-coming, .sm-film .is-going { opacity: 0; }
 .sm-rain { position: absolute; inset: 0; width: 100%; height: 100%; clip-path: polygon(0 0, 11.5% 0, 11.5% 55%, 0 58%, 0 0, 12.6% 0, 30% 0, 30% 59.5%, 12.6% 67.5%, 12.6% 0); pointer-events: none; }
 .sm-dusk { position: absolute; inset: 0; opacity: var(--dusk, 0); pointer-events: none; mix-blend-mode: multiply; background: linear-gradient(100deg, #f2b57c 0%, #f5cb9d 42%, #dcb692 100%); transition: opacity 2s ease; }
-.sm-her { position: absolute; left: 58%; top: 11%; width: 32%; height: 66%; padding: 0; border: 0; border-radius: 40% 40% 12% 12%; background: none; cursor: pointer; }
+/* 盖在人身上的一层，只接点击，任何时候都看不见。带上 .study-stage 才压得过全站 button:hover / :active 的底色 */
+.study-stage .sm-her { position: absolute; left: 58%; top: 11%; width: 32%; height: 66%; padding: 0; border: 0; border-radius: 40% 40% 12% 12%; background: none; cursor: pointer; }
 .sm-her:focus-visible { outline: 2px dashed var(--word); outline-offset: -10px; }
 .sm-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(243, 235, 219, .55), rgba(243, 235, 219, 0) 38%); }
 [data-light="night"] .sm-shade { background: linear-gradient(90deg, rgba(14, 18, 24, .5), rgba(14, 18, 24, 0) 42%); }
