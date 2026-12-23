@@ -349,6 +349,12 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
       const done = change(held => ids.reduce((next, id) => markCourse(next, id, status, termOf(id)), held));
       return done ? () => change(held => ({ ...held, attempts: before }), '已撤销。') : null;
     },
+    /** 这几门的修读记录全清掉，回到没记录；返回撤销用的函数。 */
+    reset(ids) {
+      sync();
+      const before = current().state.attempts; const gone = new Set(ids);
+      return change(held => ({ ...held, attempts: held.attempts.filter(item => !gone.has(item.course_id)) })) ? () => change(held => ({ ...held, attempts: before }), '已撤销。') : null;
+    },
     pick(groupId) { sync(); return change(state => pickGroup(state, groupId)); },
     /** 培养方案页与知己用：选定后的方案、修读记录，和还算数的那次核算结论。 */
     overview() {

@@ -89,16 +89,18 @@ const whereOf = (course, entry, here = '') => {
   const latest = course.records[0]; const at = latest && course.status !== 'none' ? `${termName(latest.term, entry)}${SAID[course.status]}` : '';
   return [course.credits && `${esc(course.credits)} 学分`, course.groups.length ? course.groups.map(group => esc(group.label)).join('、') : course.inPlan === false ? '不在这份方案里' : '', esc(at || (course.term && course.term !== here ? `学校排在${termName(course.term, entry)}` : '')), course.substituted ? '有替代声明' : ''].filter(Boolean).join(' · ');
 };
+/** 三种状态和「重置」都明着写出来：行里、树上点开的花，是同一组按钮。 */
+const statusButtons = course => ['passed', 'in_progress', 'failed'].map(name => `<button type="button" data-pl-mark="${name}" data-id="${esc(course.id)}" aria-pressed="${course.status === name}" aria-label="${esc(course.title)}，${SAID[name]}">${SAID[name]}</button>`).join('')
+  + `<button type="button" class="pl-reset" data-pl="reset" data-id="${esc(course.id)}" aria-label="${esc(course.title)}，重置成没记录"${course.status === 'none' ? ' disabled' : ''}>重置</button>`;
 export function courseRow(course, { entry = 0, fresh = null, here = '' } = {}) {
-  const on = name => `aria-pressed="${course.status === name}"`; const id = esc(course.id);
-  if (!course.id || course.inPlan === false) return `<li class="pl-course is-${course.status}">${flower(course.status, poseOf(course.title))}<div><b>${esc(course.title)}</b><small>${whereOf(course, entry, here)}</small></div></li>`;
-  return `<li class="pl-course is-${course.status}${fresh?.has(course.id) ? ' is-fresh' : ''}"><button type="button" class="pl-dot" data-pl-mark="passed" data-id="${id}" ${on('passed')} aria-label="${esc(course.title)}，过了">${flower(course.status, poseOf(course.id))}</button><div><b>${esc(course.title)}</b><small>${whereOf(course, entry, here)}</small></div><span class="pl-ops"><button type="button" data-pl-mark="in_progress" data-id="${id}" ${on('in_progress')} aria-label="${esc(course.title)}，在修">在修</button><button type="button" data-pl-mark="failed" data-id="${id}" ${on('failed')} aria-label="${esc(course.title)}，没过">没过</button></span></li>`;
+  const words = `<div><b>${esc(course.title)}</b><small>${whereOf(course, entry, here)}</small></div>`;
+  if (!course.id || course.inPlan === false) return `<li class="pl-course is-${course.status}">${flower(course.status, poseOf(course.title))}${words}</li>`;
+  return `<li class="pl-course is-${course.status}${fresh?.has(course.id) ? ' is-fresh' : ''}"><span class="pl-dot" aria-hidden="true">${flower(course.status, poseOf(course.id))}</span>${words}<span class="pl-ops" role="group" aria-label="${esc(course.title)}修得怎样">${statusButtons(course)}</span></li>`;
 }
 const rows = (courses, context) => `<ul class="pl-rows">${courses.map(course => courseRow(course, context)).join('')}</ul>`;
 /** 树上点开一朵花 */
 export function flowerCard(course, entry) {
-  const button = (name, text) => `<button type="button" data-pl-mark="${name}" data-id="${esc(course.id)}" aria-pressed="${course.status === name}">${text}</button>`;
-  return `<p><b>${esc(course.title)}</b><small>${whereOf(course, entry)}</small></p><div>${button('passed', '过了')}${button('in_progress', '在修')}${button('failed', '没过')}</div>`;
+  return `<p><b>${esc(course.title)}</b><small>${whereOf(course, entry)}</small></p><div>${statusButtons(course)}</div>`;
 }
 export function answerMarkup(plan, attempts, substitutions, query, entry = 0) {
   const found = lookUp(plan, attempts, substitutions, query);
@@ -128,7 +130,7 @@ export function headMarkup(model, { query = '' } = {}) {
 }
 export const legend = `<p class="mei-key" aria-hidden="true">${flower('passed')}过了${flower('in_progress')}在修${flower('none')}没记录</p>`;
 const VIEWS = { term: '按学期', group: '按课组', audit: '核算', manage: '整理方案' };
-export const tabsMarkup = view => `<div class="pl-tabs" role="group" aria-label="怎么看">${Object.entries(VIEWS).map(([key, name]) => `<button type="button" data-pl-view="${key}" aria-pressed="${key === view}">${name}</button>`).join('')}</div>`;
+export const tabsMarkup = (view, { marked = 0, sure = false } = {}) => `<div class="pl-tabs" role="group" aria-label="怎么看">${Object.entries(VIEWS).map(([key, name]) => `<button type="button" data-pl-view="${key}" aria-pressed="${key === view}">${name}</button>`).join('')}${marked ? `<button type="button" class="pl-wipe${sure ? ' is-sure' : ''}" data-pl="reset-all">${sure ? `再点一次，清掉 ${marked} 门的标记` : '全部重置'}</button>` : ''}</div>`;
 
 // ---- 按学期 ------------------------------------------------------------------------------------------------
 export function termMarkup(model, { term: key, openElective = {}, fresh = null }) {
@@ -138,7 +140,7 @@ export function termMarkup(model, { term: key, openElective = {}, fresh = null }
   const credits = amount(required.reduce((sum, course) => sum + (Number(course.credits) || 0), 0)); const left = term.courses.filter(course => !['passed', 'failed'].includes(course.status));
   const open = openElective[term.key] ?? term.now; const place = model.terms.indexOf(term); const beside = [model.terms[place - 1], model.terms[place + 1]];
   return `<section class="pl-term" aria-labelledby="planTerm"><header><div><h3 id="planTerm">${esc(term.name)}</h3><p>${required.length ? `必修 ${required.length} 门，共 ${credits} 学分` : '没有排必修课'}${term.now ? '，就是这学期' : ''}</p></div>
-    <span class="pl-acts">${(term.past || term.now) && left.length ? `<button type="button" class="text-button" data-pl="term-passed" data-id="${esc(term.key)}">这学期都过了</button>` : ''}${beside.map((next, index) => (next ? `<button type="button" class="pl-turn" data-pl-term="${esc(next.key)}">${index ? '' : '‹ '}${esc(next.name)}${index ? ' ›' : ''}</button>` : '')).join('')}</span></header>
+    <span class="pl-acts">${(term.past || term.now) && left.length ? `<button type="button" class="text-button" data-pl="term-passed" data-id="${esc(term.key)}">这学期都过了</button>` : ''}${term.courses.some(course => course.status !== 'none') ? `<button type="button" class="text-button is-quiet" data-pl="term-reset" data-id="${esc(term.key)}">这学期重置</button>` : ''}${beside.map((next, index) => (next ? `<button type="button" class="pl-turn" data-pl-term="${esc(next.key)}">${index ? '' : '‹ '}${esc(next.name)}${index ? ' ›' : ''}</button>` : '')).join('')}</span></header>
     ${term.waiting.map(set => `<div class="pl-set"><p><b>${esc(set.name)}</b><small>几组里只修一组，先选你的</small></p>${picker(set)}</div>`).join('')}
     ${required.length ? rows(required, context) : ''}${extra.length ? `<h4>选修，已经记下的</h4>${rows(extra, context)}` : ''}
     ${term.elective.length ? `<button type="button" class="pl-more" data-pl-elective="${esc(term.key)}" aria-expanded="${open}">学校建议这学期选的，${term.elective.length} 门</button>${open ? rows(term.elective, context) : ''}` : ''}</section>`;

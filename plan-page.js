@@ -7,7 +7,7 @@ import { openingTerm, planModel, termName } from './plan-core.js';
 import { SAID, answerMarkup, askMarkup, flowerCard, groupMarkup, headMarkup, hitsMarkup, legend, tabsMarkup, termMarkup, treeMarkup, treeShape } from './plan-view.js';
 
 export function createPlanPage({ root, panel, tell, paint, classes = () => [], now = () => Date.now() }) {
-  const ui = { view: 'term', term: null, openGroup: '', filter: '', query: '', openElective: {}, hushed: new Set(), card: '', fresh: null };
+  const ui = { view: 'term', term: null, openGroup: '', filter: '', query: '', openElective: {}, hushed: new Set(), card: '', fresh: null, sure: false };
   let model = null; let data = null; let stand = new Map(); let held = {}; let opening = 0; let plan = null; let owner = null;
   const part = name => root()?.querySelector(`.pl-${name}`);
   const calm = () => Boolean(root()?.ownerDocument.defaultView.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -62,7 +62,7 @@ export function createPlanPage({ root, panel, tell, paint, classes = () => [], n
     const turned = model && stand.size ? model.list.filter(course => (stand.get(course.id) || 'none') !== course.status).map(course => course.id) : [];
     ui.fresh = turned.length && turned.length < 60 ? new Set(turned) : null;
     host.classList.toggle('is-bare', !model); host.classList.toggle('is-bulk', turned.length > 2);
-    drawHead(); drawTree(); put('ask-host', model ? askMarkup(model, ui.hushed) : ''); put('tab-host', model ? tabsMarkup(ui.view) : ''); drawBody();
+    drawHead(); drawTree(); put('ask-host', model ? askMarkup(model, ui.hushed) : ''); put('tab-host', model ? tabsMarkup(ui.view, { marked: model.list.filter(course => course.status !== 'none' && course.inPlan !== false).length, sure: ui.sure }) : ''); drawBody();
     if (turned.length) shed(turned.filter(id => model.list.find(course => course.id === id)?.status === 'passed'));
     stand = new Map((model?.list || []).map(course => [course.id, course.status])); ui.fresh = null; hideCard();
   }
@@ -95,7 +95,15 @@ export function createPlanPage({ root, panel, tell, paint, classes = () => [], n
     if (!courses.length) return;
     const undo = panel.mark(courses.map(course => course.id), status); if (undo) tell(text, '', { label: '撤销', run: undo });
   }
+  /** 重置＝回到没记录。清掉几门都能撤销；全部重置还要再点一次才算数。 */
+  function wipe(courses, text) {
+    const marked = courses.filter(course => course.status !== 'none' && course.inPlan !== false); if (!marked.length) return;
+    const undo = panel.reset(marked.map(course => course.id)); if (undo) tell(text(marked.length), '', { label: '撤销', run: undo });
+  }
   const chores = {
+    reset: ({ id }) => wipe(model.list.filter(course => course.id === id), () => '重置了，回到没记录。'),
+    'term-reset': ({ id }) => wipe(model.terms.find(item => item.key === id)?.courses || [], count => `${termName(id, model.entry)}的 ${count} 门都回到没记录。`),
+    'reset-all': () => { if (!ui.sure) { ui.sure = true; render(); return; } ui.sure = false; wipe(model.list, count => `${count} 门都回到没记录。`); },
     'all-passed': () => bulk(model.overdue, 'passed', `${model.overdue.length} 门都点红了。`),
     'all-doing': () => bulk(model.matched, 'in_progress', `${model.matched.length} 门标成了在修。`),
     'term-passed': ({ id }) => { const term = model.terms.find(item => item.key === id); bulk(term.courses.filter(course => !['passed', 'failed'].includes(course.status)), 'passed', `${termName(id, model.entry)}都点红了。`); },
@@ -106,6 +114,7 @@ export function createPlanPage({ root, panel, tell, paint, classes = () => [], n
   function onClick(event) {
     const host = root(); const el = event.target.closest?.('button, a'); if (!host) return;
     if (ui.card && !event.target.closest?.('.pl-card, [data-pl-flower]')) hideCard();
+    if (ui.sure && el?.dataset.pl !== 'reset-all') { ui.sure = false; render(); if (!el?.isConnected) return; }
     if (!el || !host.contains(el) || !model) return;
     const { plFlower, plTerm, plMark, plPick, plView, plGroup, plElective, plHush, pl, id } = el.dataset;
     if (plFlower) { if (plFlower.startsWith('set:')) { part('ask-host').querySelector('[data-pl-pick]')?.focus(); part('ask-host').scrollIntoView?.({ block: 'center', behavior: calm() ? 'auto' : 'smooth' }); } else showCard(el); }
