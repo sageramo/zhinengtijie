@@ -682,22 +682,7 @@ html:not([data-current="home"]) body::after { content: ""; position: fixed; righ
 }
 .hero-nav { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .32); }
 .hero-frame { background: #4a6076; }
-/* ---- 研墨: one wide column. The notice is ground in a pale blue-stone inkwell; while importing, ink
-   swirls in the well. The kept originals sit below as a row of cards. */
-.inkstone { flex: none; width: 108px; height: auto; filter: drop-shadow(0 8px 14px rgba(29, 79, 148, .18)); }
-.inkstone-stick { transform-box: view-box; transform-origin: 60px 50px; }
-.inkstone-swirl { transform-box: view-box; transform-origin: 60px 50px; }
-@keyframes ink-grind { from { transform: translate(-50%, -50%) scale(1) rotate(0); } to { transform: translate(-50%, -50%) scale(1) rotate(360deg); } }
-@keyframes ink-grind-in { from { opacity: 0; } to { opacity: .9; } }
 #parseNotice { margin-top: 16px; letter-spacing: .3em; font-size: 1rem; }
-.ink-swirl { flex: none; width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(#1e2a35, #9fcdf5, #4a6076, #e9edef, #1e2a35); -webkit-mask: radial-gradient(circle, transparent 38%, #000 40%); mask: radial-gradient(circle, transparent 38%, #000 40%); animation: ink-grind-mini 1.4s linear infinite; }
-@keyframes ink-grind-mini { to { transform: rotate(360deg); } }
-@media (max-width: 760px) {
-  .inkstone { width: 72px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ink-swirl { animation: none; opacity: .6; }
-}
 .cta-ghost { background: rgba(255, 255, 255, .16); text-shadow: 0 1px 6px rgba(20, 50, 100, .3); }
 .cta-ghost:hover { background: rgba(255, 255, 255, .26); }
 /* ---- 首页 over the ink film: book-like type instead of the round meadow faces. 司序 in a heavy
@@ -939,9 +924,6 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
 .turn-items strong { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .turn-when { flex: none; color: var(--muted); font-size: .75rem; white-space: nowrap; }
 .ink-thread .import-summary .end-ask { border-top-color: var(--line); }
-.tool-select select { width: auto; height: 32px; min-height: 0; margin-left: 4px; padding: 2px 28px 2px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: .75rem; cursor: pointer; -webkit-appearance: none; appearance: none;
-  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23586577' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center / 10px 10px;
-}
 .tool-more { position: relative; }
 .tool-more summary { display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; color: var(--muted); list-style: none; }
 .tool-more summary::-webkit-details-marker { display: none; }
@@ -1533,7 +1515,10 @@ html.intro .route-veil { background: #f7f4ec; }
 .koi-layer { position: fixed; inset: 0; z-index: 9000; width: 100%; height: 100%; pointer-events: none; }
 html.koi-run, html.koi-run body { overflow: hidden; }
 /* 鱼还没到，墨池先空着、那一行先收着；鱼一入池，墨点胀开，落笔框从墨池往右写出来 */
-html.koi-arriving .td-say-pool .ink-pool-stain, html.koi-arriving .ink-fab .ink-pool-stain { animation: none; transform: scale(.34); }
+html.koi-arriving :is(.td-say-pool, .ink-fab) .ink-pool-stain { animation: none; transform: scale(.34); fill: #17232e; }
+html.koi-arriving:not(.koi-landed) .ym-cut { opacity: 0; }
+html.koi-arriving :is(.td-say-pool, .ink-fab) .ym { translate: 0 60%; }
+html.koi-arriving.koi-landed :is(.td-say-pool, .ink-fab) .ym { translate: 0 0; transition: translate .7s cubic-bezier(.2, 1.2, .35, 1) .5s; }
 html.koi-arriving .td-say :is(input, .lf-primary) { opacity: 0; }
 html.koi-arriving .td-say { clip-path: inset(-40px calc(100% - 66px) -60px -40px round 8px); }
 html.koi-arriving.koi-landed .td-say { clip-path: inset(-40px -40px -60px -40px round 8px); transition: clip-path .72s cubic-bezier(.2, .75, .2, 1) .06s; }
@@ -1874,26 +1859,10 @@ html:not([data-current="home"]) body::after { display: none; }
   background: linear-gradient(90deg, rgba(74, 96, 118, 0), rgba(74, 96, 118, .55) 50%, rgba(74, 96, 118, 0)) no-repeat;
   background-size: 34% 100%; background-position: -40% 0;
 }
-.ink-swirl, .parse-progress .ink-swirl {
-  position: relative; flex: none; width: 34px; height: 10px; border-radius: 0; background: none;
-  -webkit-mask: none; mask: none; animation: none;
-}
-.ink-swirl::before, .ink-swirl::after, .ink-swirl {
-  --dot: radial-gradient(circle at 50% 45%, #1e2a35 0 46%, rgba(30, 42, 53, .35) 60%, rgba(30, 42, 53, 0) 72%);
-}
-.ink-swirl::before, .ink-swirl::after { content: ""; position: absolute; top: 0; width: 10px; height: 10px; background: var(--dot); }
-.ink-swirl::before { left: 0; }
-.ink-swirl::after { right: 0; }
-.ink-swirl { background: var(--dot) 50% 0 / 10px 10px no-repeat; }
 @media (prefers-reduced-motion: no-preference) {
   .parse-progress::after { animation: brush-run 1.8s cubic-bezier(.45, 0, .25, 1) infinite; }
-  .ink-swirl::before { animation: ink-drop 1.35s ease-in-out infinite; }
-  .ink-swirl { animation: ink-drop-mid 1.35s ease-in-out .18s infinite; }
-  .ink-swirl::after { animation: ink-drop 1.35s ease-in-out .36s infinite; }
 }
 @keyframes brush-run { from { background-position: -40% 0; } to { background-position: 140% 0; } }
-@keyframes ink-drop { 0%, 70%, 100% { opacity: .25; transform: translateY(0) scale(.7); } 30% { opacity: 1; transform: translateY(-3px) scale(1); } }
-@keyframes ink-drop-mid { 0%, 70%, 100% { background-size: 7px 7px; background-position: 50% 2px; } 30% { background-size: 10px 10px; background-position: 50% -3px; } }
 /* ==== 本周山水修整（.66）============================================================================
    The 截止 star is placed by its SVG transform; the drop-in animated transform and overrode it, so the star
    ended in the corner. It now scales with the independent `scale` property. The far ranges are scenery
@@ -2537,7 +2506,7 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .ink-rhythm-tag { font-style: normal; padding: 2px 7px; border-radius: 999px; background: rgba(29, 70, 96, .1); color: var(--qing, #1d4660); font-family: var(--font-kai); font-size: .74rem; letter-spacing: .04em; }
 .ink-rhythm-items { display: flex; flex-wrap: wrap; gap: 4px 12px; flex: 1; min-width: 0; }
 .ink-rhythm-items span { display: inline-flex; align-items: baseline; gap: 5px; }
-.ink-rhythm-items b { font-weight: 600; color: var(--mo, #1e2a35); }
+.ink-rhythm-items b { flex: none; white-space: nowrap; font-weight: 600; color: var(--mo, #1e2a35); }
 .gx .gl-line-rhythm { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; pointer-events: none; }
 .gx .gl-line-rhythm.is-focus { background: linear-gradient(180deg, rgba(242, 196, 109, .34), rgba(242, 196, 109, .18)); border-bottom: 2px solid rgba(212, 148, 42, .65); }
 .gx .gl-line-rhythm.is-low { background: repeating-linear-gradient(135deg, rgba(96, 113, 130, .18) 0 4px, rgba(96, 113, 130, .06) 4px 8px); }

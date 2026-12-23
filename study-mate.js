@@ -309,5 +309,7 @@ export function createStudyMate({ win = window, stage, host, clock = () => Date.
   // 上回没坐完就关了页面：还没到点就接着走，到点了就问一句。
   if (sitting.running) { if (leftOf(sitting, clock()) <= 0) away(); else { if (!doc.hidden) keep(); else saved = true; run(); } }
   chip();
-  return { show, hide, render, isOpen: () => open, sitting: () => sitting, pick(id) { state.picked = id; keep(); }, picked: () => state.picked };
+  /** 研墨请人坐下：翻到这一页之后直接开始。 */
+  function sit({ minutes, title: words = '' }) { if (alive() || ask) return false; state.picked = ''; state.title = String(words).slice(0, 60); show({ minutes, page: asPage || !open }); start(); return true; }
+  return { show, hide, render, begin: sit, busy: () => alive() || Boolean(ask), isOpen: () => open, sitting: () => sitting, pick(id) { state.picked = id; keep(); }, picked: () => state.picked };
 }

@@ -50,6 +50,8 @@ import { addWish, inferWishKind, orderWoyouItems, relatedTurnMarkup, removeWish,
 import { SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, currentInbox, computeLocalFeedback, liangliMarkup, reachCardMarkup, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile, stepTitle } from './sice-agent.js';
 import { computeLocalInterruptionCost, detectDroppedThreads, droppedThreadsCardMarkup, governanceSideCardMarkup, normalizeGovernance, recordTrustOutcome, setTrustLevelLocal, unionThreads } from './governance.js';
 import { markTitleEdited, stampNewItems, stampUnseen, userEditedFields } from './item-meta.js';
+import { createYanmo } from './yanmo.js';
+import { cardMarkup, deskOf, directTo, errandMarkup, guideMarkup, isAsking, wantsSteward } from './steward-view.js';
 import { beijingToday, friendlyError, hasRelativeWord, referenceFor } from './ink-input.js';
 
 /*
@@ -215,6 +217,8 @@ let lastTaskId = null;
 // The days a 专注时段 question was just asked about ({weekday, weekend}); the next sentence is read as its answer.
 let focusAsk = null;
 const chatHistory = [];
+/** 研墨的神情（yanmo.js 接）。 */
+const mood = (name, ms = 0) => document.dispatchEvent(new CustomEvent('sixu:mood', { detail: [name, ms] }));
 let connectionSequence = 0;
 let timetableSequence = 0;
 let lastTimetable = null;
@@ -535,7 +539,9 @@ function commit(next, { render = 'all', unlock = false, origin = 'created' } = {
   remindTick();
   checkBackup();
   const doneBefore = new Set(before.tasks.filter(task => task.status === 'completed').map(task => task.id));
-  notebook?.tasksChanged({ completed: next.tasks.some(task => task.status === 'completed' && !doneBefore.has(task.id)) });
+  const finished = next.tasks.some(task => task.status === 'completed' && !doneBefore.has(task.id));
+  if (finished) mood('joy', 2800); else if (next.tasks.length + next.events.length > before.tasks.length + before.events.length) mood('write', 2600);
+  notebook?.tasksChanged({ completed: finished });
   lifePanel?.onSnapshot(before, next);
   return written;
 }
@@ -1324,6 +1330,7 @@ renderInkRhythmBar(); renderInkRail(); renderBoards(); renderBadges(); renderHea
 // ---- Import -------------------------------------------------------------
 let parseTimer = null;
 function showParseProgress(mode) {
+  mood('think');
   const started = Date.now();
   $('parseProgress').hidden = false;
   $('inkwell').classList.add('is-grinding');
@@ -1333,7 +1340,7 @@ function showParseProgress(mode) {
   window.clearInterval(parseTimer);
   parseTimer = window.setInterval(() => { $('parseElapsed').textContent = `已用 ${Math.round((Date.now() - started) / 1000)} 秒。`; }, 1000);
 }
-function hideParseProgress() { window.clearInterval(parseTimer); parseTimer = null; $('parseProgress').hidden = true; $('inkwell').classList.remove('is-grinding'); }
+function hideParseProgress() { window.clearInterval(parseTimer); parseTimer = null; $('parseProgress').hidden = true; $('inkwell').classList.remove('is-grinding'); if (document.documentElement.dataset.ym === 'think') mood('idle'); }
 const durationText = (start, end) => minutesLabel(Math.round((Date.parse(end) - Date.parse(start)) / 60000));
 /** Rows and the one-line tally of an import, read from the current list so estimates set here show at once. */
 function importResult(imported) {
@@ -1494,11 +1501,74 @@ function openInk(text, send = true) {
 }
 /** 今日的落笔框。纯日常就地记下、不打扰；要安排的、要问的，才把研墨请出来接着说。两处是同一段对话。 */
 function sayFromToday(text) {
+  if (isAsking(text)) { openInk(text); return { entries: [], rest: text, newcomers: [], undo: () => {} }; }
   const { caught, soft } = catchLife(text);
   if (caught.entries.length) { lifeTurn = caught; const draft = $('noticeText').value; showTurn(text, lifeTurnMarkup(caught), { quiet: true }); $('noticeText').value = draft; }
   const rest = soft ? text : caught.entries.length ? caught.rest : text;
   if (rest) { if (soft) lifeSeen = text; openInk(rest); }
   return caught;
+}
+const stewardReady = base => ensureHealth(base).then(service => service.capabilities.includes('agenda_chat_steward_v1') && Boolean(service.timetable_model?.configured), () => false);
+/** 问研墨：它带着项目说明书和案头（所在页、日程的标题时间、目标标题）作答。卡片里的数字由这里用本机数据填。没开模型时返回 null，照旧走规则。 */
+async function askSteward(text, base, stillCurrent, { must = false } = {}) {
+  const service = await ensureHealth(base);
+  const steward = service.capabilities.includes('agenda_chat_steward_v1');
+  if (!service.capabilities.includes('agenda_chat_v1') || !service.timetable_model?.configured || (!steward && !must)) {
+    if (must) throw new Error('当前服务尚未开启模型聊天。');
+    return null;
+  }
+  if ([...text].length > 2000) { if (must) throw new Error('聊天消息每次最多 2000 字。'); return null; }
+  $('parseStep').textContent = '研墨在想';
+  const messages = [...chatHistory.slice(-8), { role: 'user', text }];
+  const tools = service.capabilities.includes('agenda_chat_tools_v1');
+  const r = currentRhythm();
+  const chatProfile = {
+    ...userProfile,
+    rhythm_summary: [
+      r.wakeSleepText ? `起居留白 ${r.wakeSleepText}` : '',
+      r.focusSummary ? `专注 ${r.focusSummary}` : '',
+      r.lowSummary ? `易倦 ${r.lowSummary}` : '',
+    ].filter(Boolean).join('；'),
+  };
+  const desk = steward ? { desk: deskOf({ route: document.documentElement.dataset.current, goals: xieyiState.goals, now: Date.now(), signedIn: authSession?.token, timetable: snapshot.routines.length, routineWindow: snapshot.daily_window, degreePlan: academicPanel.overview().plan, lifeRecords: lifePanel?.size(), notes: (xieyiState.wishes || []).length }) } : {};
+  const result = await modelRequest('/api/v3/chat', { mode: 'model', messages, profile: chatProfile, ...(tools ? { snapshot, now: planNow(), ...desk } : {}) }, base, 90000);
+  if (!stillCurrent()) return null;
+  chatHistory.splice(0, chatHistory.length, ...messages.slice(-7), { role: 'assistant', text: result.reply });
+  const data = result.show?.length ? stewardData() : null;
+  const extras = [
+    result.capacity ? planCardMarkup(result.capacity, keepPlan(result.capacity)) : '',
+    result.proposal ? proposalCardMarkup(result.proposal, keepProposal(result.proposal)) : '',
+    ...(result.show || []).map(name => cardMarkup(name, data, result.open)),
+    result.do ? errandMarkup(result.do, keepErrand(result.do)) : '',
+    result.open ? guideMarkup(result.open) : '',
+  ].join('');
+  if (result.open) mood('lead', 6000);
+  const reply = { text: result.reply, ...(extras ? { extraHtml: extras } : {}) };
+  if (result.capacity?.scope?.from) reply.week = weekStart(Date.parse(result.capacity.scope.from));
+  else if (result.proposal?.week_anchor) reply.week = weekStart(Date.parse(`${result.proposal.week_anchor}T00:00:00+08:00`));
+  return reply;
+}
+/** 填卡片用的本机数据，只在画卡片时取，不出这台设备。 */
+function stewardData() {
+  const now = Date.now(); const life = lifePanel.glance();
+  return { now, snapshot, result: calendarResult, xieyi: xieyiState, life: life.life, settings: life.settings, records: life.records, state: id => life.states.find(item => item.id === id),
+    moves: lifePanel.moves(), moveTarget: lifePanel.moveTarget(), plan: planPage.model(),
+    days: countdown({ now, exams: examsAhead(snapshot, now), list: dayList({ days: xieyiState.days, card: xieyiState.card, people: lifePanel.people() }) }) };
+}
+const errands = new Map();
+function keepErrand(errand) { const id = `do-${errands.size + 1}`; errands.set(id, errand); return id; }
+/** 用户点了头才办。坐下、记一笔、收进锦囊，都走各自原来的那条路。 */
+function runErrand(id, button) {
+  const errand = errands.get(id); if (!errand) return;
+  const done = words => { errands.delete(id); button.closest('.st-do').innerHTML = words; };
+  if (errand.kind === 'sit') {
+    if (study.busy()) return tell('伴读里正坐着一场，先收了它再开新的。', 'warning');
+    done(`<p>坐下了，${errand.minutes} 分钟。</p>`); window.SixuRouter?.go('study'); study.begin(errand); return;
+  }
+  if (errand.kind === 'note') { commitXieyi(addWish(xieyiState, { title: errand.text })); mood('write', 2600); done('<p>收进锦囊了。</p>'); return; }
+  const { caught } = catchLife(errand.text);
+  if (!caught.entries.length) return tell('这句没认出要记什么，换个说法试试，比如「午饭 18 元」。', 'warning');
+  lifeTurn = caught; mood('write', 2600); done(lifeTurnMarkup(caught));
 }
 $('noticeForm').addEventListener('submit', async event => {
   event.preventDefault();
@@ -1523,7 +1593,10 @@ $('noticeForm').addEventListener('submit', async event => {
     // 日常流水（花销、睡眠、运动、心情、来往……）先由六司接住；剩下的半句照旧往下走。模型对话模式不拦。
     const seen = lifeSeen === text; // 今日的落笔框已经记过这一句，这里只接着排
     lifeSeen = '';
-    if (mode !== 'chat' && lifePanel && !seen) {
+    // 问句先答，不落笔：研墨在的时候，「看看我的志向怎么样」不会又立一条志向。
+    const asking = mode === 'rules' && !focusAsk && isAsking(text) && await stewardReady(base);
+    if (!stillCurrent()) return;
+    if (mode !== 'chat' && !asking && lifePanel && !seen) {
       const { caught, soft } = catchLife(text);
       if (caught.entries.length && !soft) {
         lifeTurn = caught;
@@ -1532,15 +1605,18 @@ $('noticeForm').addEventListener('submit', async event => {
         return;
       }
     }
+    // 「去观澜」「打开课表」：带路不必问模型。
+    const place = mode === 'chat' ? '' : directTo(text);
+    if (place) { showTurn(text, replyMarkup({ text: '跟我来。' }) + guideMarkup(place)); mood('lead', 3200); window.SixuRouter?.go(place); return; }
     // One sentence does what the detail pages do: 起步卡, 专注时段, 任务标记, 点名完成与估时.
     const afterAsk = focusAsk;
     focusAsk = null;
-    let action = mode === 'chat' ? null : parseChatAction(text, { afterAsk });
+    let action = mode === 'chat' || asking ? null : parseChatAction(text, { afterAsk });
     // An answer that only counts as one because of the question (no 平时/经常…) still yields to a task it names.
     if (action?.kind === 'focus-window' && action.byContext && findTask(snapshot, text).byName) action = null;
     if (action && await runChatAction(text, action)) return;
     // "下午四点半到五点半想歇会儿" / "三点到四点临时要帮辅导员搬东西" / "有点累": a change to the plan, not an item.
-    const draft = mode === 'chat' ? null : parseStateSentence(text, Date.now());
+    const draft = mode === 'chat' || asking ? null : parseStateSentence(text, Date.now());
     if (draft) {
       if (draft.missing) { showTurn(text, replyMarkup({ text: `这次打断大概${draft.missing}？比如说「3点到4点半临时开会」，我好算要挪哪些事。` })); return; }
       $('parseStep').textContent = '正在按你说的重算这一周';
@@ -1571,36 +1647,10 @@ $('noticeForm').addEventListener('submit', async event => {
     } });
     if (!stillCurrent()) return;
     if (reply && inputSnapshot !== snapshot) throw new Error('清单刚刚有变化，请再发送一次。');
-    const modelChat = !reply && mode === 'chat';
-    if (modelChat) {
-      if ([...text].length > 2000) throw new Error('聊天消息每次最多 2000 字。');
-      const service = await ensureHealth(base);
-      if (!service.capabilities.includes('agenda_chat_v1') || !service.timetable_model?.configured) throw new Error('当前服务尚未开启模型聊天。');
-      $('parseStep').textContent = '司序正在回复';
-      const messages = [...chatHistory.slice(-8), { role: 'user', text }];
-      // With agenda_chat_tools_v1 the model may check the list itself (the list never reaches the model).
-      const tools = service.capabilities.includes('agenda_chat_tools_v1');
-      const r = currentRhythm();
-      const chatProfile = {
-        ...userProfile,
-        rhythm_summary: [
-          r.wakeSleepText ? `起居留白 ${r.wakeSleepText}` : '',
-          r.focusSummary ? `专注 ${r.focusSummary}` : '',
-          r.lowSummary ? `易倦 ${r.lowSummary}` : '',
-        ].filter(Boolean).join('；'),
-      };
-      const result = await modelRequest('/api/v3/chat', { mode: 'model', messages, profile: chatProfile, ...(tools ? { snapshot, now: planNow() } : {}) }, base, 90000);
-      if (!stillCurrent()) return;
-      chatHistory.splice(0, chatHistory.length, ...messages.slice(-7), { role: 'assistant', text: result.reply });
-      const extras = [
-        result.capacity ? planCardMarkup(result.capacity, keepPlan(result.capacity)) : '',
-        result.proposal ? proposalCardMarkup(result.proposal, keepProposal(result.proposal)) : '',
-      ].filter(Boolean).join('');
-      reply = { text: result.reply, ...(extras ? { extraHtml: extras } : {}) };
-      if (result.capacity?.scope?.from) reply.week = weekStart(Date.parse(result.capacity.scope.from));
-      else if (result.proposal?.week_anchor) reply.week = weekStart(Date.parse(`${result.proposal.week_anchor}T00:00:00+08:00`));
-    }
-    if (!reply && isConversation(text)) {
+    if (!reply && (mode === 'chat' || (mode === 'rules' && wantsSteward(text)))) reply = await askSteward(text, base, stillCurrent, { must: mode === 'chat' });
+    if (!stillCurrent()) return;
+    // 问句没人答，也不能当成一件事记下来。
+    if (!reply && (isConversation(text) || (mode === 'rules' && wantsSteward(text)))) {
       reply = { text: '这句我还接不住。可以继续问本周空档，或一键交给模型深度理解。', extraHtml: escalateMarkup(text) };
     }
     if (reply?.capacity) reply.extraHtml = await calibrationNote(reply.capacity, base).catch(() => '');
@@ -1684,6 +1734,9 @@ $('noticeForm').addEventListener('submit', async event => {
     }
     if (reference.basis === 'today' && hasRelativeWord(text)) imported.warnings.unshift(`「明天」「下周」等按今天（${beijingToday().slice(5).replace('-', '月')}日）算；若是转发的通知，可在“更多选项”里选通知日期后重发。`);
     if (!imported.tasks.length && !imported.events.length) {
+      const answer = mode === 'rules' ? await askSteward(text, base, stillCurrent) : null;
+      if (!stillCurrent()) return;
+      if (answer) { agendaWeek = answer.week ?? null; showTurn(text, replyMarkup(answer)); return; }
       showTurn(text, replyMarkup({ text: '这句里暂时没有识别出事项。试试「提醒我今天写实验报告，30分钟」，也可以一键交给模型深度理解。', extraHtml: escalateMarkup(text) }));
       return;
     }
@@ -3606,6 +3659,8 @@ $('inkThread').addEventListener('click', event => {
   if (event.target.closest('[data-sleep-skip]')) { pendingSleep = null; event.target.closest('.inline-links')?.remove(); tell('好，起居没动。'); return; }
   const toBoard = event.target.closest('[data-open-scroll]');
   if (toBoard) { event.preventDefault(); openBoard(toBoard.dataset.openScroll, { week: agendaWeek }); return; }
+  const errand = event.target.closest('[data-st-do]');
+  if (errand) { runErrand(errand.dataset.stDo, errand); return; }
   const adopt = event.target.closest('[data-plan-adopt]');
   if (adopt && !adopt.disabled) { adoptPlan(adopt.dataset.planAdopt, adopt); return; }
   const propKind = event.target.closest('[data-prop-kind]');
@@ -5815,4 +5870,6 @@ lifePanel = createLifePanel({
 showMoves(); // 观澜和四时在它接好之前就画过一遍
 // 今日的落笔框要先画出来，抽屉才认得出那个入口。
 inkPanel = createInkPanel({ onRail: setRail });
+createYanmo();
+$('inkHello')?.addEventListener('click', event => { const chip = event.target.closest('[data-say]'); if (chip && !$('parseNotice').disabled) { $('noticeText').value = chip.dataset.say; $('noticeForm').requestSubmit(); } });
 answerCaller();

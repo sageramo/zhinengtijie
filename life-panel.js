@@ -92,6 +92,7 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     const states = estimateLife({ life, snapshot, xieyi: currentXieyi(now), freeMinutes, now });
     return { now, snapshot, result, settings, free, curve, states, xieyi: currentXieyi(now), city: settings.city, weather: sky.peek(settings.city) };
   }
+  const peopleIn = view => view.states.find(state => state.id === 'qin')?.people || [];
   /** 日历已经替几件有截止的事排好了时间。 */
   const plannedTasks = result => new Set((result ? calendarItems(result) : []).filter(item => item.type === 'work').map(item => item.title)).size;
   function councilMemory(states, now) {
@@ -165,7 +166,7 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     const deadlines = deadlinesAhead(snapshot, now); const loose = looseTasks(snapshot, day);
     const term = solarTerm(now); const weather = view.weather; const wx = weather ? weatherOf(weather.now.code) : null;
     const exams = examsAhead(snapshot, now); const lastNight = nights(life, now, 2).find(night => night.day === day);
-    const me = host.xieyi().card || null; const count = countdown({ exams, list: dayList({ days: host.xieyi().days, card: me, people: view.states.qin?.people || [] }), now });
+    const me = host.xieyi().card || null; const count = countdown({ exams, list: dayList({ days: host.xieyi().days, card: me, people: peopleIn(view) }), now });
     const voice = dayVoice({ now, exams, days: count.ahead.filter(item => !item.exam), name: me?.name || '', items, done: doneToday(now), holiday: publicHoliday(now), festival: festivalName(now), term, weather: wx, sleptMinutes: lastNight?.minutes ?? null });
     paint($('todayHead'), headMarkup({ voice, count, now, lunar: lunarDate(now), term, nine: nines(now), sky: weather && { ...weather, text: skyLine(weather, now) }, skyWord: wx?.word || '', city: view.city, line: dayLine({ items, now, curve, term }) }) + (popover === 'city' ? cityMarkup(CITIES, view.city) : ''));
     const legendOpen = $('todayLegend').querySelector('details')?.open; paint($('todayLegend'), legendMarkup({ curve, done: doneToday(now) })); if (legendOpen) $('todayLegend').querySelector('details').open = true;
@@ -442,7 +443,9 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
   return {
     capture, session, onSnapshot, render,
     /** 惦记着的人，倒数日要数他们的生日。 */
-    people: () => picture().states.qin?.people || [],
+    people: () => peopleIn(picture()),
+    /** 研墨调卡片时看一眼：此刻的六司、记录与设置。 */
+    glance: () => ({ ...picture(), life, records: kind => recordsOf(life, kind) }),
     /** 备份与恢复：整包搬运；恢复是合并，不会丢掉现在的。 */
     pack: () => JSON.parse(serializeLife(life)),
     unpack(raw) { if (!raw) return 0; const incoming = readLife(raw); save(absorb(life, Object.values(incoming.records).map(cleanRecord).filter(Boolean))); return countEntries(incoming); },
