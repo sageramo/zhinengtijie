@@ -1455,7 +1455,7 @@ $('noticeForm').addEventListener('submit', async event => {
       if (defaulted) summaryParts.push('<p class="field-help">先用默认作息（工作日 08:00–23:00，周末 09:00–23:00）。课表和作息可以在铺纸里补齐。</p>');
       const summaryBody = addedCount > 0
         ? importSummary(cleanImport)
-        : `<p>已同步更新 ${updatedCount} 项中传门户/畅课改期任务。</p>`;
+        : `<p>已同步更新 ${updatedCount} 项中传门户/畅课改期任务。</p>${cleanImport.warnings.map(note => `<p class="field-help">${escapeHTML(note)}</p>`).join('')}`;
       showTurn(text, summaryBody + summaryParts.join('') + nextSay);
       return;
     }

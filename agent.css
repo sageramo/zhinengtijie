@@ -3153,7 +3153,7 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .gov-carried { margin-top: 10px; }
 .gov-carried > summary { cursor: pointer; color: var(--muted); font-size: .8125rem; }
 /* ==== UI .155 · 学业规划：铺纸「方案」整理数据，青云之志看进度 ============================================== */
-.roll[data-roll="plan"] { --layer-art: url("./assets/layer-entrances/plan.webp?v=2026.12.22.2"); }
+.roll[data-roll="plan"] { --layer-art: url("./assets/layer-entrances/plan.webp?v=2026.12.22.3"); }
 @media (min-width: 761px) {
   [data-page="time"] > .rolls:not([data-open]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   [data-page="time"] .roll-face { padding-inline: clamp(24px, 4.4vw, 84px); }

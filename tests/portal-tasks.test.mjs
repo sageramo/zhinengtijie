@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyPortalDeadlineUpdates, dedupePortalImport, parsePortalTasksText } from '../portal-tasks.js';
+import { PORTAL_UTC_NOTE, applyPortalDeadlineUpdates, dedupePortalImport, parsePortalTasksText } from '../portal-tasks.js';
 import { parseTimeSnapshot } from '../time-state.js';
 
 const SCREENSHOT_STACKED = `
@@ -26,16 +26,19 @@ C++基础与AI辅助编程
 < 1 >
 `;
 
-test('parsePortalTasksText parses 3-line stacked i.cuc.edu.cn portal list matching user screenshot', () => {
+// 门户把 UTC 原样显示：15:59 是北京时间 23:59（2026-12-23 拿五份作业与畅课接口核对过）。
+test('parsePortalTasksText parses the stacked portal list and converts its UTC deadlines to Beijing time', () => {
   const res = parsePortalTasksText(SCREENSHOT_STACKED);
   assert.ok(res);
   assert.equal(res.tasks.length, 5);
   assert.equal(res.tasks[0].title, '复变函数 · 第一次作业');
-  assert.equal(res.tasks[0].deadline_at, '2026-12-10T15:59:00+08:00');
+  assert.equal(res.tasks[0].deadline_at, '2026-12-10T23:59:00+08:00');
+  assert.ok(res.tasks.every(t => t.notes.includes(PORTAL_UTC_NOTE)));
+  assert.equal(res.warnings.length, 1);
   assert.equal(res.tasks[3].title, 'C++基础与AI辅助编程 · vibe coding综合项目实验');
-  assert.equal(res.tasks[3].deadline_at, '2026-12-20T15:59:00+08:00');
+  assert.equal(res.tasks[3].deadline_at, '2026-12-20T23:59:00+08:00');
   assert.equal(res.tasks[4].title, 'C++基础与AI辅助编程 · ch16');
-  assert.equal(res.tasks[4].deadline_at, '2026-12-07T15:59:00+08:00');
+  assert.equal(res.tasks[4].deadline_at, '2026-12-07T23:59:00+08:00');
   for (const t of res.tasks) {
     assert.ok(t.evidence.every(e => e.origin === 'source_text' && res.source.text.includes(e.quote)));
   }
@@ -77,6 +80,25 @@ test('parsePortalTasksText parses tab-separated and multi-space single-line rows
   assert.equal(res.tasks[2].title, '期末大作业');
 });
 
+test('the list decides whose clock it is: portal cues or a lone 15:59 mean UTC, 23:59 or no hint means Beijing time', () => {
+  const deadlines = text => parsePortalTasksText(text).tasks.map(t => t.deadline_at.slice(0, 16));
+  assert.deepEqual(deadlines('报告\t课程甲\t2026-12-10 15:59'), ['2026-12-10T23:59']);
+  assert.deepEqual(deadlines('课程任务\n报告\t课程甲\t2026-12-10 16:00'), ['2026-12-11T00:00'], '门户里跨日也要换算');
+  assert.deepEqual(deadlines('报告\t课程甲\t2026-12-10 23:59\n测验\t课程乙\t2026-12-11 12:00'), ['2026-12-10T23:59', '2026-12-11T12:00']);
+  assert.deepEqual(deadlines('报告\t课程甲\t2026-12-10 18:00'), ['2026-12-10T18:00']);
+  // 扩展复制出来的清单已经换算过，写明了北京时间
+  assert.deepEqual(deadlines('课程甲 · 报告  2026-12-10 15:59 北京时间'), ['2026-12-10T15:59']);
+  assert.deepEqual(parsePortalTasksText('报告\t课程甲\t2026-12-10 18:00').warnings, []);
+});
+
+test('re-pasting repairs deadlines the old version stored 8 hours early, without reviving finished work', () => {
+  const pasted = parsePortalTasksText('课程任务\n报告\t课程甲\t2026-12-10 15:59\n测验\t课程乙\t2026-12-11 15:59');
+  const old = (task, status) => ({ ...structuredClone(task), status, deadline_at: task.deadline_at.replace('23:59', '15:59') });
+  const { addedCount, updatedCount, skippedCount, updates } = dedupePortalImport({ tasks: [old(pasted.tasks[0], 'active'), old(pasted.tasks[1], 'completed')] }, pasted);
+  assert.deepEqual([addedCount, updatedCount, skippedCount], [0, 1, 1]);
+  assert.equal(updates[0].nextDeadline, '2026-12-10T23:59:00+08:00');
+});
+
 test('parsePortalTasksText ignores regular prose notices so normal extraction runs untouched', () => {
   assert.equal(parsePortalTasksText('今天下午三点在42教开组会，本周五23:59前提交实验报告。'), null);
   assert.equal(parsePortalTasksText('关于开展2026年校园科技节的通知：请于2026-12-10 15:59前扫码报名。'), null);
@@ -87,7 +109,7 @@ test('dedupePortalImport filters already-existing active tasks cleanly', () => {
   const first = parsePortalTasksText('第一次作业\t复变函数\t2026-12-10 15:59\nch16\tC++\t2026-12-07 15:59');
   const existing = {
     tasks: [
-      { id: 'prev-1', title: '复变函数 · 第一次作业', deadline_at: '2026-12-10T15:59:00+08:00', status: 'active' },
+      { id: 'prev-1', title: '复变函数 · 第一次作业', deadline_at: '2026-12-10T23:59:00+08:00', status: 'active' },
     ],
   };
   const { imported, addedCount, skippedCount } = dedupePortalImport(existing, first);
@@ -98,7 +120,7 @@ test('dedupePortalImport filters already-existing active tasks cleanly', () => {
 
 test('parsePortalTasksText rejects impossible calendar dates like 2027-02-30 while accepting valid leap days', () => {
   const res = parsePortalTasksText([
-    '实验报告\t人工智能导论\t2027-02-30 15:59',
+    '实验报告\t人工智能导论\t2027-02-30 12:00',
     '非闰年日期\t离散数学\t2027-02-29 12:00',
     '小月三十一号\t线性代数\t2026-04-31 18:00',
     '闰年合法截止\t数值分析\t2028-02-29 18:00',

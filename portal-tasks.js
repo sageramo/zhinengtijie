@@ -2,13 +2,18 @@
  * Deterministic local parser for copied/scraped assignment lists from
  * `i.cuc.edu.cn` (课程任务) and `courses.cuc.edu.cn` (畅课待办).
  * 100% original, zero network/credential handling.
+ *
+ * 门户「课程任务」把畅课的 UTC 截止原样显示出来，没有换算：15:59 其实是北京时间 23:59。
+ * 2026-12-23 拿五份作业与畅课接口逐一核对过，都是这样；畅课自己的页面显示的是北京时间。
  */
 
 const CHROME_LINE_RE = /^(?:待办任务|课程任务|校园公告|我的待办|全部任务|任务名称|作业名称|课程名称|所属课程|截止时间|状态|操作|暂无数据|上一页|下一页|<|>|\d{1,3}|共\s*\d+\s*条.*|显示第\s*\d+.*)$/;
-const PURE_TS_RE = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(?:截止|到期|未提交|已逾期|进行中))?$/;
-const TRAILING_TS_RE = /^(.*?)(?:\t+|\s{2,})(\d{4})[-/](\d{1,2})[-/](\d{1,2})[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*$/;
+const PURE_TS_RE = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(?:截止|到期|未提交|已逾期|进行中))?(\s*北京时间)?$/;
+const TRAILING_TS_RE = /^(.*?)(?:\t+|\s{2,})(\d{4})[-/](\d{1,2})[-/](\d{1,2})[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?(\s*北京时间)?\s*$/;
+const PORTAL_CUE_RE = /^(?:待办任务|课程任务|校园公告|共\s*\d+\s*条.*|显示第\s*\d+.*)$/;
+const EIGHT_HOURS = 8 * 3600000;
+export const PORTAL_UTC_NOTE = '门户显示的截止是 UTC，已加 8 小时换算成北京时间';
 
-const pad2 = n => String(n).padStart(2, '0');
 const normalizeTaskTitle = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 function stableId(prefix, seed) {
@@ -22,7 +27,22 @@ function stableId(prefix, seed) {
   return `${prefix}-${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0').slice(0, 2)}`;
 }
 
-function toBeijingIso(y, m, d, hh, mm, ss = '00') {
+const beijingIso = ms => `${new Date(ms + EIGHT_HOURS).toISOString().slice(0, 19)}+08:00`;
+/** 2026-12-23 以前把门户的 UTC 当北京时间存下的截止，正好早 8 小时。 */
+const misreadDeadline = iso => (Number.isFinite(Date.parse(iso || '')) ? beijingIso(Date.parse(iso) - EIGHT_HOURS) : null);
+
+/**
+ * 一份清单的钟点按什么读。粘贴的文字不带网址，只能看内容：有门户的页签或页码就是 UTC；没有时，
+ * 出现 23:59 说明已经是北京时间，出现 15:59 说明是没换算的 UTC（没人把截止定在下午三点五十九）。
+ * 都没有就照字面读：宁可早，不可晚。
+ */
+function listClock(lines) {
+  if (lines.some(line => PORTAL_CUE_RE.test(line))) return 'utc';
+  if (lines.some(line => /\D23:59\b/.test(line))) return 'beijing';
+  return lines.some(line => /\D15:59\b/.test(line)) ? 'utc' : 'beijing';
+}
+
+function toBeijingIso([y, m, d, hh, mm, ss], clock) {
   const year = Number(y);
   const month = Number(m);
   const day = Number(d);
@@ -32,15 +52,14 @@ function toBeijingIso(y, m, d, hh, mm, ss = '00') {
   if (year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
   const check = new Date(Date.UTC(year, month - 1, day));
   if (check.getUTCFullYear() !== year || check.getUTCMonth() + 1 !== month || check.getUTCDate() !== day) return null;
-  const iso = `${year}-${pad2(month)}-${pad2(day)}T${pad2(hour)}:${pad2(minute)}:${pad2(second)}+08:00`;
-  return Number.isFinite(Date.parse(iso)) ? iso : null;
+  return beijingIso(Date.UTC(year, month - 1, day, hour, minute, second) - (clock === 'utc' ? 0 : EIGHT_HOURS));
 }
 
 function isShortFieldLine(line) {
   return Boolean(line) && line.length <= 80 && !CHROME_LINE_RE.test(line) && !/[。；！？]/.test(line);
 }
 
-function makePortalTask({ title, course, deadlineIso, sourceId, sourceText, titleQuote, deadlineQuote, disambiguate = '' }) {
+function makePortalTask({ title, course, deadlineIso, sourceId, sourceText, titleQuote, deadlineQuote, disambiguate = '', clock }) {
   const cleanTitle = String(title || '').trim();
   const cleanCourse = String(course || '').trim();
   if (!cleanTitle || !deadlineIso) return null;
@@ -69,7 +88,7 @@ function makePortalTask({ title, course, deadlineIso, sourceId, sourceText, titl
       { field: 'title', origin: (tq && text.includes(tq)) ? 'source_text' : 'inferred', source_id: sourceId, quote: tq },
       { field: 'deadline_at', origin: (dq && text.includes(dq)) ? 'source_text' : 'inferred', source_id: sourceId, quote: dq },
     ],
-    notes: ['中传门户课程任务'],
+    notes: ['中传门户课程任务', ...(clock === 'utc' ? [PORTAL_UTC_NOTE] : [])],
   };
 }
 
@@ -87,6 +106,7 @@ export function parsePortalTasksText(text) {
   const sourceId = stableId('src-portal', raw);
   const parsed = [];
   const seen = new Set();
+  const clock = listClock(lines);
 
   const pushTask = (item, titleQuote, deadlineQuote) => {
     const key = `${item.course || ''}|${item.title}|${item.deadlineIso}`;
@@ -106,6 +126,7 @@ export function parsePortalTasksText(text) {
       titleQuote,
       deadlineQuote,
       disambiguate,
+      clock: item.clock,
     });
     if (task) parsed.push(task);
   };
@@ -115,7 +136,8 @@ export function parsePortalTasksText(text) {
   for (const line of lines) {
     const match = line.match(TRAILING_TS_RE);
     if (match) {
-      const deadlineIso = toBeijingIso(match[2], match[3], match[4], match[5], match[6], match[7]);
+      const rowClock = match[8] ? 'beijing' : clock;
+      const deadlineIso = toBeijingIso(match.slice(2, 8), rowClock);
       if (deadlineIso) {
         const cols = match[1].split(/\t+|\s{2,}/).map(s => s.trim()).filter(Boolean);
         if (cols.length >= 1 && cols.every(isShortFieldLine)) {
@@ -123,7 +145,7 @@ export function parsePortalTasksText(text) {
           const course = cols.length >= 2 ? cols[1] : '';
           const tsIdx = line.lastIndexOf(match[2]);
           const deadlineQuote = tsIdx >= 0 ? line.slice(tsIdx).trim() : line;
-          pushTask({ title, course, deadlineIso }, title, deadlineQuote);
+          pushTask({ title, course, deadlineIso, clock: rowClock }, title, deadlineQuote);
           continue;
         }
       }
@@ -140,11 +162,12 @@ export function parsePortalTasksText(text) {
     }
     const ts = line.match(PURE_TS_RE);
     if (ts) {
-      const deadlineIso = toBeijingIso(ts[1], ts[2], ts[3], ts[4], ts[5], ts[6]);
+      const rowClock = ts[7] ? 'beijing' : clock;
+      const deadlineIso = toBeijingIso(ts.slice(1, 7), rowClock);
       if (deadlineIso && stack.length >= 1) {
         const title = stack.length >= 2 ? stack[stack.length - 2] : stack[stack.length - 1];
         const course = stack.length >= 2 ? stack[stack.length - 1] : '';
-        pushTask({ title, course, deadlineIso }, title, line);
+        pushTask({ title, course, deadlineIso, clock: rowClock }, title, line);
         stack.length = 0;
         continue;
       }
@@ -164,6 +187,7 @@ export function parsePortalTasksText(text) {
     source: { id: sourceId, kind: 'pasted_notice', text: sourceText, published_at: null },
     events: [],
     tasks: parsed,
+    warnings: parsed.some(task => task.notes.includes(PORTAL_UTC_NOTE)) ? [`${PORTAL_UTC_NOTE}。如果这份清单不是从门户复制的，请核对一下。`] : [],
   };
 }
 
@@ -194,10 +218,16 @@ export function dedupePortalImport(snapshot, imported) {
       skippedCount += 1;
       continue;
     }
+    const misread = task.notes?.includes(PORTAL_UTC_NOTE) ? misreadDeadline(task.deadline_at) : null;
+    if (misread && existingTasks.some(t => t.status !== 'active' && t.status !== undefined
+      && normalizeTaskTitle(t.title) === tKey && t.deadline_at === misread)) {
+      skippedCount += 1; // 旧版按错误钟点导入、已经办完的那一件，不再加一遍
+      continue;
+    }
     let matched = existingTasks.find(t => t.id && t.id === task.id && (t.status === 'active' || t.status === undefined));
     if (!matched) {
       const sameTitle = activeByTitle.get(tKey) || [];
-      if (sameTitle.length === 1) matched = sameTitle[0];
+      matched = sameTitle.length === 1 ? sameTitle[0] : misread && sameTitle.find(t => t.deadline_at === misread);
     }
     if (matched) {
       if (matched.deadline_at !== task.deadline_at) {
