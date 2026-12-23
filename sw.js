@@ -4,10 +4,12 @@
 // 2. Notifications: a click on a reminder brings the workbench back to 日历.
 // 3. A static cache, so a second visit does not wait on the network for files it already has:
 //    - files whose URL carries ?v= never change under that URL: served from the cache, fetched once;
-//      a new release has new URLs, and the older copies of the same file are dropped when it lands;
 //    - other same-origin files (images, fonts, the OCR engine): the cached copy at once, refreshed behind it;
-//    - the page itself goes to the network first (a release must show), the cached page only if the
-//      network fails or takes longer than 4 seconds. The API (another origin), POSTs and video ranges pass through.
+//    - the page: if the release kept here is whole, it opens at once, whatever the network does. The next
+//      release is fetched behind it, and takes over only when every one of its files has arrived, so the page
+//      never waits for a release and never runs a mix of two. With nothing whole kept: the network first, the
+//      kept page if that fails or takes longer than 4 seconds.
+//    The API (another origin), POSTs and video ranges pass through.
 const SCOPE = self.registration.scope;
 const SHARE_PATH = new URL('./share-target', SCOPE).pathname;
 const STATIC = 'sixu-static-v2';
@@ -24,12 +26,79 @@ async function versioned(request) {
   if (hit) return hit;
   const response = await fetch(request);
   if (response.ok) {
-    const path = new URL(request.url).pathname;
-    for (const old of await cache.keys()) { const u = new URL(old.url); if (u.pathname === path && u.search !== new URL(request.url).search) await cache.delete(old); }
+    const { pathname, search } = new URL(request.url);
+    // Scripts and styles belong to a release and leave with it (sweep); a picture just replaces its older self.
+    if (!CODE.test(pathname)) for (const old of await cache.keys()) { const u = new URL(old.url); if (u.pathname === pathname && u.search && u.search !== search) await cache.delete(old); }
     await cache.put(request, response.clone());
   }
   return response;
 }
+
+// ---- Releases --------------------------------------------------------------------------------
+const CODE = /\.(js|css)$/;
+/** What a page needs to run: its version, and every script and style it names with ?v=. Null for anything that is not our page. */
+function releaseOf(html) {
+  const version = html.match(/<meta name="sixu-ui-version" content="([\d.]+)"/)?.[1];
+  const files = [...new Set([...html.matchAll(/["'](\.\/[\w./-]+\.(?:js|css)\?v=[\d.]+)["']/g)].map(found => new URL(found[1], SCOPE).href))];
+  return version && files.length ? { version, files } : null;
+}
+function older(a, b) {
+  const [left, right] = [a, b].map(version => version.split('.').map(Number));
+  for (let i = 0; i < Math.max(left.length, right.length); i += 1) if ((left[i] || 0) !== (right[i] || 0)) return (left[i] || 0) < (right[i] || 0);
+  return false;
+}
+const heldUrls = async cache => new Set((await cache.keys()).map(request => request.url));
+/** The page kept here, if all its files are here too. */
+async function keptRelease(cache) {
+  const page = await cache.match(SCOPE);
+  const html = page ? await page.clone().text() : '';
+  const release = releaseOf(html);
+  if (!release) return null;
+  const held = await heldUrls(cache);
+  return release.files.every(url => held.has(url)) ? { ...release, html, page } : null;
+}
+/** Scripts and styles of releases that are neither open nor on their way. */
+async function sweep(cache, ...releases) {
+  const keep = new Set(releases.flatMap(release => release.files));
+  for (const request of await cache.keys()) { const url = new URL(request.url); if (CODE.test(url.pathname) && url.searchParams.has('v') && !keep.has(request.url)) await cache.delete(request); }
+}
+let looking = null;
+let lookedAt = 0;
+/** Look for a newer release and bring it in behind the open page. A broken download keeps what it got and goes on from there next time. */
+function takeNewRelease({ opened = false } = {}) {
+  if (looking) return looking;
+  if (!opened && Date.now() - lookedAt < 60000) return Promise.resolve(); // the page asks again right after it opened
+  lookedAt = Date.now();
+  looking = (async () => {
+    const cache = await caches.open(STATIC);
+    const ask = async () => { const response = await fetch(SCOPE, { cache: 'no-cache' }); return response.ok && response.status === 200 ? response : null; };
+    const kept = await keptRelease(cache);
+    const page = await ask();
+    const html = page ? await page.clone().text() : '';
+    const next = releaseOf(html);
+    if (!next || (kept && older(next.version, kept.version))) return; // a sign-in wall, an error page, a stale edge
+    await sweep(cache, next, ...(kept ? [kept] : []));
+    if (kept?.html === html) return;
+    const held = await heldUrls(cache);
+    const missing = next.files.filter(url => !held.has(url));
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      while (missing.length) {
+        const url = missing.shift();
+        const response = await fetch(url, { priority: 'low' });
+        if (!response.ok) { missing.length = 0; throw new Error(`${response.status} ${url}`); }
+        await cache.put(url, response);
+      }
+    }));
+    // Another release may have landed while these came in: then some of them could be its files under our names.
+    const again = await ask();
+    if (!again || await again.text() !== html) { for (const url of next.files) if (!kept?.files.includes(url)) await cache.delete(url); return; }
+    await cache.put(SCOPE, page);
+    if (kept && kept.version !== next.version) for (const client of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) client.postMessage({ type: 'sixu:release-ready', version: next.version });
+  })().catch(() => { /* offline or cut short: the kept release stays */ }).finally(() => { looking = null; });
+  return looking;
+}
+self.addEventListener('message', event => { if (event.data?.type === 'sixu:look-for-release') event.waitUntil(takeNewRelease()); });
+
 async function refreshed(event) {
   const cache = await caches.open(STATIC);
   const hit = await cache.match(event.request);
@@ -39,7 +108,11 @@ async function refreshed(event) {
 }
 async function page(event) {
   const cache = await caches.open(STATIC);
-  const key = new URL(event.request.url); key.search = ''; key.hash = '';
+  const key = new URL(event.request.url); key.search = ''; key.hash = ''; key.pathname = key.pathname.replace(/\/index\.html$/, '/');
+  if (key.href === SCOPE) {
+    const kept = await keptRelease(cache);
+    if (kept) { event.waitUntil(takeNewRelease({ opened: true })); return kept.page; }
+  }
   const network = fetch(event.request).then(response => {
     if (response.ok && response.status === 200) event.waitUntil(cache.put(key.href, response.clone()));
     return response;
