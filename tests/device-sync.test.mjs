@@ -149,7 +149,7 @@ test('正在打字时不重画，写完再跟上；同一浏览器的另一个�
   await app.close();
 });
 
-test('只用过拾遗、清单从没存过的设备也记得下基线，关掉重开照样跟得上', async t => {
+test('只用过锦囊、清单从没存过的设备也记得下基线，关掉重开照样跟得上', async t => {
   const cloud = cloudWith(null);
   const data = signedIn(list(), ['a', 'b', 'c']); data.delete(TIME_STORAGE_KEY);
   const first = await open(t, cloud, data); await sleep(1100);

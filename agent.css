@@ -474,7 +474,7 @@ html:not([data-current="home"]) body { background: transparent; }
 html:not([data-current="home"]) body::after { content: ""; position: fixed; right: -70px; bottom: -80px; z-index: -1; width: min(46vw, 460px); aspect-ratio: 1; pointer-events: none; opacity: .07; transform: rotate(-14deg); background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M22 86V28H30.56L50 63.64L69.44 28H78V86H70V43.69L54.56 72H45.44L30 43.69V86Z' fill='%232563b8'/%3E%3Cpath d='M50 14L53.2 40.4H46.8Z' fill='%232563b8'/%3E%3Cpath d='M46.8 40.4L50 62L53.2 40.4' fill='none' stroke='%232563b8' stroke-width='1.6'/%3E%3C/svg%3E"); }
 /* ---- 画卷 mount, drawn after a handscroll but in the bright palette: ivory paper with fine fibres, a
    gold double frame with cloud corners, and two rolled paper rollers with gold caps at left and right.
-   --paper / --clouds / --roller are shared with the rolled cards on 铺纸 and 笔墨. */
+   --paper / --clouds / --roller are shared with the rolled cards on 起居 and 诸事. */
 [data-app] { --paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .45 0 0 0 0 .3 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"), linear-gradient(180deg, #fffdf8, #fbf6ea); --clouds: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2060%2060%22%20fill%3D%22none%22%20stroke%3D%22%23c99a4b%22%20stroke-linecap%3D%22round%22%3E%3Cg%20transform%3D%22%22%3E%3Cpath%20d%3D%22M3%2046V16Q3%203%2016%203H46%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M8%2052V20Q8%208%2020%208H52%22%20stroke-width%3D%22.8%22%20opacity%3D%22.6%22%2F%3E%3Cpath%20d%3D%22M14%2030c0-9%206-16%2015-16%206%200%2011%205%2011%2011%200%205-4%209-9%209-4%200-7-3-7-7%200-3%202-5%205-5%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M30%2014c4-6%2012-7%2017-3M14%2030c-6%204-7%2012-3%2017%22%20stroke-width%3D%221.1%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") left top / var(--cloud) no-repeat, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2060%2060%22%20fill%3D%22none%22%20stroke%3D%22%23c99a4b%22%20stroke-linecap%3D%22round%22%3E%3Cg%20transform%3D%22translate%2860%200%29%20scale%28-1%201%29%22%3E%3Cpath%20d%3D%22M3%2046V16Q3%203%2016%203H46%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M8%2052V20Q8%208%2020%208H52%22%20stroke-width%3D%22.8%22%20opacity%3D%22.6%22%2F%3E%3Cpath%20d%3D%22M14%2030c0-9%206-16%2015-16%206%200%2011%205%2011%2011%200%205-4%209-9%209-4%200-7-3-7-7%200-3%202-5%205-5%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M30%2014c4-6%2012-7%2017-3M14%2030c-6%204-7%2012-3%2017%22%20stroke-width%3D%221.1%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") right top / var(--cloud) no-repeat, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2060%2060%22%20fill%3D%22none%22%20stroke%3D%22%23c99a4b%22%20stroke-linecap%3D%22round%22%3E%3Cg%20transform%3D%22translate%280%2060%29%20scale%281%20-1%29%22%3E%3Cpath%20d%3D%22M3%2046V16Q3%203%2016%203H46%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M8%2052V20Q8%208%2020%208H52%22%20stroke-width%3D%22.8%22%20opacity%3D%22.6%22%2F%3E%3Cpath%20d%3D%22M14%2030c0-9%206-16%2015-16%206%200%2011%205%2011%2011%200%205-4%209-9%209-4%200-7-3-7-7%200-3%202-5%205-5%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M30%2014c4-6%2012-7%2017-3M14%2030c-6%204-7%2012-3%2017%22%20stroke-width%3D%221.1%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") left bottom / var(--cloud) no-repeat, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2060%2060%22%20fill%3D%22none%22%20stroke%3D%22%23c99a4b%22%20stroke-linecap%3D%22round%22%3E%3Cg%20transform%3D%22translate%2860%2060%29%20scale%28-1%20-1%29%22%3E%3Cpath%20d%3D%22M3%2046V16Q3%203%2016%203H46%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M8%2052V20Q8%208%2020%208H52%22%20stroke-width%3D%22.8%22%20opacity%3D%22.6%22%2F%3E%3Cpath%20d%3D%22M14%2030c0-9%206-16%2015-16%206%200%2011%205%2011%2011%200%205-4%209-9%209-4%200-7-3-7-7%200-3%202-5%205-5%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M30%2014c4-6%2012-7%2017-3M14%2030c-6%204-7%2012-3%2017%22%20stroke-width%3D%221.1%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") right bottom / var(--cloud) no-repeat; --cloud: 54px;
   --roller-x: linear-gradient(90deg, #e3d7bf, #fffbf2 38%, #f4ead6 62%, #d6c6a6);
   --roller-y: linear-gradient(180deg, #e3d7bf, #fffbf2 38%, #f4ead6 62%, #d6c6a6);
@@ -489,7 +489,7 @@ html:not([data-current="home"]) body::after { content: ""; position: fixed; righ
 @media (max-width: 1360px) {
   [data-app] .site-header .save-state { display: none; }
 }
-/* ---- Full-bleed layer entrances for 铺纸 and 笔墨. */
+/* ---- Full-bleed layer entrances for 起居 and 诸事. */
 .workspace {
   --workspace-gutter: 24px;
 }
@@ -1006,7 +1006,7 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
 /* 叠墨卡片：谁和谁、重叠多久、采用后变了什么 */
 /* The overlap length sits just under the hatched band, on the left, clear of both titles. */
 /* Inside the band, on the left lane: it covers only the overlapping minutes, never the next block. */
-/* ---- 笔墨：分组是带层色的纸面，事项是纸面上的卡片 ---- */
+/* ---- 诸事：分组是带层色的纸面，事项是纸面上的卡片 ---- */
 .item-group { --g: #c98b35; --g-bg: #fdf6e7; --g-line: rgba(201, 139, 53, .28); margin-top: 18px; padding: 16px 16px 18px; border-radius: 16px; background: var(--g-bg); box-shadow: inset 0 0 0 1px var(--g-line); }
 .item-group.is-appointment { --g: #c98b35; --g-bg: #fdf6e7; --g-line: rgba(201, 139, 53, .3); }
 .item-group.is-personal { --g: #c47c45; --g-bg: #fcf0e6; --g-line: rgba(196, 124, 69, .3); }
@@ -1144,7 +1144,7 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
 /* ---- 展开的卷轴铺满左右；落笔三组左右手风琴 ---- */
 .page:has(> .rolls[data-open]) { max-width: none; }
 .rolls[data-open] { max-width: none; margin-inline: clamp(0px, 1.5vw, 24px); }
-/* 铺纸: two sheets side by side when there is room */
+/* 起居: two sheets side by side when there is room */
 @media (min-width: 1100px) {
   .roll.is-open .roll-body { grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); align-items: start; }
   .roll.is-open .roll-body > .roll-bar { grid-column: 1 / -1; }
@@ -1183,7 +1183,7 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
   .group-expand-name { writing-mode: horizontal-tb; letter-spacing: .08em; font-size: 1.125rem; }
   .group-expand-hint { margin: 0 0 0 auto; }
 }
-/* Only a roll holding two sheets (铺纸) splits into columns; 落笔 and 点墨 keep one full-width sheet. */
+/* Only a roll holding two sheets (起居) splits into columns; 落笔 and 点墨 keep one full-width sheet. */
 @media (min-width: 1100px) {
   .roll.is-open .roll-body { grid-template-columns: minmax(0, 1fr); }
   .roll.is-open .roll-body:has(> .surface ~ .surface) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1259,7 +1259,7 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
 .group-slots span { color: #2f6b48; font-weight: 600; }
 /* ---- 专注时段带 & 重排卡 (UI .51) ------------------------------------------------
    The band is a thin ink strip under each day head: self-reported intervals, drawn as intervals.
-   深墨 = 常用专注（铺纸），中墨描边 = 临时专注，淡墨 = 精力偏低，斜纹 = 休息（研墨）. */
+   深墨 = 常用专注（起居），中墨描边 = 临时专注，淡墨 = 精力偏低，斜纹 = 休息（研墨）. */
 .fb-seg { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
 .fb-seg.fb-focus { background: linear-gradient(90deg, rgba(30, 26, 22, .5), rgba(30, 26, 22, .78) 30%, rgba(30, 26, 22, .78) 70%, rgba(30, 26, 22, .5)); box-shadow: 0 0 6px rgba(30, 26, 22, .25); }
 .fb-seg.fb-high { background: rgba(30, 26, 22, .42); box-shadow: inset 0 0 0 1px rgba(30, 26, 22, .6); }
@@ -1353,7 +1353,7 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
 [data-app] .site-header:hover, [data-app] .site-header:focus-within { background: rgba(255, 255, 255, .82); }
 [data-app] .site-header.is-tucked { transform: translate(-50%, calc(-100% - 18px)); box-shadow: none; }
 [data-app] .workspace { padding-top: calc(var(--hdr-h, 70px) + 26px); }
-/* 铺纸 / 笔墨 entrances run under the header, full height. */
+/* 起居 / 诸事 entrances run under the header, full height. */
 [data-app] :is(html[data-current="time"] .workspace:has(> [data-page="time"] > .rolls:not([data-open])), html[data-current="items"] .workspace:has(> [data-page="items"] > .rolls:not([data-open]))) { padding-top: 0; }
 @media (max-width: 760px) {
   [data-app] .site-header { top: 0; width: 100%; padding: 8px 12px; border-width: 0 0 1px; border-radius: 0 0 18px 18px; }
@@ -1392,7 +1392,7 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
 /* On wide screens the note sits at the top right, clear of 返回 buttons and the middle of the page. */
 /* Anything scrolled into view (focus, 定位到这一项, links) stops below the floating header, not under it. */
 html { scroll-padding-top: calc(var(--hdr-h, 70px) + 16px); }
-/* Room for the floating header on every page; only the 铺纸 / 笔墨 entrances run underneath it.
+/* Room for the floating header on every page; only the 起居 / 诸事 entrances run underneath it.
    (Pages are hidden by CSS, not the hidden attribute, so the entrance rule must name the current page.) */
 html[data-current] [data-app] .workspace { padding-top: calc(var(--hdr-h, 70px) + 26px); }
 html[data-current="time"] [data-app] .workspace:has(> [data-page="time"] > .rolls:not([data-open])), html[data-current="items"] [data-app] .workspace:has(> [data-page="items"] > .rolls:not([data-open])) { padding-top: 0; }
@@ -1670,8 +1670,8 @@ html.koi-arriving.koi-landed .ink-pool-stain { animation: koi-stain .82s cubic-b
 .roll-bar { position: absolute; top: 22px; left: clamp(16px, 4vw, 56px); margin: 0; }
 .roll .roll-back { min-height: 36px; padding: 4px 16px 4px 10px; border: 1px solid rgba(30, 42, 53, .22); border-radius: 2px; background: rgba(246, 241, 231, .85); color: #1e2a35; box-shadow: none; letter-spacing: .08em; }
 .roll .roll-back:hover { border-color: #4a6076; background: #f6f1e7; }
-.roll[data-roll="routine"] .roll-back::after, .roll[data-roll="free"] .roll-back::after { content: "铺纸"; }
-.roll[data-roll="work"] .roll-back::after, .roll[data-roll="event"] .roll-back::after { content: "笔墨"; }
+.roll[data-roll="routine"] .roll-back::after, .roll[data-roll="free"] .roll-back::after { content: "起居"; }
+.roll[data-roll="work"] .roll-back::after, .roll[data-roll="event"] .roll-back::after { content: "诸事"; }
 .roll .roll-back::after { margin-left: .4em; color: #8a7a62; font-family: var(--font-kai); }
 .roll-body > .surface {
   padding: clamp(20px, 2.4vw, 32px); border: 0; border-radius: 2px; background: rgba(255, 253, 248, .92); backdrop-filter: none;
@@ -1955,7 +1955,7 @@ select::picker-icon { display: none; }
 @media (min-width: 761px) and (max-width: 1580px) {
   [data-app] .site-header .save-state { display: none; }
 }
-/* ==== 2026.11.22.92 极简研墨（左下笔墨入口 + 独立全宽笔墨页）· 卡片零重叠 · 西湖案头伴读对比度 ==== */
+/* ==== 2026.11.22.92 极简研墨（左下诸事入口 + 独立全宽诸事页）· 卡片零重叠 · 西湖案头伴读对比度 ==== */
 .item-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; }
 .item-meta-row .item-meta { margin: 0; }
 .pool-tier-badge {
@@ -1985,22 +1985,6 @@ select::picker-icon { display: none; }
 .gl-eyebrow { margin: 0 0 6px; font-family: var(--font-kai); font-size: .875rem; letter-spacing: .4em; color: var(--zhu); }
 .gl-eyebrow.is-light { color: #f2c9a8; }
 /* ---- 案头活景 */
-/* 远山志封面与卷面山景 */
-.xingyun { display: block; width: 100%; height: 100%; }
-.yun-cloud.is-term { opacity: .86; }
-.yun-cloud.is-ghost { opacity: .3; }
-.yun-seal { fill: var(--zhu, #a8372c); stroke: #fdf3e7; stroke-width: 1.2; }
-.yun-title { fill: #1e2a35; font-family: var(--font-kai); font-size: 14px; letter-spacing: .06em; text-anchor: middle; paint-order: stroke; stroke: rgba(248, 244, 236, .92); stroke-width: 4px; }
-.yun-title.is-term { font-size: 13px; fill: #3f6560; }
-.yun-title.is-done { fill: var(--zhu, #a8372c); }
-@media (prefers-reduced-motion: no-preference) {
-  .yun-cloud { animation: yun-drift 14s ease-in-out infinite alternate; }
-  .yun-cloud.is-month { animation-duration: 18s; animation-delay: -4s; }
-  .yun-cloud.is-term { animation-duration: 24s; animation-delay: -9s; }
-}
-@keyframes yun-drift { from { translate: -6px 0; } to { translate: 8px 0; } }
-.ss-seal.is-xingyun rect { fill: var(--zhu, #a8372c); }
-.ss-seal.is-xingyun text { fill: #fdf3e7; font-family: var(--font-kai); font-size: 14px; text-anchor: middle; }
 /* ==== UI .108 · 观澜一套字体：宋体为正文与数字，楷体只做疏排的小题（观澜、案头伴读…）============ */
 .guanlan, .guanlan .xy-empty-hint { font-family: var(--font-serif); }
 .guanlan .gl-eyebrow { font-family: var(--font-kai); }
@@ -2339,7 +2323,7 @@ select::picker-icon { display: none; }
 .catch-item span { font-size: .78rem; color: #6b7781; }
 .catch-ops { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
 .catch-ops .primary-button { padding: 4px 12px; font-size: .82rem; border-radius: 4px; }
-/* 观澜与题跋的背景（.117）：观澜是远山、湖水与垂柳，题跋是窗前书案与梅枝；纸底已调成页面的绢色 #f3ecdd */
+/* 观澜与知己的背景（.117）：观澜是远山、湖水与垂柳，知己是窗前书案与梅枝；纸底已调成页面的绢色 #f3ecdd */
 html:is([data-current="focus"], [data-current="agent"]) [data-app] { position: relative; isolation: isolate; }
 html:is([data-current="focus"], [data-current="agent"]) [data-app]::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
@@ -2405,7 +2389,7 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
   .sc-hero-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 0; }
   .sc-hero-kpis li:nth-child(3) { padding-left: 0; border-left: 0; }
 }
-/* 笔墨 · 点墨卷（.116）：不定时的待办与目标，只读，编辑回到手札烟水 / 青云之志 */
+/* 诸事 · 点墨卷（.116）：不定时的待办与目标，只读，编辑回到手札烟水 / 青云之志 */
 .item-group.is-dianmo .group-head { display: flex; align-items: flex-start; gap: 12px; }
 .item-group.is-dianmo .group-text { flex: 1; }
 .group-link { flex: none; align-self: center; padding: 6px 12px; border-radius: 4px; border: 1px solid rgba(29, 70, 96, .24); color: var(--qing, #1d4660); font-family: var(--font-serif); font-size: .86rem; letter-spacing: .08em; text-decoration: none; background: rgba(255, 255, 255, .5); }
@@ -2415,7 +2399,7 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .dianmo-list li em { font-style: normal; font-size: .84rem; color: #6b7781; white-space: nowrap; }
 .dianmo-list li.empty-note { display: block; color: #6b7781; border-bottom: 0; }
 .item-group.is-goal .dianmo-list li em { color: var(--zhu, #a8372c); font-family: var(--font-kai); }
-/* 题跋的纸片略透，让底下的书案与梅枝隐约透出来 */
+/* 知己的纸片略透，让底下的书案与梅枝隐约透出来 */
 .sice .sc-hero { background: linear-gradient(135deg, rgba(246, 241, 230, .86), rgba(239, 234, 222, .8)); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
 .sice .sc-card { background: rgba(243, 236, 221, .82); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
 /* ==== UI .121 · 侧边栏（仿 Claude / Codex）：宽屏时取代顶栏——贴左边、通高、一道细线分界；收起 56px 只剩图标，展开 236px ==== */
@@ -2424,18 +2408,15 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 /* 作画领起三步：展开时缩进挂在细线上 */
 /* 底：账号 */
 /* 侧栏：作画同导航项一个样子 */
-/* 推到手边：研墨回复与笔墨卡片里的「卧游里有相关的」 */
+/* 推到手边：研墨回复与诸事卡片里的「锦囊里有相关的」 */
 .wy-handy { margin: 4px 0 10px; padding: 12px 14px; border-radius: 10px; background: rgba(107, 91, 138, .06); box-shadow: inset 0 0 0 1px rgba(107, 91, 138, .18); }
 .wy-handy h4 { margin: 0 0 8px; font-family: var(--font-serif); font-size: .95rem; color: #4b3f66; }
 .wy-handy h4 small { margin-left: 8px; font-family: var(--font-kai); font-weight: 400; font-size: .78rem; color: #8a7fa0; }
 .wy-handy ul { display: grid; gap: 6px; margin: 0 0 6px; padding: 0; list-style: none; }
-.wy-handy li { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-size: .9rem; }
-.wy-handy li i { grid-row: span 2; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 3px; background: #6b5b8a; color: #f6f1e6; font-family: var(--font-kai); font-style: normal; font-size: .74rem; }
+.wy-handy li { display: grid; gap: 2px; font-size: .92rem; }
 .wy-handy li p { margin: 0; font-size: .84rem; line-height: 1.6; color: #5b5470; }
 .wy-handy a { font-size: .84rem; color: #4b3f66; }
-/* ==== UI .123 · 卧游封面：每条心愿挂成一纸竖写题签，挂在画面右侧留白的一根丝绳上 ================================= */
-@keyframes wy-sway { from { transform: translateX(-50%) rotate(calc(var(--tilt, 0deg) - 1.2deg)); } to { transform: translateX(-50%) rotate(calc(var(--tilt, 0deg) + 1.2deg)); } }
-/* ==== UI .123 · 题跋改版：要紧的在上——页首一行标题与四个数，主栏先「消息」再「复盘」，校准有数据才占主栏，没数据时缩成侧栏小卡 ==== */
+/* ==== UI .123 · 知己改版：要紧的在上——页首一行标题与四个数，主栏先「消息」再「复盘」，校准有数据才占主栏，没数据时缩成侧栏小卡 ==== */
 .sc-head-lite { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 28px; padding: 4px 4px 16px; border-bottom: 1px solid rgba(29, 70, 96, .12); }
 .sc-head-lite h2 { margin: 0; font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw, 2.1rem); font-weight: 700; letter-spacing: .04em; color: var(--mo); }
 .sc-head-lite .sc-hero-kpis { margin: 0; padding: 0; border: 0; grid-template-columns: repeat(4, auto); }
@@ -2469,7 +2450,7 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 /* .124 截止线穿过色块：标签缩成「截止 12:00」，靠右，不盖色块的标题 */
 /* ==== UI .124 · 画卷：导航里的「画卷」领起四卷；点它先看四卷总览 ========================================== */
 .ov { display: grid; gap: 22px; padding: 6px 2px 18px; font-family: var(--font-serif); color: var(--mo, #1e2a35); }
-/* ==== UI .124 · 观澜重排：与题跋同一套纸——一行页头，下面两行各两张纸；书房画面缩成一扇窗 ================ */
+/* ==== UI .124 · 观澜重排：与知己同一套纸——一行页头，下面两行各两张纸；书房画面缩成一扇窗 ================ */
 .guanlan.gx { gap: 20px; }
 /* 焚香：浅纸，主按钮青墨；书房是右侧一扇窗 */
 /* 七日之澜：裁去上方空天，字按缩小后的宽度放大 */
@@ -2484,7 +2465,7 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .shanshui .ss-art { pointer-events: none; }
 .ov { gap: 0; padding-top: 0; }
 /* 与画同比例：四幅都看全，不裁边 */
-/* ==== UI .129 · 静默与信任治理 + 拾遗清点 ========================================================== */
+/* ==== UI .129 · 静默与信任治理 + 锦囊清点 ========================================================== */
 .gov-thread-list, .gov-audit-list, .gov-trust-list { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; }
 .gov-thread { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(110, 86, 60, .15); background: rgba(255, 252, 245, .6); }
 .gov-thread-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 240px; }
@@ -2537,7 +2518,7 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .gl-line-ticks span:last-child { transform: translateX(-100%); }
 .gl-line-note { margin: 10px 0 0; font-size: .84rem; color: #8a949c; }
 /* 宜静时辰 */
-/* ==== UI .133 · 观澜自有一套颜色：不用题跋的绢黄纸卡。「此刻」是一张深青的主卡（像夜里的湖面），
+/* ==== UI .133 · 观澜自有一套颜色：不用知己的绢黄纸卡。「此刻」是一张深青的主卡（像夜里的湖面），
    其余是偏冷的半透明白卡，叠在远山湖水的底图上，透得见画 ==== */
 .gx .gl-eyebrow { color: #2c6a68; }
 .gx .gl-line-track { background: repeating-linear-gradient(90deg, rgba(29, 70, 96, .07) 0 1px, transparent 1px calc(100% / 6)), rgba(255, 255, 255, .6); }
@@ -2550,7 +2531,7 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 /* 落笔弹窗（.139）：点时序山水的留白即开 */
 #penStage footer .primary-button { border-radius: 4px; background: var(--qing, #1d4660); border-color: var(--qing, #1d4660); color: #f6f1e6; padding: 7px 16px; font-family: var(--font-serif); letter-spacing: .08em; }
 .ov { position: relative; }
-/* ==== UI .141 · 记住个人作息：研墨 / 观澜 / 题跋 节律视觉 ==== */
+/* ==== UI .141 · 记住个人作息：研墨 / 观澜 / 知己 节律视觉 ==== */
 .ink-rhythm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0 4px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(29, 70, 96, .12); background: rgba(255, 252, 246, .75); font-family: var(--font-serif); font-size: .78rem; color: #3d4650; }
 .ink-rhythm-tag { font-style: normal; padding: 2px 7px; border-radius: 999px; background: rgba(29, 70, 96, .1); color: var(--qing, #1d4660); font-family: var(--font-kai); font-size: .74rem; letter-spacing: .04em; }
 .ink-rhythm-items { display: flex; flex-wrap: wrap; gap: 4px 12px; flex: 1; min-width: 0; }
@@ -2596,7 +2577,7 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .diff-op.is-add .diff-tag { background: #e3efe6; color: #2f6a45; }
 .gov-carried { margin-top: 10px; }
 .gov-carried > summary { cursor: pointer; color: var(--muted); font-size: .8125rem; }
-/* ==== UI .155 · 学业规划：题跋「方案」整理数据，青云之志看进度 ============================================== */
+/* ==== UI .155 · 学业规划：知己「方案」整理数据，青云之志看进度 ============================================== */
 #academicPlan[hidden] { display: none; }
 #academicPlan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 /* ==== UI .158 · 草堂笔记（第三阶段）============================================================
@@ -2776,19 +2757,19 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
   /* 写字时提示条从顶上出来，不盖住正在写的那几行和下面的按钮。 */
   html.is-notebook [data-app] .toast, html.is-notebook .message.toast { top: calc(var(--hdr-h, 78px) + 6px); bottom: auto; }
 }
-/* ---- 学业进度（铺纸 · 方案，与青云页下方） ---- */
+/* ---- 学业进度（起居 · 方案，与青云页下方） ---- */
 /* 宜静时辰 */
-/* ==== UI .133 · 观澜自有一套颜色：不用题跋的绢黄纸卡。「此刻」是一张深青的主卡（像夜里的湖面），
+/* ==== UI .133 · 观澜自有一套颜色：不用知己的绢黄纸卡。「此刻」是一张深青的主卡（像夜里的湖面），
    其余是偏冷的半透明白卡，叠在远山湖水的底图上，透得见画 ==== */
 /* 此刻：深青主卡 */
 /* .133 总览上下留白一致：四幅在一屏内竖向居中 */
 /* ==== UI .139 · 观澜：七日之澜在上；「此刻 · 焚香」以书房实景作底（同焚香台的三时画，按卡片比例截窗、湖与案头） ==== */
-/* ==== UI .141 · 记住个人作息：研墨 / 观澜 / 题跋 节律视觉 ==== */
+/* ==== UI .141 · 记住个人作息：研墨 / 观澜 / 知己 节律视觉 ==== */
 /* 全局 input 规则（width:100%、min-height:42px）把黄金时段的勾选框撑成大方块，胶囊里的字被挤成竖排 */
 /* 窄屏：说明独占一行，两个时间框各占半行，不被截成“07:0” */
 /* ==== UI .140 · 七日之澜铺在绢本湖面上：四边淡入卡片，不留硬框 ==== */
 /* ==== 第一阶段稳定性（2026-12-12）：落笔为总类（约定·任务·截止·突发），突发是其子类；排程段数与时长另起一行 ==== */
-/* ==== UI .155 · 学业规划：铺纸「方案」整理数据，青云之志看进度 ============================================== */
+/* ==== UI .155 · 学业规划：起居「方案」整理数据，青云之志看进度 ============================================== */
 .ac-panel, .ac-board { --ac-ink: #1d4660; --ac-line: rgba(29, 70, 96, .18); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; padding: 22px clamp(14px, 2.4vw, 28px); border: 1px solid var(--ac-line); border-radius: 4px; background: rgba(252, 253, 251, .92); color: #22343f; overflow-wrap: anywhere; }
 :is(.ac-panel, .ac-board) :is(h2, h3, h4, h5, p, ul, dl, dd) { margin: 0; }
 :is(.ac-panel, .ac-board) ul { padding: 0; list-style: none; }
@@ -2813,6 +2794,18 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .ac-current { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .ac-current strong { display: block; font: 650 1.2rem/1.4 var(--font-serif); }
 .ac-current small, .ac-row-main small { color: #56666f; font-size: .8125rem; }
+.ac-guide h3 { margin: 0 0 10px; font: 700 1.16rem/1.5 var(--font-serif); }
+.ac-guide ol { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.ac-guide li { position: relative; padding-left: 42px; counter-increment: step; }
+.ac-guide li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; background: #1d4660; color: #fbf6ea; font: 600 .92rem/1 var(--font-serif); }
+.ac-guide p { margin: 0; line-height: 1.75; }
+.ac-guide li > .primary-button { margin-top: 10px; }
+.ac-cmd { display: flex; align-items: center; gap: 10px; max-width: 620px; margin-top: 10px; padding: 6px 6px 6px 16px; border-radius: 6px; background: #1e2a35; color: #f5efe2; }
+.ac-cmd code { flex: 1; min-width: 0; overflow-x: auto; background: none; color: inherit; font: .9rem/1.6 ui-monospace, Menlo, monospace; white-space: nowrap; }
+.ac-cmd button { flex: none; min-height: 38px; padding: 0 14px; border: 0; border-radius: 4px; background: rgba(245, 239, 226, .16); color: inherit; font: 500 .9rem/1 var(--font-ui); cursor: pointer; }
+.ac-cmd button:hover { background: rgba(245, 239, 226, .28); }
+.ac-guide > .ac-muted { margin-top: 20px; }
+.ac-guide > .ac-muted .text-button { display: inline; min-height: 0; margin: 0 .2em; padding: 0; font: inherit; }
 .ac-import { display: grid; gap: 10px; padding: 14px; border: 1px dashed var(--ac-line); }
 .ac-import textarea { width: 100%; font: .8125rem/1.6 ui-monospace, Menlo, monospace; }
 .ac-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }

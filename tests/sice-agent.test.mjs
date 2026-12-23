@@ -85,11 +85,14 @@ test('localDecomposeGoal enforces real free-time capacity and catches physical o
   assert.equal(ok.feasible, true);
   assert.equal(ok.weekly_available_minutes, 360);
   assert.equal(ok.milestones.length, 4);
-  assert.match(ok.verdict, /物理时间可行/);
+  assert.match(ok.verdict, /只空着约 6 小时，它要占去 67%。放得下/);
+  assert.deepEqual(ok.milestones.map(item => item.week_offset), [0, 1, 2, 3].map(step => Math.round(step * Math.min(3, Math.floor((new Date(Date.UTC(new Date(MON_MS + 288e5).getUTCFullYear(), new Date(MON_MS + 288e5).getUTCMonth() + 1, 0)).getUTCDate() - new Date(MON_MS + 288e5).getUTCDate()) / 7)) / 3)), '月志不铺到下个月');
+  assert.ok(localDecomposeGoal({ goalTitle: '过六级', horizon: 'week', weeklyHours: 4, result, start: MON_MS, now: MON_MS }).milestones.every(item => item.week_offset === 0), '周志都在本周');
+  assert.match(localDecomposeGoal({ goalTitle: '过六级', weeklyHours: 4, now: MON_MS }).milestones[0].title, /^过六级 · 做一套摸摸底/);
 
   const overload = localDecomposeGoal({ goalTitle: '同时准备三项竞赛', horizon: 'month', weeklyHours: 10, result, start: MON_MS, now: MON_MS });
   assert.equal(overload.feasible, false);
-  assert.match(overload.verdict, /物理时间过载/);
+  assert.match(overload.verdict, /还差 4 小时/);
 });
 
 test('localSimulateScenarios and localWeeklyReport summarize opportunity costs cleanly', () => {
@@ -131,8 +134,8 @@ test('accountMenuMarkup renders the header popover; sicePageMarkup is 省 (校�
     ],
     subscriptions: [{ id: 's1', name: '学院公告', url: 'https://example.edu.cn/rss', keywords: ['科研'] }],
   });
-  assert.match(page, /题跋 · 复盘与提醒/);
-  assert.match(page, /暂无新到/, 'the opportunity is not a 题跋 message');
+  assert.match(page, /知己 · 复盘与提醒/);
+  assert.match(page, /暂无新到/, 'the opportunity is not a 知己 message');
   assert.doesNotMatch(page, /具身智能竞赛通知/, 'opportunities live in 研墨 · 待收');
   assert.match(page, /筛到 1 条机会/);
   assert.match(page, /看过的 1 条/);
@@ -143,13 +146,13 @@ test('accountMenuMarkup renders the header popover; sicePageMarkup is 省 (校�
   assert.doesNotMatch(page, /data-sice-goal-form|data-sice-sim-form|sc-brief/);
 
   const plan = liangliMarkup({
-    goals: [{ id: 'g1', title: '完成论文初稿' }],
+    goal: { id: 'g1', title: '完成论文初稿', hours: 4 },
     decomposition: localDecomposeGoal({ goalTitle: '完成论文初稿', weeklyHours: 4, result: sampleCalendarResult(), start: MON_MS, now: MON_MS }),
     simulation: localSimulateScenarios({ scenarios: [{ title: 'A', weekly_hours: 2 }, { title: 'B', weekly_hours: 8 }], result: sampleCalendarResult(), start: MON_MS, now: MON_MS }),
   });
-  assert.match(plan, /data-yun-plan-form/);
-  assert.match(plan, /data-yun-plan-pick="完成论文初稿"/);
-  assert.match(plan, /立这朵云，并排进日历/);
+  assert.match(plan, /data-pk-plan/);
+  assert.match(plan, /<strong>列出提纲，定下要回答的问题<\/strong>/, '步骤在自己的山上不重复志向名');
+  assert.match(plan, /data-pk-adopt="calendar">收下，并排进日历/);
   assert.equal((plan.match(/class="sc-sim-card"/g) || []).length, 2);
 });
 

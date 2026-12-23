@@ -84,7 +84,7 @@ export function bedtime({ first = null, need = 480, now }) {
 }
 
 /** 此刻：正在做、马上要去、有空、或该睡了。每种都只给一个主动作。 */
-/** 今天几点收工（铺纸里定的）；没定过返回 null。 */
+/** 今天几点收工（起居里定的）；没定过返回 null。 */
 export function closing(snapshot, now) {
   const window = snapshot?.daily_window?.[(new Date(now + 8 * HOUR).getUTCDay() + 6) % 7];
   if (!window?.end) return null;

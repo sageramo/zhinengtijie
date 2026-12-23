@@ -56,7 +56,7 @@ export function friendlyWarning(warning) {
     const word = (text.match(/「([^」]+)」/) || [])[1];
     return `「${word || '明天'}」要按哪一天算？可以按今天算，也可以选这条通知发出的日期。`;
   }
-  if (/additionalProperties|schema|\bnull\b|Traceback|[A-Za-z_]+_at\b|[a-z]+_[a-z_]+/.test(text)) return '有一处信息没能自动读出，已保留原文，可以在笔墨里补上。';
+  if (/additionalProperties|schema|\bnull\b|Traceback|[A-Za-z_]+_at\b|[a-z]+_[a-z_]+/.test(text)) return '有一处信息没能自动读出，已保留原文，可以在诸事里补上。';
   return text;
 }
 

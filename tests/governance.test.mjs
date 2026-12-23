@@ -102,7 +102,7 @@ test('detectDroppedThreads detects migrated personal tasks dated in the past 1-7
 });
 
 // 第一阶段稳定性修复改了这条契约：.151 在周一 00:00 把上周的线头整批丢掉（Codex 实测：上周未勾的手札周一凌晨“消失”）。
-// 现在本周仍从周一 00:00 起算，但上周未勾的手札归入「上周未竟」(carried)，待书与拾遗跨周连续计龄。
+// 现在本周仍从周一 00:00 起算，但上周未勾的手札归入「上周未竟」(carried)，待书与锦囊跨周连续计龄。
 test('detectDroppedThreads: the week starts Monday 00:00 Beijing time, earlier unfinished notes fold into 上周未竟, 待书 and 草堂 ages run across weeks', () => {
   const monNow = Date.parse('2026-12-07T15:30:00+08:00');
   const prevSnapshot = {
@@ -145,8 +145,8 @@ test('detectDroppedThreads: the week starts Monday 00:00 Beijing time, earlier u
     ...prevXieyi,
     notes: [...prevXieyi.notes, { id: 'cur-n', date: '2026-12-10', slot: 'chen', title: '周四未勾手札', done: false }],
     wishes: [
-      { id: 'prev-edge-w', title: '上周最后时刻拾遗', kind: 'note', status: 'open', createdAt: Date.parse('2026-12-06T23:59:00+08:00') },
-      { id: 'cur-w', title: '周一新建拾遗', kind: 'note', status: 'open', createdAt: Date.parse('2026-12-07T00:00:00+08:00') },
+      { id: 'prev-edge-w', title: '上周最后时刻锦囊', kind: 'note', status: 'open', createdAt: Date.parse('2026-12-06T23:59:00+08:00') },
+      { id: 'cur-w', title: '周一新建锦囊', kind: 'note', status: 'open', createdAt: Date.parse('2026-12-07T00:00:00+08:00') },
     ],
   };
   const sunThreads = detectDroppedThreads({ snapshot: mixedSnapshot, xieyi: mixedXieyi, inbox: [], now: sunNow });
@@ -168,7 +168,7 @@ test('待书 age comes from xieyi.itemMeta: an exact created_at says 已, a lega
   assert.equal(byId.unknown, undefined, '没有任何时间记录的不臆造年龄');
 });
 
-test('拾遗清点 card folds 上周未竟 under a details and counts only this week in the heading', () => {
+test('锦囊清点 card folds 上周未竟 under a details and counts only this week in the heading', () => {
   const html = droppedThreadsCardMarkup({ threads: [
     { id: 'a', kind: 'stale_handnote', ref_id: 'a', title: '本周', reason: 'x', actions: [] },
     { id: 'b', kind: 'stale_handnote', ref_id: 'b', title: '上周', reason: '上周未竟 · x', actions: [], carried: true },

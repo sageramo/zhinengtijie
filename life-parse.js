@@ -146,7 +146,7 @@ function durationIn(clause) {
 /** 整句解析：睡和起常常被逗号隔开（昨晚一点睡，八点起）。 */
 function sleepIn(sentence, now) {
   if (!/睡|起床|起来|(?:点|分|半)起(?!来?点)/.test(sentence) || /睡前|没睡醒|想睡|困/.test(sentence)) return null;
-  if (/平时|一般|通常|往常|习惯|每天|每晚|以后|作息/.test(sentence)) return null; // 说的是作息，不是昨夜这一觉：交给研墨去改铺纸
+  if (/平时|一般|通常|往常|习惯|每天|每晚|以后|作息/.test(sentence)) return null; // 说的是作息，不是昨夜这一觉：交给研墨去改起居
   const today = dayStart(now);
   const slept = sentence.match(new RegExp(`${CLOCK}\\s*(?:多|左右)?\\s*(?:才|就|去)?(?:睡|躺)`));
   const woke = sentence.match(new RegExp(`${CLOCK}\\s*(?:多|左右)?\\s*(?:才|就)?(?:起|醒)`));

@@ -11,6 +11,7 @@ import { auditDraft, holdCouncil, settleArrears, voices, weighOffer } from './co
 import { weekStripMarkup } from './calendar-parts.js';
 import { examsAhead } from './exams.js';
 import { dayVoice } from './day-voice.js';
+import { countdown, dayList } from './days.js';
 import { dayItems, dayLine, deadlinesAhead, deadlinesLater, freeSpans, isPinned, looseTasks, nowCard, closing } from './day-plan.js';
 import { festivalName, lightAt, lunarDate, moonPhase, nines, publicHoliday, solarTerm, sunAltitude, sunTimes, weatherOf } from './almanac.js';
 import { createCranes, createScene, hourToX } from './life-scene.js';
@@ -164,8 +165,9 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     const deadlines = deadlinesAhead(snapshot, now); const loose = looseTasks(snapshot, day);
     const term = solarTerm(now); const weather = view.weather; const wx = weather ? weatherOf(weather.now.code) : null;
     const exams = examsAhead(snapshot, now); const lastNight = nights(life, now, 2).find(night => night.day === day);
-    const voice = dayVoice({ now, exams, items, done: doneToday(now), holiday: publicHoliday(now), festival: festivalName(now), term, weather: wx, sleptMinutes: lastNight?.minutes ?? null });
-    paint($('todayHead'), headMarkup({ voice, now, lunar: lunarDate(now), term, nine: nines(now), sky: weather && { ...weather, text: skyLine(weather, now) }, skyWord: wx?.word || '', city: view.city, line: dayLine({ items, now, curve, term }) }) + (popover === 'city' ? cityMarkup(CITIES, view.city) : ''));
+    const me = host.xieyi().card || null; const count = countdown({ exams, list: dayList({ days: host.xieyi().days, card: me, people: view.states.qin?.people || [] }), now });
+    const voice = dayVoice({ now, exams, days: count.ahead.filter(item => !item.exam), name: me?.name || '', items, done: doneToday(now), holiday: publicHoliday(now), festival: festivalName(now), term, weather: wx, sleptMinutes: lastNight?.minutes ?? null });
+    paint($('todayHead'), headMarkup({ voice, count, now, lunar: lunarDate(now), term, nine: nines(now), sky: weather && { ...weather, text: skyLine(weather, now) }, skyWord: wx?.word || '', city: view.city, line: dayLine({ items, now, curve, term }) }) + (popover === 'city' ? cityMarkup(CITIES, view.city) : ''));
     const legendOpen = $('todayLegend').querySelector('details')?.open; paint($('todayLegend'), legendMarkup({ curve, done: doneToday(now) })); if (legendOpen) $('todayLegend').querySelector('details').open = true;
     paintScene(view, items, wx);
     if (said?.gone) said = null; // 在研墨里撤掉的，这里也不再写着
@@ -175,7 +177,7 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     const today = entriesOf(life).filter(record => beijingDay(record.at) === beijingDay(now) && !(record.kind === 'read' && record.data.verdict !== 'read'));
     const card = nowCard({ items, tasks: [...loose, ...deadlines], first, need: view.settings.sleepNeed, now, energy: curve.at(beijingHour(now)), until: closing(host.snapshot(), now) });
     const days = Array.from({ length: 7 }, (_, index) => { const at = day + index * DAY; const list = dayItems({ result, snapshot, day: at }); const placed = new Set(list.filter(item => item.type === 'work').map(item => item.id)); return { day: at, items: list.filter(item => !(item.type === 'deadline' && placed.has(item.id) && isPinned(snapshot.tasks.find(task => task.id === item.id)))), light: looseTasks(snapshot, at).filter(task => !placed.has(task.id)) }; });
-    paint(body, bodyMarkup({ exams, week: weekStripMarkup({ now, days }), card, hasWindow: Boolean(snapshot.daily_window), items, loose, deadlines, later: deadlinesLater(snapshot, now), now, offline: !result && Boolean(items.length), today, habits: habitsOf(life, now), slept: nights(life, now, 2).some(night => night.day === day), wakeGuess: { from: '23:30', to: `${String(Math.floor(wake)).padStart(2, '0')}:${wake % 1 >= 0.5 ? '30' : '00'}` }, states: view.states, banner: bannerMarkup(),
+    paint(body, bodyMarkup({ week: weekStripMarkup({ now, days }), card, hasWindow: Boolean(snapshot.daily_window), items, loose, deadlines, later: deadlinesLater(snapshot, now), now, offline: !result && Boolean(items.length), today, habits: habitsOf(life, now), slept: nights(life, now, 2).some(night => night.day === day), wakeGuess: { from: '23:30', to: `${String(Math.floor(wake)).padStart(2, '0')}:${wake % 1 >= 0.5 ? '30' : '00'}` }, states: view.states, banner: bannerMarkup(),
       wendao: { papers: papers.picked || [], topics: view.settings.topics, state: popover === 'topics' ? 'choosing' : papers.state, open: papers.open || 0 } }));
   }
   /** 登录后，未登录时记的那些要不要并进来，由用户说。 */
@@ -439,6 +441,8 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
   enter();
   return {
     capture, session, onSnapshot, render,
+    /** 惦记着的人，倒数日要数他们的生日。 */
+    people: () => picture().states.qin?.people || [],
     /** 备份与恢复：整包搬运；恢复是合并，不会丢掉现在的。 */
     pack: () => JSON.parse(serializeLife(life)),
     unpack(raw) { if (!raw) return 0; const incoming = readLife(raw); save(absorb(life, Object.values(incoming.records).map(cleanRecord).filter(Boolean))); return countEntries(incoming); },

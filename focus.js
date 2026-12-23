@@ -2,7 +2,7 @@
  * 专注与休息（认知带宽）— the page side of the backend's replan loop (/api/v3/replan/preview + confirm).
  *
  * The backend plans, compares and verifies; this module only keeps what the user said and draws it:
- * - 常用专注时段, set once in 铺纸; a task's mark (需要专注 / 适合碎片时间), set in 笔墨 when it matters;
+ * - 常用专注时段, set once in 起居; a task's mark (需要专注 / 适合碎片时间), set in 诸事 when it matters;
  *   temporary 精力 windows said in 研墨. They live beside the v3 snapshot (whose contract allows no extra
  *   fields), in this browser only, and go to the backend with every preview.
  * - One sentence in 研墨 → a draft of the change: an interruption, a rest to keep, or a low/high-energy window.
@@ -75,7 +75,7 @@ export function setMark(focus, taskId, mark) {
   if (mark && marks[taskId] !== mark) marks[taskId] = mark; else delete marks[taskId];
   return { ...focus, marks };
 }
-/** Common focus & low-energy windows from 铺纸/题跋: weekdays, weekend, and optional recurring low-energy span. */
+/** Common focus & low-energy windows from 起居/知己: weekdays, weekend, and optional recurring low-energy span. */
 export function setCommonWindows(focus, { weekday = null, weekend = null, low = undefined }) {
   const windows = [];
   for (const [id, days, span] of [['w-weekday', [1, 2, 3, 4, 5], weekday], ['w-weekend', [6, 7], weekend]]) {
@@ -133,8 +133,8 @@ export function deriveLearnedFocusHours(logs = [], now = Date.now()) {
 }
 
 /**
- * 综合用户显式设置 + 观澜实测宜静时辰 + 题跋画像偏好 + 作息范围，生成当前有效「个人作息节律」。
- * 保证即使未在铺纸专门勾选「专注时段」，只要记住过作息/偏好/焚香记录，日历/观澜/研墨/题跋都能看见。
+ * 综合用户显式设置 + 观澜实测宜静时辰 + 知己画像偏好 + 作息范围，生成当前有效「个人作息节律」。
+ * 保证即使未在起居专门勾选「专注时段」，只要记住过作息/偏好/焚香记录，日历/观澜/研墨/知己都能看见。
  */
 export function effectiveRhythm({ focus = emptyFocus(), profile = null, snapshot = null, logs = [], now = Date.now() } = {}) {
   const learned = deriveLearnedFocusHours(logs, now);
@@ -374,7 +374,7 @@ export function daySegments(focus, snapshot, dayStart, pending = null, rhythm = 
   const clip = (kind, start, end, source) => { const a = Math.max(start, dayStart); const b = Math.min(end, dayEnd); if (b > a) out.push({ kind, start: a, end: b, source }); };
   const wd = weekdayOf(dayStart + HOUR);
   const fList = rhythm ? rhythm.focusWindows : (focus.windows || []);
-  for (const w of fList) if (w.weekdays.includes(wd)) clip('focus', dayStart + clockMinutes(w.start) * MINUTE, dayStart + clockMinutes(w.end) * MINUTE, w.source || '铺纸 · 常用专注时段');
+  for (const w of fList) if (w.weekdays.includes(wd)) clip('focus', dayStart + clockMinutes(w.start) * MINUTE, dayStart + clockMinutes(w.end) * MINUTE, w.source || '起居 · 常用专注时段');
   const lList = rhythm ? rhythm.lowWindows : (focus.lowWindows || []);
   for (const w of lList) if (w.weekdays.includes(wd)) clip('low', dayStart + clockMinutes(w.start) * MINUTE, dayStart + clockMinutes(w.end) * MINUTE, w.source || '常易疲惫时段');
   for (const state of focus.states) clip(state.level === 'low' ? 'low' : 'high', Date.parse(state.start_at), Date.parse(state.end_at), `研墨 · “${state.text}”`);

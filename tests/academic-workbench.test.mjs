@@ -136,7 +136,7 @@ test('未登录可整理、导出、删除；核算改为请登录，且不发�
   assert.equal(app.saved.length, 1);
   app.click(app.ac('delete-all'));
   assert.equal(app.academic().length, 0);
-  assert.match(app.text('#academicPlan'), /还没有培养方案/);
+  assert.match(app.text('#academicPlan'), /怎么把培养方案放进来/);
 });
 
 test('旧后端：说清不支持，本机内容照常', async t => {
@@ -191,7 +191,7 @@ test('跨账号：另一账号看不到方案、草稿与来源关系', async t 
   assert.ok(logout, '找到退出按钮');
   logout.click(); await wait();
   assert.equal(first.find('#acDraft'), null, '草稿跟着账号走');
-  assert.match(first.text('#academicPlan'), /还没有培养方案/);
+  assert.match(first.text('#academicPlan'), /怎么把培养方案放进来/);
   assert.doesNotMatch(first.text('#academicBoard'), /拓展选修/);
   await first.close();
   data.set(AUTH, account('B'));
@@ -220,7 +220,7 @@ test('预览里补齐缺的课程号后才能确认；取消则什么都不写',
   app.click(app.ac('cancel-draft'));
   assert.equal(app.academic().length, 0);
   app.importText('{"schema_version":1,"plan":{"id":"x"');
-  assert.match(app.text('.ac-import [role="alert"]'), /截断/);
+  assert.match(app.text('.ac-panel [role="alert"]'), /截断/);
 });
 
 test('手动录入一份方案与记录，更正后删除', async t => {

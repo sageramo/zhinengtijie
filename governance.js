@@ -1,9 +1,9 @@
 /**
- * 「静默与信任」+「拾遗清点」（UI .129）：
+ * 「静默与信任」+「锦囊清点」（UI .129）：
  * - 静默路径与打断代价 C(t) 门控（对照作息、课表、事件、观澜常用专注时段与休整状态）
  * - 可解释的意图筛选与静默过滤审计（展示拦截原因、支持「这条该推给我」与屏蔽关键词）
  * - 渐进式信任阶梯（L1 见习 / L2 熟手，永久锁死高风险红线）
- * - 站内悬空线头清点（48h 临近待收、搁置待书、过期未勾手札、久置拾遗）
+ * - 站内悬空线头清点（48h 临近待收、搁置待书、过期未勾手札、久置锦囊）
  * 纯数据计算与 HTML 片段渲染，不绑定 DOM，可独立单测。
  */
 import { itemOrigin } from './item-meta.js';
@@ -18,7 +18,7 @@ export const QUIET_MODES = [
 ];
 export const TRUST_LABELS = {
   opportunity_capture: { name: '机会捕获', desc: '从订阅通知中筛出匹配你方向的机会' },
-  light_todo: { name: '轻记待办', desc: '研墨识别「记一下…」记进拾遗或当日事' },
+  light_todo: { name: '轻记待办', desc: '研墨识别「记一下…」记进锦囊或当日事' },
   goal_cloud: { name: '立云目标', desc: '研墨识别长远打算立入青云' },
 };
 export const HARD_GATES = ['改动已有约定', '制造叠墨冲突', '压缩睡眠底线', '自动删除事项'];
@@ -259,8 +259,8 @@ function sharedBigrams(a, b) {
 }
 
 /**
- * 拾遗清点（第一阶段稳定性修复）：本周按自然周（北京时间周一 00:00）起算；更早未勾的手札不会在周一凌晨“消失”，
- * 而是带 carried=true 归入「上周未竟」；待书与拾遗的搁置天数跨周连续计算；48h 机会窗口始终滚动。
+ * 锦囊清点（第一阶段稳定性修复）：本周按自然周（北京时间周一 00:00）起算；更早未勾的手札不会在周一凌晨“消失”，
+ * 而是带 carried=true 归入「上周未竟」；待书与锦囊的搁置天数跨周连续计算；48h 机会窗口始终滚动。
  * 只读，不删除任何记录。待书的起始时间来自 item-meta（created_at，或旧数据的 first_seen_at，后者措辞为「至少」）。
  */
 export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = [], now = Date.now() } = {}) {
@@ -356,7 +356,7 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
         title: String(task.title || '').slice(0, 80),
         reason: `${origin.at < weekStartMs ? '上周未竟 · ' : ''}${origin.exact ? '已' : '至少已'}在「待书」搁置 ${daysOld} 天，仍缺截止时间`,
         urgency: origin.at < weekStartMs ? 45 : 60,
-        actions: [{ act: 'open_item', label: '去笔墨补全' }],
+        actions: [{ act: 'open_item', label: '去诸事补全' }],
       }, origin.at < weekStartMs, origin.at));
     }
   }
@@ -372,7 +372,7 @@ export function detectDroppedThreads({ snapshot = null, xieyi = null, inbox = []
         kind: 'dormant_wish',
         ref_id: String(wish.id),
         title: String(wish.title || '').slice(0, 80),
-        reason: (createdMs < weekStartMs ? '上周未竟 · ' : '') + (goalHit ? `与青云「${goalHit.slice(0, 18)}」相关，已放 ${Math.max(1, Math.floor(ageDays))} 天` : `在「拾遗」放了 ${Math.floor(ageDays)} 天，尚未安排`),
+        reason: (createdMs < weekStartMs ? '上周未竟 · ' : '') + (goalHit ? `与青云「${goalHit.slice(0, 18)}」相关，已放 ${Math.max(1, Math.floor(ageDays))} 天` : `在「锦囊」放了 ${Math.floor(ageDays)} 天，尚未安排`),
         urgency: goalHit ? 55 : 40,
         actions: [{ act: 'schedule_wish', label: '明天开始做' }, { act: 'done_wish', label: '了却' }],
       }, createdMs < weekStartMs, createdMs));
@@ -394,7 +394,7 @@ const THREAD_KIND_LABEL = {
   urgent_catch: '临近待收',
   stale_handnote: '当日事线头',
   pending_meta: '待书半截',
-  dormant_wish: '拾遗关联',
+  dormant_wish: '锦囊关联',
 };
 
 export function droppedThreadsCardMarkup({ threads = [] } = {}) {
@@ -411,7 +411,7 @@ export function droppedThreadsCardMarkup({ threads = [] } = {}) {
   const carried = threads.filter(t => t.carried);
   const rows = current.map(row).join('');
   const older = carried.length ? `<details class="gov-carried"><summary>上周未竟 · ${carried.length} 条</summary><ul class="gov-thread-list">${carried.map(row).join('')}</ul></details>` : '';
-  return `<section class="sc-card gov-threads" aria-label="拾遗清点">
+  return `<section class="sc-card gov-threads" aria-label="锦囊清点">
     <header class="sc-col-head"><div><p class="sc-sec-name">清 点</p><h3>本周悬空的 ${current.length} 个线头</h3></div><span class="sc-muted">本周自周一 00:00 起算 · 静默收集，不发打扰推送</span></header>
     ${rows ? `<ul class="gov-thread-list">${rows}</ul>` : '<p class="sc-muted">本周没有新的悬空线头。</p>'}${older}
   </section>`;

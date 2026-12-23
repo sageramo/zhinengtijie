@@ -1,11 +1,12 @@
 /**
- * 研墨里一句话就能做的事（不必去笔墨、铺纸里找）：
+ * 研墨里一句话就能做的事（不必去诸事、起居里找）：
  * - 起步卡："帮我开个头：交实验报告"（另起一行可贴材料原文）
  * - 常用专注时段："我工作日晚上7点到9点最专注" / "周末上午9到11点效率最高"
  * - 任务标记："实验报告需要专注" / "报名表碎片时间做就行"
  * - 点名完成与估时："实验报告做完了" / "报名表要20分钟"
  * Pure parsing and markup; agent.js runs the action and writes the list.
  */
+import { parseCountdown } from './days.js';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 const DAY = 86400000;
 const CN = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 十一: 11, 十二: 12 };
@@ -51,7 +52,7 @@ const HOUR = String.raw`(\d{1,2}|[一二两三四五六七八九十]{1,3})(?:点
 // 常 alone, but not inside 非常 / 异常 / 正常 / 日常 / 平常 / 反常 / 通常 (通常 is listed on its own).
 const RECURRING = /(平时|每天|工作日|周一到周五|周末|一般|通常|往往|每周|常常|经常|习惯|总是|(?<![非异正日平反通])常)/;
 const FOCUS_WORD = /(最专注|专注|效率最高|效率高|最清醒|脑子最好使|状态最好|最能静下心)/;
-// Without an explicit X点到Y点, a part of the day stands for a default span (adjustable on 铺纸).
+// Without an explicit X点到Y点, a part of the day stands for a default span (adjustable on 起居).
 const PERIODS = [
   [/全天|整天|一整天/, '全天', '09:00', '22:00'],
   [/早上|上午|清早|早晨/, '上午', '08:00', '12:00'],
@@ -244,7 +245,7 @@ const HORIZON_WORDS = [
 ];
 const GOAL_CUE = /目标|立志|志向|争取|力争|计划|打算|(?:(?:想|要)(?:把|将)?|(?:^|[，,\s]|(?:这|本)(?:个)?(?:学期|月|周)|学期内|月底前|期末前|周末前)(?:把|将))[^，。,]{0,24}?(?:过|拿到|拿下|读完|学完|写完|做完|完成|达到|考到|刷完|背完|练完|搞定|上岸)/;
 
-/** 「这学期要把六级过了」「本月目标：读完三篇论文」→ 一朵云（周志 / 月志 / 学期志）。 */
+/** 「这学期要把六级过了」「本月目标：读完三篇论文」→ 一条志向（周志 / 月志 / 学期志）。 */
 export function parseGoalIntent(text) {
   const raw = String(text || '').trim();
   if (!raw || raw.length > 80 || /[\n\r]/.test(raw) || DATED.test(raw)) return null;
@@ -320,7 +321,7 @@ export function parseSleepHabit(text) {
 
 /** First match of all the sentence actions above, in a fixed order. */
 export function parseChatAction(text, { afterAsk = null, now = Date.now() } = {}) {
-  return parseStarter(text) || parseLowEnergyWindow(text) || parseSleepHabit(text) || parseFocusWindow(text, { afterAsk }) || parseMark(text) || parseNamedUpdate(text) || parseRoughSchedule(text, now)
+  return parseCountdown(text, now) || parseStarter(text) || parseLowEnergyWindow(text) || parseSleepHabit(text) || parseFocusWindow(text, { afterAsk }) || parseMark(text) || parseNamedUpdate(text) || parseRoughSchedule(text, now)
     || parseGoalIntent(text) || parseTodoIntent(text);
 }
 
@@ -441,7 +442,7 @@ export function proposalCardMarkup(proposal, id = '') {
       proposal.weekday ? `<li class="pc-row is-placed"><b>工作日</b><span>${esc(proposal.weekday.start)}–${esc(proposal.weekday.end)}</span></li>` : '',
       proposal.weekend ? `<li class="pc-row is-placed"><b>周末</b><span>${esc(proposal.weekend.start)}–${esc(proposal.weekend.end)}</span></li>` : '',
     ].filter(Boolean).join('');
-    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">保存为常用专注时段</button><a href="#/time">去铺纸看</a></div></section>`;
+    return `<section class="plan-card is-ok" aria-label="${esc(title)}"><header><i aria-hidden="true"></i><strong>${esc(title)}</strong></header><ul>${rows}</ul><div class="pc-actions"><button type="button" class="primary-button" data-proposal-adopt="${esc(id)}">保存为常用专注时段</button><a href="#/time">去起居看</a></div></section>`;
   }
   if (proposal.kind === 'replan_draft') {
     const title = `按「${proposal.label || '当前状态'}」重排本周`;

@@ -142,7 +142,7 @@ test('a fresh list shows free time as undefined and asks the v3 calendar for the
 });
 
 test('the task starter uses only the supplied excerpt, never writes back, and clears when the text changes', async t => {
-  // 有截止才是落笔，才出现在笔墨里（没定日子的事在拾遗，.135）
+  // 有截止才是落笔，才出现在诸事里（没定日子的事在锦囊，.135）
   const snapshot = addTask(createTimeSnapshot({ referenceTime: '2026-11-22T09:00:00+08:00' }), { title: '写摄影分析报告', deadline_at: '2026-11-25T18:00:00+08:00' });
   const material = '至少选两张照片。<em>提交 PDF</em>';
   const app = await boot(t, {
@@ -175,20 +175,20 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
   assert.equal(app.find('[data-starter-result]').hidden, true);
 });
 
-test('nav: 日用 / 落笔 / 取舍 / 回看, 日历 sits second and is a page of its own; 拾遗 and 青云 are pages too', async t => {
+test('nav: 日常 / 安排 / 取舍 / 回看, 岁时 sits second and is a page of its own; 锦囊 and 青云 are pages too', async t => {
   const app = await boot(t);
   assert.deepEqual(app.all('.page-tabs a').map(tab => [tab.dataset.tab, tab.querySelector('.tab-name').textContent, tab.querySelector('.tab-sub').textContent]),
-    [['today', '今日', '此刻与长卷'], ['calendar', '日历', '周 · 四时 · 月'], ['notes', '拾遗', '备忘与笔记'], ['study', '伴读', '和知微坐一会儿'], ['items', '笔墨', '全部事项'], ['time', '铺纸', '底色与留白'], ['council', '六司', '学身心亲财志'], ['goals', '青云', '周月学期之志'], ['focus', '观澜', '专注与锻炼'], ['agent', '题跋', '复盘与提醒']]);
+    [['today', '今朝', '今天要紧的'], ['calendar', '岁时', '日历与倒数'], ['notes', '锦囊', '随手记与笔记'], ['study', '伴读', '和知微坐一会儿'], ['items', '诸事', '全部事项'], ['time', '起居', '课表与作息'], ['council', '六司', '学身心亲财志'], ['goals', '青云', '立志与登山'], ['focus', '观澜', '专注与锻炼'], ['agent', '知己', '名帖与复盘']]);
   assert.deepEqual(app.all('.page-tabs .tab-group').map(group => [group.getAttribute('aria-label'), [...group.querySelectorAll('a')].map(a => a.dataset.tab)]),
-    [['日用', ['today', 'calendar', 'notes', 'study']], ['落笔', ['items', 'time']], ['取舍', ['council', 'goals']], ['回看', ['focus', 'agent']]]);
+    [['日常', ['today', 'calendar', 'notes', 'study']], ['安排', ['items', 'time']], ['取舍', ['council', 'goals']], ['回看', ['focus', 'agent']]]);
   assert.deepEqual(app.all('.dock > *').map(tab => tab.dataset.tab || (tab.hasAttribute('data-ink-open') && '研墨')), ['today', 'calendar', '研墨', 'notes', 'council'], 'phones keep 日历 one thumb away, 研墨 in the middle');
   for (const tab of app.all('.page-tabs a, .dock a')) assert.ok(app.find(`[data-page="${tab.dataset.tab}"]`), `${tab.dataset.tab} has a page`);
   assert.equal(app.find('[data-nav-scroll], .page-arrow, #zuohuaTab'), null, 'no folded scrolls, no page-turning arrows');
   assert.equal(app.find('#openCompanion'), null, '伴读 is a page of its own, not a button in the header');
   assert.equal(app.find('.ink-suggest'), null, '试一试 suggestion list removed from 研墨');
   assert.equal(app.find('a[href="./algorithm.html"]'), null, '计算说明 removed from navigation');
-  assert.equal(app.find('[data-page="import"], .subpage-bar'), null, '研墨 is a panel over every page, and 笔墨 no longer hangs under it');
-  assert.ok(app.find('[data-page="items"] [data-roll="work"]') && app.find('[data-page="items"] [data-roll="event"]'), '笔墨 renders double-scroll layout matching 铺纸');
+  assert.equal(app.find('[data-page="import"], .subpage-bar'), null, '研墨 is a panel over every page, and 诸事 no longer hangs under it');
+  assert.ok(app.find('[data-page="items"] [data-roll="work"]') && app.find('[data-page="items"] [data-roll="event"]'), '诸事 renders double-scroll layout matching 起居');
   assert.ok(app.find('#addPersonal') && app.find('#addTask') && app.find('#addEvent') && app.find('#addAppointment'));
   assert.equal(app.find('.aux-nav'), null, '项目介绍 left the header; the brand mark still links to the landing');
   assert.equal(app.find('.brand-lockup').getAttribute('href'), '#/');
@@ -267,14 +267,14 @@ test('rules import adds events and tasks at once, explains what is still undefin
   assert.equal(app.find('#noticeText').value, '');
   assert.equal(app.all('#eventList [data-item-id]').length, 1);
   assert.equal(app.all('#taskList [data-item-id]').length, 2);
-  // A missing estimate is optional now, so it no longer lights the 笔墨 tab.
+  // A missing estimate is optional now, so it no longer lights the 诸事 tab.
   assert.equal(app.find('#itemsCount').textContent, '');
   const last = app.calls.filter(item => item.path === '/api/v3/calendar').at(-1);
   assert.equal(last.body.snapshot.revision, stored.revision, 'calendar recomputed for the new list');
   assert.match(app.find("#taskList").textContent, /只标截止/);
 });
 
-test('笔墨 keeps tier badge metadata, opens card editors when needed, and spreads 落笔 groups', async t => {
+test('诸事 keeps tier badge metadata, opens card editors when needed, and spreads 落笔 groups', async t => {
   const app = await imported(t);
   assert.equal(app.find('#eventCount').textContent, '1');
   assert.equal(app.find('#deadlineCount').textContent, '2');
@@ -308,7 +308,7 @@ test('笔墨 keeps tier badge metadata, opens card editors when needed, and spre
   assert.equal(app.find(`#item-${first.id}`).querySelector('.item-edit').open, true, 'an editor the user opened stays open');
 });
 
-test('落笔 spreads one group into strips on 笔墨 and clicking a block on 日历 jumps into its roll & group', async t => {
+test('落笔 spreads one group into strips on 诸事 and clicking a block on 日历 jumps into its roll & group', async t => {
   const app = await imported(t);
   const routes = [];
   app.window.SixuRouter = { go: r => routes.push(r) };
@@ -877,7 +877,7 @@ test('pasting an image recognises it; pasting text behaves normally', async t =>
   assert.equal(app.find('#noticeText').value, '粘贴的通知');
 });
 
-test('铺纸 and 笔墨 show two rolled cards; one unrolls at a time and 返回 rolls it up', async t => {
+test('起居 and 诸事 show two rolled cards; one unrolls at a time and 返回 rolls it up', async t => {
   const app = await boot(t);
   const group = app.find('[data-roll="routine"]').closest('[data-rolls]');
   assert.match(app.find('#rollSummary-routine').textContent, /没有底色也能算/);
@@ -1109,7 +1109,7 @@ test('专注时段 follow-up: "常在下午专注" answers the weekend question 
   assert.equal(app.stored()?.tasks?.length ?? 0, 0, 'no task named 常在下午专注');
   const focus = JSON.parse(app.data.get('sixu.focus.v1'));
   assert.deepEqual(focus.windows.map(w => [w.id, w.start, w.end]), [['w-weekend', '14:00', '18:00']]);
-  assert.match(app.find('#inkThread').textContent, /先按下午 14:00–18:00 记下，可以在铺纸/);
+  assert.match(app.find('#inkThread').textContent, /先按下午 14:00–18:00 记下，可以在「起居 · 留白」里微调/);
   await say('我需要在周末的全天专注');
   assert.deepEqual(JSON.parse(app.data.get('sixu.focus.v1')).windows.map(w => [w.id, w.start, w.end]), [['w-weekend', '09:00', '22:00']]);
 });
@@ -1505,7 +1505,7 @@ test('伴读 is its own page: the rail stays in reach, 收起 goes back where yo
   assert.doesNotMatch(app.find('#focusView .gw-days').textContent, /练/);
 });
 
-test('题跋 is 省 (校准 · 消息 · 记得 · 巡检) while 量力 — goal check, rival commitment and adoption — lives on 青云 (.112)', async t => {
+test('知己 is 省 (校准 · 消息 · 记得 · 巡检) while 量力 — goal check, rival commitment and adoption — lives on 青云 (.112)', async t => {
   const app = await boot(t);
   // Top header keeps login pill, while export/clear sit under #settingsPanel
   assert.ok(app.find('#headerAccount #hdrAccountBtn'));
@@ -1518,9 +1518,9 @@ test('题跋 is 省 (校准 · 消息 · 记得 · 巡检) while 量力 — goal
 
   app.click('[data-tab="agent"]');
   await settle(60);
-  assert.match(app.find('#siceView .sc-eyebrow').textContent, /题跋 · 复盘与提醒/);
+  assert.match(app.find('#siceView .sc-eyebrow').textContent, /知己 · 复盘与提醒/);
   assert.ok(app.find('#siceView .sc-cal'), '校准 leads the page');
-  assert.equal(app.find('#siceView [data-sice-goal-form]'), null, '拆志向 no longer on 题跋');
+  assert.equal(app.find('#siceView [data-sice-goal-form]'), null, '拆志向 no longer on 知己');
   assert.equal(app.find('#siceView .sc-brief'), null, 'no duplicate stats strip');
 
   // Memory: save profile and add one fact
@@ -1546,23 +1546,34 @@ test('题跋 is 省 (校准 · 消息 · 记得 · 巡检) while 量力 — goal
 
   // 量力 on 青云: check a goal against a rival commitment, then adopt it
   await visit(app, 'goals');
-  const planForm = app.find('#goalsView [data-yun-plan-form]');
-  assert.ok(planForm, '量力 sits on 青云');
-  planForm.querySelector('input[name="goal_title"]').value = '完成传播模型实验';
+  const goalForm = app.find('#goalsView [data-pk-new]');
+  goalForm.querySelector('input[name="title"]').value = '完成传播模型实验'; goalForm.querySelector('[value="week"]').checked = true;
+  goalForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle(60);
+  assert.equal(app.all('#goalsView .pk[data-pk]').length, 1, 'a goal raises a peak');
+  assert.equal(app.find('#goalsView .pk-detail h3').textContent, '完成传播模型实验', 'and is opened at once');
+  const planForm = app.find('#goalsView [data-pk-plan]');
+  assert.ok(planForm, '量力 sits inside the goal');
   planForm.querySelector('input[name="weekly_hours_hint"]').value = '5';
   planForm.querySelector('input[name="compare_title"]').value = '参加学院智能体竞赛';
   planForm.querySelector('input[name="compare_hours"]').value = '6';
   planForm.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
   await settle(120);
-  assert.match(app.find('#goalsView .yun-plan .sc-verdict-box').textContent, /完成传播模型实验/);
-  assert.equal(app.all('#goalsView .yun-plan .sc-sim-card').length, 2, 'goal and rival side by side');
-  app.click('#goalsView [data-yun-plan-adopt]');
+  assert.match(app.find('#goalsView .sc-verdict-box').textContent, /列出要做的几件|想清楚做到什么样算成|做一套摸摸底|列出提纲/);
+  assert.equal(app.all('#goalsView .sc-sim-card').length, 2, 'goal and rival side by side');
+  app.click('#goalsView [data-pk-adopt="calendar"]');
   await settle(80);
-  const stored = app.stored();
-  assert.ok(stored.tasks.length >= 4, 'adopted milestones become personal tasks');
-  const savedXieyi = JSON.parse(app.window.localStorage.getItem('sixu.xieyi.v1'));
-  assert.ok(savedXieyi.goals.some(g => g.title === '完成传播模型实验'), 'goal landed in 青云');
-  assert.equal(app.find('#goalsView .yun-plan .sc-verdict-box'), null, 'verdict clears once adopted');
+  const xieyi = () => JSON.parse(app.window.localStorage.getItem('sixu.xieyi.v1')); const goal = () => xieyi().goals.find(g => g.title === '完成传播模型实验');
+  assert.equal(goal().steps.length, 4); assert.equal(goal().hours, 5);
+  const placed = app.stored().tasks.filter(task => goal().steps.some(step => step.taskId === task.id));
+  assert.equal(placed.length, 4, 'adopted steps become personal tasks');
+  assert.equal(app.find('#goalsView .sc-verdict-box'), null, 'verdict clears once adopted');
+  // 走一步：步骤与日历里那件事是同一件，两头一起算完成
+  app.click('#goalsView .pk-steps li:first-child .pk-tick'); await settle(60);
+  assert.equal(app.stored().tasks.find(task => task.id === goal().steps[0].taskId).status, 'completed');
+  assert.match(app.find('#goalsView .pk-detail header').textContent, /走了 1 步，共 4 步/);
+  app.click('#goalsView [data-pk-done]'); await settle(60);
+  assert.equal(goal().done, true); assert.ok(app.find('#goalsView .pk.is-done .pk-slip i'), 'the summit is sealed');
 });
 
 // A fake 司序 cloud: one workspace per user with a revision counter, the same 409 rule as auth.py.
@@ -1610,7 +1621,7 @@ test('signing in is its own page: 注册 clicked three times sends one request, 
   const went = await signIn(app, { mode: 'register', clicks: 3 });
   assert.equal(cloud.registers, 1, 'one register request however often it is clicked');
   assert.match(app.find('#hdrAccountBtn').textContent, /阿墨/);
-  assert.deepEqual(went, ['enter', 'notes'], '从拾遗来，回拾遗去');
+  assert.deepEqual(went, ['enter', 'notes'], '从锦囊来，回锦囊去');
   assert.equal(app.find('#enter .en-slip'), null, 'the form is gone, password and all');
   assert.equal(app.find('.hero-login').hidden, true, 'the landing stops asking you to sign in');
 });
@@ -1667,7 +1678,7 @@ test('after clearing browser data, signing in brings the whole workspace back fr
   assert.ok(JSON.parse(app.data.get('sixu.xieyi.v1')).goals.some(g => g.title === '交完大创中期'));
 });
 
-test('提醒 on 题跋: the calendar subscription and phone push work with the page closed; signed-in users stop seeing the export nudge (.114)', async t => {
+test('提醒 on 知己: the calendar subscription and phone push work with the page closed; signed-in users stop seeing the export nudge (.114)', async t => {
   const { cloud, routes } = fakeCloud();
   const app = await boot(t, { routes });
   app.click('[data-tab="agent"]');
@@ -1702,7 +1713,7 @@ test('收 · 待收: an opportunity the backend caught shows in 研墨, and 收�
     { id: 'inb-2', kind: 'deadline_alert', title: '48小时内截止：实验报告', summary: '截止时间 12月01日 23:59', status: 'unread', created_at: '2026-11-30', payload: {} }];
   const app = await boot(t, { initial: { 'sixu.sice.local.v1': JSON.stringify({ serverRevision: 0, inbox, subscriptions: [], report: null }) } });
   assert.equal(app.find('#catchCount').textContent, '1', '研墨 carries the caught-opportunity count');
-  assert.equal(app.find('#agentInboxCount').textContent, '1', '题跋 keeps only the deadline alert');
+  assert.equal(app.find('#agentInboxCount').textContent, '1', '知己 keeps only the deadline alert');
   assert.equal(app.find('#railCatchBlock').hidden, false);
   assert.match(app.find('#railCatch').textContent, /具身智能挑战赛/);
   app.click('#railCatch [data-catch-take="inb-1"]');
@@ -1719,7 +1730,7 @@ test('收 · 待收: an opportunity the backend caught shows in 研墨, and 收�
   assert.doesNotMatch(app.find('#siceView').textContent, /具身智能挑战赛/);
 });
 
-test('the demo line closes the loop: two 观澜 logs linked to estimated 写作 tasks turn into a ×1.42 bias on 题跋 · 复盘与提醒 (.115)', async t => {
+test('the demo line closes the loop: two 观澜 logs linked to estimated 写作 tasks turn into a ×1.42 bias on 知己 · 复盘与提醒 (.115)', async t => {
   let snap = createTimeSnapshot({ referenceTime: '2026-11-30T09:00:00+08:00' });
   snap = addPersonalTask(snap, { title: '实验报告', day: '2026-11-30', slot: 'chen', estimate_minutes: 60 });
   snap = addPersonalTask(snap, { title: '读书心得', day: '2026-11-30', slot: 'bu', estimate_minutes: 30 });
@@ -1770,24 +1781,24 @@ test('研墨 default mode: a goal sentence lands in 青云 and a 记一下 lands
   await settle(120);
   const xieyi = JSON.parse(app.data.get('sixu.xieyi.v1'));
   assert.ok(xieyi.goals.some(g => g.title === '过六级' && g.horizon === 'term'), 'a 学期志 cloud');
-  assert.match(app.find('#inkThread').textContent, /已立一朵云/);
+  assert.match(app.find('#inkThread').textContent, /立下一个志向/);
   assert.equal((app.stored()?.tasks || []).some(task => /六级/.test(task.title)), false, 'no 截止之事 without a deadline');
   app.find('#noticeText').value = '记一下买牙膏';
   app.submit('#noticeForm');
   await settle(120);
   const todo = app.stored().tasks.find(task => task.title === '买牙膏');
   assert.ok(todo, 'saved as a task');
-  assert.ok(todo.earliest_start_at && todo.deadline_at, 'routed to 当日事 today rather than 拾遗');
+  assert.ok(todo.earliest_start_at && todo.deadline_at, 'routed to 当日事 today rather than 锦囊');
   assert.equal(todo.estimate_minutes, null);
   assert.match(app.find('#inkThread').textContent, /已记进当日事/);
-  assert.match(app.find('#todoList').textContent, /买牙膏/, 'dated today as 点墨待办, shown in 当日事 / 笔墨');
+  assert.match(app.find('#todoList').textContent, /买牙膏/, 'dated today as 点墨待办, shown in 当日事 / 诸事');
   assert.equal(app.find(`#personalList #item-${todo.id}`), null, 'not a 落笔 card');
 });
 
-test('拾遗 is a page of its own: jot a line, then 加截止 → 日历, 开始做 → 当日事, 定目标 → 青云 (.122)', async t => {
+test('锦囊 is a page of its own: jot a line, then 加截止 → 日历, 开始做 → 当日事, 定目标 → 青云 (.122)', async t => {
   const app = await boot(t);
   await visit(app, 'notes');
-  assert.equal(app.find('#notesView h2').textContent, '拾遗');
+  assert.equal(app.find('#notesView h2').textContent, '锦囊');
   const jot = async (title, detail = '') => {
     const form = app.find('#notesView [data-wy-add]');
     form.querySelector('input[name="title"]').value = title;
@@ -1800,7 +1811,7 @@ test('拾遗 is a page of its own: jot a line, then 加截止 → 日历, 开始
   await jot('想学 CS231n');
   await jot('高数第三章易错点', '泰勒展开记得写余项');
   const wishes = () => JSON.parse(app.data.get('sixu.xieyi.v1')).wishes;
-  assert.deepEqual(wishes().map(w => w.kind), ['homework', 'contest', 'course', 'note'], 'sorted by itself');
+  assert.deepEqual(wishes().map(w => w.kind), ['todo', 'want', 'want', 'note'], 'sorted by itself');
   const id = title => wishes().find(w => w.title === title).id;
 
   app.click(`[data-wy-pick="${id('电路实验报告还没交')}"]`);
@@ -1839,7 +1850,7 @@ test('拾遗 is a page of its own: jot a line, then 加截止 → 日历, 开始
   app.find('#noticeText').value = '记一下复习高数第三章';
   app.submit('#noticeForm');
   await settle(120);
-  assert.match(app.find('#inkThread').textContent, /拾遗里有相关的[\s\S]*高数第三章易错点/);
+  assert.match(app.find('#inkThread').textContent, /锦囊里有相关的[\s\S]*高数第三章易错点/);
 });
 
 /** 鼠标按住一件、挪到一处、松手。jsdom 没有排版，落点与列高由这里给定。 */
@@ -1853,7 +1864,7 @@ async function dragTo(app, source, target, { y = 0, rect = null } = {}) {
   await settle(100);
 }
 
-test('拖一条拾遗：放到当日栏定哪天，放到时间轴定几点，拖回案头又是原来那一条，从不留下两份', async t => {
+test('拖一条锦囊：放到当日栏定哪天，放到时间轴定几点，拖回案头又是原来那一条，从不留下两份', async t => {
   const app = await boot(t);
   await visit(app, 'notes');
   const form = app.find('#notesView [data-wy-add]');
@@ -1913,7 +1924,7 @@ async function dragKeepsDeadline(t, from) {
 test('自己记的、有截止的事，拖动只挪开始：截止一分不动，拖过截止会被拦下，也丢不回案头', t => dragKeepsDeadline(t, '自己记的'));
 test('通知里来的事也能拖，同样只挪开始', t => dragKeepsDeadline(t, '通知里来的'));
 
-test('研墨不写拾遗：待办直入当日事，而已有待定事项可在拾遗排哪天进当日事', async t => {
+test('研墨不写锦囊：待办直入当日事，而已有待定事项可在锦囊排哪天进当日事', async t => {
   const seeded = addPersonalTask(createTimeSnapshot({ referenceTime: new Date().toISOString() }), { title: '整理书架' });
   const app = await boot(t, { initial: { [TIME_STORAGE_KEY]: serializeTimeSnapshot(seeded) } });
   app.window.location.hash = '#/import';
@@ -1923,14 +1934,14 @@ test('研墨不写拾遗：待办直入当日事，而已有待定事项可在�
   await settle(120);
   const tooth = () => app.stored().tasks.find(item => item.title.includes('牙膏'));
   const shelf = () => app.stored().tasks.find(item => item.title.includes('整理书架'));
-  assert.ok(tooth()?.earliest_start_at, '研墨的待办直接定在今日当日事，不写拾遗');
+  assert.ok(tooth()?.earliest_start_at, '研墨的待办直接定在今日当日事，不写锦囊');
   assert.ok(JSON.parse(app.data.get('sixu.xieyi.v1')).slots[tooth().id], '研墨待办已入四时手札槽位');
-  assert.equal((JSON.parse(app.data.get('sixu.xieyi.v1')).wishes || []).length, 0, '研墨不写入拾遗');
+  assert.equal((JSON.parse(app.data.get('sixu.xieyi.v1')).wishes || []).length, 0, '研墨不写入锦囊');
 
   await visit(app, 'calendar');
   assert.match(app.find('#calendarView .cal-side-btn[data-cal-desk]').textContent, /案头1/, '日历旁也看得见还有一件没定哪天');
   await visit(app, 'notes');
-  assert.ok(app.find(`#notesView [data-wy-task-card="${shelf().id}"]`), 'the undated 待办 sits in 拾遗');
+  assert.ok(app.find(`#notesView [data-wy-task-card="${shelf().id}"]`), 'the undated 待办 sits in 锦囊');
   app.click(`[data-wy-pick="${shelf().id}"]`);
   await settle(40);
   app.click(`[data-wy-open="${shelf().id}:start"]`);
@@ -1941,10 +1952,10 @@ test('研墨不写拾遗：待办直入当日事，而已有待定事项可在�
   await settle(80);
   assert.ok(shelf().earliest_start_at, 'it now has a day');
   assert.equal(JSON.parse(app.data.get('sixu.xieyi.v1')).slots[shelf().id], 'mu');
-  assert.equal(app.find(`#notesView [data-wy-task-card="${shelf().id}"]`), null, 'and left 拾遗');
+  assert.equal(app.find(`#notesView [data-wy-task-card="${shelf().id}"]`), null, 'and left 锦囊');
 });
 
-test('题跋 surfaces dropped in-app loose threads for 1-click defer/complete and toggles Quiet Path & graduated trust (.129)', async t => {
+test('知己 surfaces dropped in-app loose threads for 1-click defer/complete and toggles Quiet Path & graduated trust (.129)', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-09T14:00:00+08:00') });
   const pastYmd = new Date(Date.now() + 8 * 3600000 - 2 * 86400000).toISOString().slice(0, 10);
   const app = await boot(t, {
@@ -1998,14 +2009,14 @@ test('月历 reads the list on this device: every day of the month, 案头 turns
   assert.equal(app.find('[data-cal-mode="week"]').getAttribute('aria-pressed'), 'true');
 });
 
-test('笔墨 keeps 拾遗 out: 研墨 记一下 goes to 当日事; legacy undated 待办 stays in 拾遗 and an old week\'s goal is gone (.141)', async t => {
+test('诸事 keeps 锦囊 out: 研墨 记一下 goes to 当日事; legacy undated 待办 stays in 锦囊 and an old week\'s goal is gone (.141)', async t => {
   const app = await boot(t);
   app.window.location.hash = '#/import';
   await settle(60);
   app.find('#noticeText').value = '记一下买牙膏';
   app.submit('#noticeForm');
   await settle(120);
-  // Also add a legacy dateless personal task to verify 拾遗 vs 笔墨 isolation
+  // Also add a legacy dateless personal task to verify 锦囊 vs 诸事 isolation
   const old = { id: 'g-old', horizon: 'week', periodKey: '2025-W01', title: '旧的周志', done: false };
   const snap = app.stored();
   snap.tasks.push({ id: 't-legacy-undated', title: '想去植物园', deadline_at: null, estimate_minutes: null, splittable: true, min_block_minutes: null, earliest_start_at: null, priority: null, status: 'active', location: null, materials: [], source_id: null, evidence: [], notes: ['个人任务'] });
@@ -2017,14 +2028,14 @@ test('笔墨 keeps 拾遗 out: 研墨 记一下 goes to 当日事; legacy undate
   app.window.dispatchEvent(new app.window.StorageEvent('storage', { key: 'sixu.xieyi.v1' }));
   await settle(60);
   assert.match(app.find('#todoList').textContent, /买牙膏/, '研墨 todo lands in 当日事 (dated today)');
-  assert.doesNotMatch(app.find('#todoList').textContent, /想去植物园/, 'legacy undated task stays in 拾遗');
+  assert.doesNotMatch(app.find('#todoList').textContent, /想去植物园/, 'legacy undated task stays in 锦囊');
   assert.doesNotMatch(app.find('#goalList').textContent, /旧的周志/, 'a past week is not this week');
-  assert.equal(app.find('#itemsCount').textContent, '', 'dateless 拾遗 item does not light 笔墨 待书 badge');
+  assert.equal(app.find('#itemsCount').textContent, '', 'dateless 锦囊 item does not light 诸事 待书 badge');
   assert.match(app.find('#rollSummary-event').textContent, /1 件待办 · 0 个目标/, '点墨 cover matches current-period counts');
   assert.equal(app.find('#addEvent').textContent, '添加突发');
 });
 
-test('伴读 lists 今天 / 有截止的 / 拾遗 on the desk with zero duplicates, and ticking one there finishes the task', async t => {
+test('伴读 lists 今天 / 有截止的 / 锦囊 on the desk with zero duplicates, and ticking one there finishes the task', async t => {
   let snap = createTimeSnapshot({ referenceTime: '2026-11-30T09:00:00+08:00' });
   snap = addPersonalTask(snap, { title: '健身', day: '2026-12-01', slot: 'mu', estimate_minutes: null });
   snap = addPersonalTask(snap, { title: '学习信号与系统', day: '2026-12-02', slot: 'chen', estimate_minutes: 90 });
@@ -2033,7 +2044,7 @@ test('伴读 lists 今天 / 有截止的 / 拾遗 on the desk with zero duplicat
   await visit(app, 'study');
   app.click('[data-sm="drawer"][data-id="desk"]');
   const groups = Object.fromEntries([...app.find('#smDrawer').querySelectorAll('section')].map(group => [group.querySelector('h3').textContent, [...group.querySelectorAll('.sm-pick span')].map(node => node.textContent)]));
-  assert.deepEqual(groups['拾遗'], ['去买胶卷']);
+  assert.deepEqual(groups['锦囊'], ['去买胶卷']);
   const shown = Object.values(groups).flat();
   assert.equal(new Set(shown).size, shown.length, 'no task is listed twice');
   app.click('#smDrawer section:last-of-type .sm-tick');
@@ -2077,7 +2088,7 @@ test('a click on 留白 in 日历 opens 落笔 at that time; an 约定 written t
   assert.ok(due.deadline_at && !due.earliest_start_at, '截止 is a moment');
 });
 
-test('赏画与日历同源：截止的金星、专注的暖光一样；无多余「去题跋调整」，作息选填默认隐藏', async t => {
+test('赏画与日历同源：截止的金星、专注的暖光一样；无多余「去知己调整」，作息选填默认隐藏', async t => {
   const hiddenSnap = addTask(createTimeSnapshot({ referenceTime: new Date().toISOString() }), {
     title: '轻待办隐星',
     layer: 'personal',
@@ -2087,7 +2098,7 @@ test('赏画与日历同源：截止的金星、专注的暖光一样；无多�
   // By default without saving focus/constraints, 研墨 hides the rhythm bar.
   assert.equal(app.find('#inkRhythmBar').hidden, true);
 
-  // Set custom focus window + constraint on 题跋 -> appears in 研墨 & 日历 without 去题跋调整 links.
+  // Set custom focus window + constraint on 知己 -> appears in 研墨 & 日历 without 去知己调整 links.
   app.click('[data-tab="agent"]');
   await settle(60);
   const form = app.find('[data-sice-rhythm-form]');
@@ -2096,7 +2107,7 @@ test('赏画与日历同源：截止的金星、专注的暖光一样；无多�
   form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
   await settle(80);
   assert.equal(app.find('#inkRhythmBar').hidden, false);
-  assert.doesNotMatch(app.find('#inkRhythmBar').textContent, /去题跋调整/);
+  assert.doesNotMatch(app.find('#inkRhythmBar').textContent, /去知己调整/);
 
   await visit(app, 'calendar');
   const lines = app.all('#calendarView .cal-deadline').filter(line => /截止/.test(line.title)).length;
@@ -2107,15 +2118,15 @@ test('赏画与日历同源：截止的金星、专注的暖光一样；无多�
   assert.ok((art.match(/class="ss-glow"/g) || []).length > 0, '标过专注时段的日子，峰顶有暖光');
   app.window.document.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   assert.equal(app.find('#paintStage'), null, 'Esc 合上');
-  assert.doesNotMatch(app.find('#calendarView .cal-rhythm-strip').textContent, /去题跋调整/);
+  assert.doesNotMatch(app.find('#calendarView .cal-rhythm-strip').textContent, /去知己调整/);
 
-  // Clearing rhythm memory resets focus windows and constraints, hides glow/haze — but leaves 铺纸's daily_window (留白) alone (.145).
+  // Clearing rhythm memory resets focus windows and constraints, hides glow/haze — but leaves 起居's daily_window (留白) alone (.145).
   app.click('[data-tab="agent"]');
   await settle(60);
   const windowBefore = JSON.stringify(app.stored().daily_window);
   app.click('[data-sice-rhythm-clear]');
   await settle(80);
-  assert.equal(JSON.stringify(app.stored().daily_window), windowBefore, '铺纸作息范围不受「清空作息记忆」影响');
+  assert.equal(JSON.stringify(app.stored().daily_window), windowBefore, '起居作息范围不受「清空作息记忆」影响');
   const clearedFocus = JSON.parse(app.data.get('sixu.focus.v1'));
   assert.deepEqual(clearedFocus.windows, []);
   assert.deepEqual(clearedFocus.lowWindows || [], []);
@@ -2130,7 +2141,7 @@ test('赏画与日历同源：截止的金星、专注的暖光一样；无多�
   assert.equal((cleanCover.match(/class="ss-haze"/g) || []).length, 0);
 });
 
-test('a bedtime sentence in 研墨 only proposes the 铺纸 change; 写进铺纸 applies it, and 12 点睡 never cuts 留白 to the morning (.145)', async t => {
+test('a bedtime sentence in 研墨 only proposes the 起居 change; 写进起居 applies it, and 12 点睡 never cuts 留白 to the morning (.145)', async t => {
   const app = await boot(t);
   app.window.location.hash = '#/import';
   await settle(60);

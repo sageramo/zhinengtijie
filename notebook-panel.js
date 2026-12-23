@@ -1,6 +1,6 @@
 /**
  * 草堂笔记的控制器（第三阶段）：接住点击与输入，调 notebook-core / notebook-store，再更新画面的那一小块。
- * 界面住在自己的宿主节点里，拾遗页整块重画时不会碰到它，所以光标、选区和输入法都不会被打断。
+ * 界面住在自己的宿主节点里，锦囊页整块重画时不会碰到它，所以光标、选区和输入法都不会被打断。
  * 这里没有网络。唯一离开笔记分区的，是用户选中、预览并确认的那一行，经 deps.tasks（既有个人任务入口）成为普通任务。
  *
  * 每个账号分区对应一个 session 对象：换账号就换一个 session，旧 session 迟到的结果只会落在它自己身上。
@@ -182,6 +182,17 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
     if (draft?.base.focusLogId === logId) { ui.pane = 'note'; paintAll(); return; }
     if (!await leave() || !active(s)) return;
     show(blank({ focusLogId: logId, taskId }));
+  }
+
+  /** 锦囊里记着的一条，写成一篇笔记：先存下，再接着写。返回有没有存成。 */
+  async function fromJot({ title, markdown = '' }) {
+    sync();
+    const s = session;
+    if (!s.loaded) await load(s);
+    if (!active(s) || !await leave() || !active(s)) return false;
+    show(blank({ title, markdown }));
+    s.draft.dirty = true;
+    return Boolean(await save(s));
   }
 
   // ---- 笔记里的一行 → 日程 ----
@@ -823,6 +834,7 @@ export function createNotebookPanel({ host, scope, tasks, slots, courses, logOf,
   return {
     sync,
     fromFocus,
+    fromJot,
     take,
     /** 进入或离开笔记视图。 */
     show(on) {

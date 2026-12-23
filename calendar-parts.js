@@ -1,7 +1,7 @@
 /**
  * 日历的部件（v4.1）：七天列头上的活山水、每天顶上的「当日事」、案头、月历，以及今日页上的「这七天」。
  *
- * 从前手札、拾遗、志向各占一幅画卷，看日历要先挑画、再展开。现在按“有没有日子”来住：
+ * 从前手札、锦囊、志向各占一幅画卷，看日历要先挑画、再展开。现在按“有没有日子”来住：
  * 定了几点的在时间轴上；定了哪天的在当天顶上；还没定的在案头，拖到哪天就定在哪天；志向按周、月挂在案头。
  * 纯标记，不碰状态；同样的数据永远画出同样的山。
  */
@@ -21,10 +21,15 @@ const monthOf = ms => new Date(ms + OFFSET).getUTCMonth() + 1;
 const clock = ms => new Date(ms + OFFSET).toISOString().slice(11, 16);
 const hoursText = hours => (hours >= 10 ? String(Math.round(hours)) : String(Number(hours.toFixed(1))));
 
+/** 自己记的日子（倒数日）写在列头和月历上，比农历日更要紧。由 agent.js 接上，这里不碰存储。 */
+let marksOn = () => [];
+export const setDayMarks = find => { marksOn = find || (() => []); };
 /** 列头与月历格子里的那个小字：过节写节名，交节的日子写节气，初一写月份，其余写农历日。放假、调休的日子再带一个「休」或「班」。 */
 export function dayWord(day) {
   const { off = '', about = '' } = publicHoliday(day) || {};
   const term = solarTerm(day);
+  const mark = marksOn(day).map(item => item.title).join('、');
+  if (mark) return { text: esc(mark.length > 6 ? `${mark.slice(0, 5)}…` : mark), strong: true, mark: true, off, about: esc(off ? `${mark}；${about}` : mark) };
   const name = festivalName(day) || (term.isToday ? term.name : '');
   if (name) return { text: name, strong: true, off, about };
   const lunar = lunarDate(day);
@@ -176,7 +181,7 @@ export function deskMarkup({ xieyi, start, horizon = 'week', loose = [], openId 
     <section class="dk-part" aria-label="${name.name}"><header><h4>${name.name}${goals.length ? `<small>${done} / ${goals.length}</small>` : ''}</h4><a href="#/goals">青云</a></header>
       ${goalRows ? `<ul>${goalRows}</ul>` : `<p class="dk-empty">还没立${name.name}。一两条就够，议事时会替它留时间。</p>`}
       <form class="dk-add" data-xy-goal-form><input type="hidden" name="horizon" value="${horizon}"><input type="hidden" name="periodKey" value="${esc(key)}"><input name="title" type="text" maxlength="80" autocomplete="off" placeholder="＋ 立一条${name.name}" aria-label="立一条${name.name}"></form></section>
-    <section class="dk-part" aria-label="还没定哪天"><header><h4>还没定哪天${loose.length ? `<small>${loose.length}</small>` : ''}</h4><a href="#/notes">拾遗</a></header>
+    <section class="dk-part" aria-label="还没定哪天"><header><h4>还没定哪天${loose.length ? `<small>${loose.length}</small>` : ''}</h4><a href="#/notes">锦囊</a></header>
       <form class="dk-add" data-dk-add><input name="title" type="text" maxlength="120" autocomplete="off" placeholder="＋ 先记下，日子以后再说" aria-label="先记下，日子以后再说"></form>
       ${rows ? `<p class="dk-hint">拖到哪天，就定在哪天。</p><ul>${rows}</ul>` : '<p class="dk-empty">没有悬着的事。</p>'}</section>`;
 }

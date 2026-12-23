@@ -35,7 +35,7 @@ for (const base of ['http://127.0.0.1:8873/', 'https://sageramo.github.io/campus
         }
       };
       inspect(entry.split('?')[0]);
-      assert.deepEqual([...visited].sort(), ['./about-view.js', './academic-import.js', './academic-panel.js', './academic-progress.js', './academic-store.js', './academic-view.js', './agenda.js', './agent.js', './almanac.js', './bell-toggle.js', './calendar-drag.js', './calendar-parts.js', './calendar-refresh.js', './calendar.js', './chat-actions.js', './cloud-merge.js', './companion.js', './council-view.js', './council.js', './date-picker.js', './day-plan.js', './day-voice.js', './enter-view.js', './estimate-memory.js', './exams.js', './focus.js', './governance.js', './ink-fluid.js', './ink-input.js', './ink-panel.js', './item-meta.js', './jw-timetable.js', './lake.js', './life-core.js', './life-panel.js', './life-parse.js', './life-scene.js', './life-state.js', './life-sync.js', './notebook-core.js', './notebook-panel.js', './notebook-store.js', './notebook-view.js', './notice-extraction.js', './papers.js', './portal-tasks.js', './reminders.js', './screenshot-ocr.js', './service-client.js', './shanshui.js', './sice-agent.js', './sky.js', './snapshot-store.js', './study-core.js', './study-mate.js', './study-sound.js', './task-state.js', './time-state.js', './today-view.js', './vault-import.js', './vault.js', './wendao.js', './workspace-sync.js', './woyou.js', './xieyi-scroll.js']);
+      assert.deepEqual([...visited].sort(), ['./about-view.js', './academic-import.js', './academic-panel.js', './academic-progress.js', './academic-store.js', './academic-view.js', './agenda.js', './agent.js', './almanac.js', './bell-toggle.js', './calendar-drag.js', './calendar-parts.js', './calendar-refresh.js', './calendar.js', './card.js', './chat-actions.js', './cloud-merge.js', './companion.js', './council-view.js', './council.js', './date-picker.js', './day-plan.js', './day-voice.js', './days.js', './enter-view.js', './estimate-memory.js', './exams.js', './focus.js', './governance.js', './ink-fluid.js', './ink-input.js', './ink-panel.js', './item-meta.js', './jw-timetable.js', './lake.js', './life-core.js', './life-panel.js', './life-parse.js', './life-scene.js', './life-state.js', './life-sync.js', './notebook-core.js', './notebook-panel.js', './notebook-store.js', './notebook-view.js', './notice-extraction.js', './papers.js', './peaks.js', './portal-tasks.js', './reminders.js', './screenshot-ocr.js', './service-client.js', './shanshui.js', './sice-agent.js', './sky.js', './snapshot-store.js', './study-core.js', './study-mate.js', './study-sound.js', './task-state.js', './time-state.js', './today-view.js', './vault-import.js', './vault.js', './wendao.js', './workspace-sync.js', './woyou.js', './xieyi-scroll.js']);
     } finally { dom.window.close(); }
   });
 }
@@ -61,8 +61,8 @@ test('landing separates the title settle from the words, and the start button is
   assert.match(css, /var\(--settle, var\(--words\)\)/);
 });
 
-// P3 屏宽：题跋在 390 宽时曾横向溢出 36px（网格列下限是 auto）、黄金时段勾选框被全局 input 规则撑成 42px 方块。
-test('题跋 settings never force a horizontal scroll on a phone and keep checkboxes small', () => {
+// P3 屏宽：知己在 390 宽时曾横向溢出 36px（网格列下限是 auto）、黄金时段勾选框被全局 input 规则撑成 42px 方块。
+test('知己 settings never force a horizontal scroll on a phone and keep checkboxes small', () => {
   const css = readFileSync(new URL('../agent.css', import.meta.url), 'utf8');
   assert.match(css, /\.sc-main \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(css, /\.sc-side \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);

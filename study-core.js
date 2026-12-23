@@ -129,7 +129,7 @@ export function lineFor(cue, { title = '', hour = 12, today = 0, next = null, mi
     back: ['歇够了？那我磨墨了。', it ? `接着${it}？` : '下一段，慢慢来。'],
     done: [`今天这一坐圆满了，一共 ${spoken(today)}。`, '收笔吧。抄了一句给你，压在砚台下面。', late ? '很晚了，早点睡，桌子我来收。' : '够了，去吃点东西。'],
     tick: [it ? `${it}放下了，真好。` : '又少一件。', '划掉的声音最好听。'],
-    jot: ['替你记在拾遗了，先别管它。', '收好了，等会儿再看。'],
+    jot: ['替你投进锦囊了，先别管它。', '收好了，等会儿再看。'],
   };
   return pick(lines[cue] || lines.tap, seed);
 }

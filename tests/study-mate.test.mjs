@@ -13,7 +13,7 @@ function room(t, { shared = null, at = T0, width = 1200, suggestion = { kind: 'o
   win.matchMedia = query => ({ matches: query.includes('max-width: 760px') && width <= 760 });
   const box = shared || { data: new Map(), logs: [] }; const time = { now: at }; const ticks = new Map(); let ids = 0; const said = []; const heard = []; const done = []; const jots = []; const notices = [];
   win.setInterval = (callback, ms) => { ids += 1; if (ms === 1000) ticks.set(ids, callback); return ids; }; win.clearInterval = id => ticks.delete(id);
-  let desk = [{ name: '今天', tasks: [{ id: 'a', title: '写综述', note: '90 分' }, { id: 'b', title: '洗衣服', note: '' }] }, { name: '拾遗', tasks: [] }];
+  let desk = [{ name: '今天', tasks: [{ id: 'a', title: '写综述', note: '90 分' }, { id: 'b', title: '洗衣服', note: '' }] }, { name: '锦囊', tasks: [] }];
   const sound = { supported: () => true, levels: () => ({}), set() {}, play: levels => heard.push(['play', { ...levels }]), hush: () => heard.push(['hush']), chime: times => heard.push(['chime', times]), close() {} };
   const host = {
     storage: { getItem: key => box.data.get(key) ?? null, setItem: (key, value) => box.data.set(key, String(value)) },

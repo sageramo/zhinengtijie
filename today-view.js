@@ -5,6 +5,7 @@ import { FIELDS, gist } from './wendao.js';
 import { clockOf } from './day-plan.js';
 import { FROM, TO, hourToX } from './life-scene.js';
 import { isExam } from './exams.js';
+import { daysLine } from './days.js';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const CN = '〇一二三四五六七八九';
@@ -40,10 +41,10 @@ export const todayShell = () => `
     <div id="todayBody"></div>
   </div>`;
 
-export function headMarkup({ now, lunar, term, nine, sky, skyWord, line, city, voice = null }) {
+export function headMarkup({ now, lunar, term, nine, sky, skyWord, line, city, voice = null, count = null }) {
   const sub = [lunar && `农历${lunar}`, term && (term.isToday ? '' : `${term.name}后第 ${term.since} 天`), nine].filter(Boolean).join(' · ');
   const weather = sky ? `<span class="td-temp">${Math.round(sky.now.temp)}°</span><span><b>${esc(skyWord)}</b>${sky.text ? `<small>${esc(sky.text)}</small>` : ''}</span>` : `<span><b>${city ? '天气暂时取不到' : '选个城市，画里就有天气'}</b></span>`;
-  return `<div class="td-date"><h1 id="todayTitle"><span>${term?.isToday ? `<em>${term.name}</em>` : ''}${cnDate(now)}</span><small>${weekdayText(now)}</small></h1>${sub ? `<p>${esc(sub)}</p>` : ''}${voice ? `<p class="td-voice"><i aria-hidden="true">${esc(voice.seal)}</i><span><b>${esc(voice.text)}</b>${voice.more ? `<small>${esc(voice.more)}</small>` : ''}</span></p>` : ''}<p class="td-line">${esc(line)}</p></div>
+  return `<div class="td-date"><h1 id="todayTitle"><span>${term?.isToday ? `<em>${term.name}</em>` : ''}${cnDate(now)}</span><small>${weekdayText(now)}</small></h1>${sub ? `<p>${esc(sub)}</p>` : ''}${voice ? `<p class="td-voice"><i aria-hidden="true">${esc(voice.seal)}</i><span><b>${esc(voice.text)}</b>${voice.more ? `<small>${esc(voice.more)}</small>` : ''}</span></p>` : ''}<p class="td-line">${esc(line)}</p>${count ? daysLine(count) : ''}</div>
     <button type="button" class="td-sky" data-td="city" aria-label="${city ? `${esc(city.name)}的天气，点按换城市` : '选择城市'}">${weather}${city ? `<small class="td-city">${esc(city.name)}</small>` : ''}</button>`;
 }
 
@@ -136,14 +137,8 @@ export function moneyLine(book) {
   if (book.budget === null) return book.today ? `今天花了 ${moneyText(book.today)}` : '';
   return book.allowance >= 0 ? `今天还可以花 ${moneyText(Math.floor(book.allowance))}` : `今天多花了 ${moneyText(Math.ceil(-book.allowance))}`;
 }
-/** 考期：往后三十天的考试排成一行，最近的一场最大；没有考试就整栏不出现。 */
-export function examsMarkup(exams, now) {
-  const ahead = exams.filter(exam => !exam.over && exam.daysLeft <= 30); if (!ahead.length) return '';
-  const row = exam => `<li${exam.daysLeft <= 3 ? ' class="is-near"' : ''}><b>${exam.on ? '正在考' : exam.daysLeft === 0 ? '今天' : exam.daysLeft === 1 ? '明天' : `${exam.daysLeft}<small>天</small>`}</b><span><strong>${esc(exam.name)}</strong><small>${cnDate(exam.start)} ${weekdayText(exam.start)} ${beijingClock(exam.start)}${exam.location ? ` · ${esc(exam.location)}` : ''}</small></span></li>`;
-  return `<section class="td-exams" aria-labelledby="tdExamsTitle"><header><h2 id="tdExamsTitle">考期<small>还有 ${ahead.length} 场</small></h2></header><ol>${ahead.slice(0, 4).map(row).join('')}</ol>${ahead.length > 4 ? `<details><summary>后面还有 ${ahead.length - 4} 场</summary><ol>${ahead.slice(4).map(row).join('')}</ol></details>` : ''}</section>`;
-}
 export function bodyMarkup(model) {
-  return `${model.banner || ''}${examsMarkup(model.exams || [], model.now)}${model.week || ''}<div class="td-grid"><div class="td-col">${nowMarkup(model.card, model)}${planMarkup(model)}</div><div class="td-col">${logMarkup(model)}</div></div>${officesMarkup(model.states)}${wendaoMarkup(model.wendao)}`;
+  return `${model.banner || ''}${model.week || ''}<div class="td-grid"><div class="td-col">${nowMarkup(model.card, model)}${planMarkup(model)}</div><div class="td-col">${logMarkup(model)}</div></div>${officesMarkup(model.states)}${wendaoMarkup(model.wendao)}`;
 }
 export const saidMarkup = said => (said ? `${said.entries.length ? `<p><b>记下 ${said.entries.length} 条</b>${said.entries.map(entry => `<span>${esc(entryText(entry))}</span>`).join('')}<button type="button" class="lf-link" data-td="undo-said">撤回</button></p>` : ''}${said.newcomers?.length ? `<p>${said.newcomers.map(name => `<button type="button" class="lf-quiet" data-td="befriend" data-name="${esc(name)}">以后替你惦记${esc(name)}</button>`).join('')}</p>` : ''}` : '');
 export const SAY_HINTS = ['午饭 23，和室友吃的', '明天下午三点到四点开组会', '昨晚一点睡，今早八点起', '这周还能接多少事', '跑了三公里', '给妈妈打了个电话', '心情 4 分', '看了一篇 VLA 综述，四十分钟', '打车 35'];

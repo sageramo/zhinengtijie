@@ -4,7 +4,7 @@
  * 锻炼是水上一盏河灯。指针划过也会起澜。没有 WebGL 时留下页面里的静态圈线。
  * 岸上是一幅青绿山水（assets/lake-peaks.webp，2048×512，透明底）：画没到之前只有一层淡远山，到了再从雾里浮现；取不到画，才用算出来的山顶上。水里的倒影照的也是它。
  */
-const PEAKS = { src: `./assets/lake-peaks.webp${new URL(import.meta.url).search}`, shore: 0.888, gap: 0.57, aspect: 7.2 }; // 画里水岸、山口各在几成处；宽是高的几倍
+const PEAKS = { src: './assets/lake-peaks.webp', shore: 0.888, gap: 0.57, aspect: 7.2 }; // 画里水岸、山口各在几成处；宽是高的几倍
 const FRAGMENT = `
 precision highp float;
 uniform vec2 uRes; uniform float uScale, uTime, uShore, uLine, uGrow;

@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addWish, inferWishKind, normalizeWishes, relatedWishes, relatedTurnMarkup, reorderWishes, woyouBoardMarkup } from '../woyou.js';
+import { addWish, inferWishKind, normalizeWishes, relatedWishes, relatedTurnMarkup, reorderWishes, woyouBoardMarkup, woyouSceneMarkup } from '../woyou.js';
 
-test('卧游 sorts a line into a kind by itself (灵感 before 作业, 比赛, 课程, 项目, 去处)', () => {
-  assert.equal(inferWishKind('论文灵感：用图神经网络做群体协同'), 'note');
-  assert.equal(inferWishKind('电路实验报告还没交'), 'homework');
-  assert.equal(inferWishKind('想打一次数学建模比赛'), 'contest');
-  assert.equal(inferWishKind('想学 CS231n 这门课'), 'course');
-  assert.equal(inferWishKind('做个记账小程序'), 'project');
-  assert.equal(inferWishKind('想去西湖看雪'), 'place');
-  assert.equal(inferWishKind('买一盆绿萝'), 'other');
+test('锦囊 puts a line in one of three places by what to do next, not by what it is about', () => {
+  for (const [text, bin] of [['论文灵感：用图神经网络做群体协同', 'note'], ['高数第三章易错点', 'note'], ['电路实验报告还没交', 'todo'], ['信号与系统期末复习', 'todo'], ['思想道德与法治期末复习', 'todo'],
+    ['去教务处盖章', 'todo'], ['买一盆绿萝', 'todo'], ['想打一次数学建模比赛', 'want'], ['想学 CS231n 这门课', 'want'], ['做个记账小程序', 'want'], ['寒假想去哈尔滨', 'want']]) assert.equal(inferWishKind(text), bin, text);
+});
+
+test('the seven old kinds fold into the three places, and a place picked by hand sticks', () => {
+  const kinds = normalizeWishes([['homework', '虚构作业'], ['course', '虚构课期末复习'], ['course', 'CS231n'], ['contest', '虚构大赛'], ['place', '西湖'], ['project', '虚构大赛报名材料'], ['note', '虚构摘录'], ['other', '取快递'], ['want', '虚构课期末复习']]
+    .map(([kind, title], i) => ({ id: `k${i}`, kind, title }))).map(w => w.kind);
+  assert.deepEqual(kinds, ['todo', 'todo', 'want', 'want', 'want', 'todo', 'note', 'todo', 'want']);
+  assert.equal(addWish({ wishes: [] }, { title: '虚构课期末复习', kind: 'want' }).wishes[0].kind, 'want');
 });
 
 test('related notes are pushed to the task they belong to, notes first, done ones never', () => {
@@ -22,54 +24,42 @@ test('related notes are pushed to the task they belong to, notes first, done one
   assert.ok(!hits.some(w => w.title === '想去西湖'));
   state.wishes[0].status = 'done';
   assert.ok(!relatedWishes('复习高数第三章', state.wishes).some(w => w.title === '高数第三章易错点'));
-  assert.match(relatedTurnMarkup(['复习高数'], state.wishes), /拾遗里有相关的/);
+  assert.match(relatedTurnMarkup(['复习高数'], state.wishes), /锦囊里有相关的/);
   assert.equal(relatedTurnMarkup(['交物理实验报告'], state.wishes), '');
 });
 
-test('the board offers three ways out for every open line and folds the settled ones', () => {
+test('every open line shows once: 要办 in rows with a day one click away, 记着 on slips of paper, 想做 on the rope', () => {
   const wishes = normalizeWishes([
-    { id: 'w1', title: '想打数学建模', kind: 'contest', status: 'open' },
-    { id: 'w2', title: '电路报告', kind: 'homework', status: 'scheduled', linkId: 't1' },
-    { id: 'w3', title: '想去西湖', kind: 'place', status: 'done' },
+    { id: 'w1', title: '虚构报告', kind: 'todo' }, { id: 'w2', title: '想去西湖', kind: 'want' }, { id: 'w3', title: '虚构摘录', kind: 'note', detail: '第一行' },
+    { id: 'w4', title: '电路报告', kind: 'todo', status: 'scheduled', linkId: 't1' }, { id: 'w5', title: '虚构心愿', kind: 'want', status: 'done' },
   ]);
-  const html = woyouBoardMarkup({ state: { wishes, goals: [] }, snapshot: { tasks: [{ id: 't1', title: '电路报告', status: 'active' }] }, open: 'w1:goal' });
-  assert.match(html, /data-wy-open="w1:deadline"/);
-  assert.match(html, /data-wy-open="w1:start"/);
-  assert.match(html, /data-wy-form="goal" data-wy-id="w1"/);
-  assert.match(html, /<option value="term" selected>学期志/, 'a contest defaults to a 学期志');
-  assert.match(html, /<details class="wy-done"><summary>已有去处的 2 条<\/summary>[\s\S]*data-wy-card="w3"[\s\S]*data-wy-card="w2"/, 'whatever has somewhere to be leaves the open lines');
-  assert.doesNotMatch(html, /清单 ·/, 'no 清单 chips (.136)');
-  assert.equal((html.match(/class="wy-ways"[\s\S]*?<\/div>/)[0].match(/data-wy-open=/g) || []).length, 3, 'the three ways live only in the picked line\'s window');
-  assert.doesNotMatch(woyouBoardMarkup({ state: { wishes, goals: [] } }), /wy-ways|wy-modal/, 'nothing picked, no window');
-  assert.ok(html.indexOf('data-wy-card="w1"') < html.indexOf('class="wy-done"'));
-  assert.equal((html.match(/data-wy-put="w1" data-wy-days="[01]"/g) || []).length, 2, '今天、明天 are one click away');
+  const page = woyouSceneMarkup({ state: { wishes } }) + woyouBoardMarkup({ state: { wishes }, todos: [{ id: 't9', title: '虚构待办' }] });
+  for (const id of ['w1', 'w2', 'w3', 'w4', 'w5']) assert.equal((page.match(new RegExp(`data-wy-card="${id}"`, 'g')) || []).length, 1, id);
+  assert.match(page, /data-wy-task-card="t9"/);
+  assert.equal((page.match(/data-wy-put="w1" data-wy-days="[01]"/g) || []).length, 2);
+  assert.doesNotMatch(page, /data-wy-put="w[23]"/, '不急的和不用做的，不催着定日子');
+  assert.match(page, /<details class="wy-done"><summary>已有去处的 2 条<\/summary>[\s\S]*data-wy-card="w5"[\s\S]*data-wy-card="w4"/);
+  assert.doesNotMatch(page, /wy-ways|wy-modal|<select/, '没点开就没有小窗，也没有下拉框');
+  assert.equal(woyouSceneMarkup({ state: { wishes } }), woyouSceneMarkup({ state: { wishes } }), '同样的几条，每次挂得一样');
+  assert.match(woyouSceneMarkup({ state: { wishes: [] } }), /挂在这根绳上/);
 });
 
-test('the 拾遗 painting hangs one vertical slip per line, seals the done ones, and never more than it can hold (.123)', async () => {
-  const { woyouSceneMarkup } = await import('../woyou.js');
-  const wishes = [
-    { id: 'a', title: '电路实验报告还没交', kind: 'homework', status: 'open' },
-    { id: 'b', title: '想去杭州西湖看雪', kind: 'place', status: 'goaled' },
-    { id: 'c', title: '想学 CS231n', kind: 'course', status: 'done' },
-  ];
-  const html = woyouSceneMarkup({ state: { wishes } });
-  assert.equal((html.match(/<li class="wy-slip /g) || []).length, 2, 'one already on 青云 no longer hangs here');
-  assert.doesNotMatch(html, /杭州西湖/);
-  assert.match(html, /wy-slip-text">电路实验报告还没…</, 'long titles keep to one column of eight');
-  assert.match(html, /is-done[\s\S]*?wy-slip-seal">/);
-  assert.match(html, /aria-label="拾遗：挂着 1 条还没定哪天的事，已了却 1 条"/);
-  assert.equal(woyouSceneMarkup({ state: { wishes } }), html, 'the same lines always hang the same way');
-  const many = Array.from({ length: 20 }, (_, i) => ({ id: `w${i}`, title: `心愿${i}`, kind: 'other' }));
-  assert.match(woyouSceneMarkup({ state: { wishes: many } }), /另有 6 纸/);
-  assert.match(woyouSceneMarkup({ state: { wishes: many }, max: 9 }), /另有 11 纸/);
-  assert.match(woyouSceneMarkup({ state: { wishes: [] } }), /没定哪天的事先挂在这里/);
+test('the picked line can be reworded, moved to another place, or given somewhere to be', () => {
+  const wishes = normalizeWishes([{ id: 'w1', title: '虚构<b>大赛', kind: 'want' }, { id: 'w2', title: '虚构摘录', kind: 'note' }]);
+  const html = woyouBoardMarkup({ state: { wishes }, open: 'w1:goal' });
+  assert.match(html, /data-wy-edit="w1"><input name="title"[^>]*value="虚构&lt;b&gt;大赛"/);
+  assert.match(html, /data-wy-move="w1:want" aria-pressed="true"/);
+  assert.equal((html.match(/class="wy-ways"[\s\S]*?<\/div>/)[0].match(/data-wy-open=/g) || []).length, 3);
+  assert.match(html, /data-wy-form="goal" data-wy-id="w1"[\s\S]*<option value="term" selected>本学期的/, '比赛默认立成学期志');
+  assert.match(woyouBoardMarkup({ state: { wishes }, open: 'w2' }), /data-wy-write="w2">写成一篇笔记/);
+  assert.doesNotMatch(woyouBoardMarkup({ state: { wishes }, todos: [{ id: 't1', title: '虚构待办' }], open: 't1' }), /data-wy-move|:goal"/, '清单里的待办不换处、不立志');
 });
 
 test('reorderWishes updates wishOrder and woyouBoardMarkup preserves dragged order', () => {
   const wishes = normalizeWishes([
-    { id: 'w1', title: '第一件', kind: 'homework', status: 'open' },
-    { id: 'w2', title: '第二件', kind: 'project', status: 'open' },
-    { id: 'w3', title: '第三件', kind: 'contest', status: 'open' },
+    { id: 'w1', title: '第一件', kind: 'todo', status: 'open' },
+    { id: 'w2', title: '第二件', kind: 'todo', status: 'open' },
+    { id: 'w3', title: '第三件', kind: 'todo', status: 'open' },
   ]);
   // Visual render order puts newest first (w3, w2, w1). Moving w1 onto w3 places w1 first.
   const reordered = reorderWishes({ wishes, goals: [], wishOrder: [] }, 'w1', 'w3');

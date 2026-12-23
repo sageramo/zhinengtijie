@@ -5,7 +5,7 @@
 import { applyDraft, checkDraft, groupConflicts, exportAcademic, academicTemplate, parseAcademicText, planKey, summaryText } from './academic-import.js';
 import { GUEST_SCOPE, academicScope, activePlan, activeResult, assignGroup, createAcademicStore, isEmptyAcademic, removeAttempt, removeCourse, removeGroup, removePlan, removeSubstitution, saveAttempt, saveCourse, saveGroup, savePlan } from './academic-store.js';
 import { blockedBy, buildRequest, courseStates, createAcademicProgress, fingerprint, leftOut } from './academic-progress.js';
-import { academicBoardMarkup, academicPlanMarkup, draftMarkup } from './academic-view.js';
+import { academicBoardMarkup, academicPlanMarkup, draftMarkup, PLAN_COMMAND } from './academic-view.js';
 
 export const ACADEMIC_TASK_PREFIX = 't-acad-';
 /** 核算规则有实质变化时加一：本机存着的旧结论作废，要求重新核算。 */
@@ -247,7 +247,8 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
     'export-raw': () => download('司序学业-原始内容.txt', load().raw || ''),
     template: () => download('司序学业-空白样板.json', academicTemplate()),
     'preview-text': () => preview(ui.importText),
-    'pick-file': (_, target) => target.closest('.ac-import').querySelector('[data-ac-file]').click(),
+    'pick-file': (_, target) => target.closest('.ac-panel').querySelector('[data-ac-file]').click(),
+    'copy-command': (_, target) => { void globalThis.navigator?.clipboard?.writeText(PLAN_COMMAND).then(() => { target.textContent = '复制好了'; }, () => { globalThis.getSelection?.().selectAllChildren(target.previousElementSibling); }); return false; },
     'confirm-draft': () => {
       let summary;
       if (checkDraft(ui.draft, load().state).some(item => item.level === 'error')) return render();
@@ -338,7 +339,7 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
       const plan = activePlan(load().state);
       return (plan?.courses || []).map(course => ({ planId: plan.id, version: plan.version, courseId: course.id, title: course.title }));
     },
-    /** 题跋「关于你」里查课用：方案、修读记录，和还算数的那次核算结论。 */
+    /** 知己「关于你」里查课用：方案、修读记录，和还算数的那次核算结论。 */
     overview() {
       sync();
       const { error: broken } = load();

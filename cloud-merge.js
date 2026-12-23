@@ -12,6 +12,9 @@
  * 否则没刷新的网页会拿旧截止把新的盖回去。
  */
 import { mergeItemMeta } from './item-meta.js';
+import { emptyCard } from './card.js';
+
+const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 function unionById(localList, serverList) {
   const local = Array.isArray(localList) ? localList : [];
@@ -80,6 +83,8 @@ function mergeRecord(local, server) {
       out[key] = merged;
     } else if (key === 'slots' && localValue && serverValue && typeof localValue === 'object' && typeof serverValue === 'object' && !Array.isArray(localValue)) {
       out[key] = { ...serverValue, ...localValue };
+    } else if (key === 'card' && isRecord(serverValue)) {
+      out[key] = Object.fromEntries(Object.keys({ ...serverValue, ...localValue }).map(field => [field, localValue[field] || serverValue[field] || '']));
     } else if (key === 'itemMeta') {
       out[key] = mergeItemMeta(localValue, serverValue); // 同一事项取更早的创建时间，两台设备不会互相“刷新”它
     } else if (key === 'wishOrder' && Array.isArray(localValue) && Array.isArray(serverValue)) {
@@ -119,14 +124,13 @@ export function mergeWorkspaces(local, server) {
 export function isBlankWorkspace(snapshot, xieyi) {
   const list = value => (Array.isArray(value) ? value.length : 0);
   const snapEmpty = !snapshot || (list(snapshot.tasks) + list(snapshot.sources) + list(snapshot.availability) + list(snapshot.events) + list(snapshot.routines)) === 0;
-  const xieyiEmpty = !xieyi || (list(xieyi.goals) + list(xieyi.notes) + list(xieyi.logs) + list(xieyi.wishes)) === 0;
+  const xieyiEmpty = !xieyi || (list(xieyi.goals) + list(xieyi.notes) + list(xieyi.logs) + list(xieyi.wishes) + list(xieyi.days)) === 0 && !Object.values(xieyi.card || {}).some(Boolean);
   return snapEmpty && xieyiEmpty;
 }
 
 // ---- 三方对照 --------------------------------------------------------------------------------------------------
 const STAMPS = new Set(['created_at', 'updated_at', 'first_seen_at']); // 后端存的时候会补上，不算改动
 const OWN = new Set(['mode', 'goalTab', 'version', 'schema_version', 'revision', 'reference_time']); // 各台设备自己的，不跟着走
-const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const isEmpty = value => value === undefined || value === null;
 
 /** 与键的先后、空字段、后端补的时间戳无关的写法，只用来比较。 */
@@ -202,7 +206,7 @@ function mergeList(base, local, server) {
   return out;
 }
 
-const ITEM_LISTS = { snapshot: ['tasks', 'events', 'routines', 'availability', 'free_adjustments'], xieyi: ['goals', 'notes', 'logs', 'wishes'] };
+const ITEM_LISTS = { snapshot: ['tasks', 'events', 'routines', 'availability', 'free_adjustments'], xieyi: ['goals', 'notes', 'logs', 'wishes', 'days'] };
 const itemsOf = (workspace, parts = ['snapshot', 'xieyi']) => parts.flatMap(part => ITEM_LISTS[part].flatMap(name => (Array.isArray(workspace?.[part]?.[name]) ? workspace[part][name] : [])
   .filter(item => item?.id).map(item => [`${name}/${item.id}`, item])));
 
@@ -219,8 +223,25 @@ export function workspaceChanges(from, to) {
 /** 基线里明明有一批，本机这一节却整个空了：是浏览器丢了数据，不是用户一条条删的，整节照云端取回。 */
 const vanished = (part, base, local) => !itemsOf(local, [part]).length && itemsOf(base, [part]).length >= 3;
 
+/**
+ * 后来才有的字段。旧页面不认识它们，读进来再写出去就没了，看着像是被删掉。新页面总会写出空值，
+ * 所以“整个键不见了”只可能是旧页面干的：拿另一边的补上，不算删除。
+ */
+const LATE = { xieyi: { days: () => [], card: emptyCard }, goals: { steps: () => [], hours: () => 0 } };
+function withLate(xieyi, other, blank = false) {
+  if (!isRecord(xieyi)) return xieyi;
+  const fill = (own, theirs, rules) => { const lost = Object.keys(rules).filter(key => own[key] === undefined && (blank || theirs?.[key] !== undefined)); return lost.length ? { ...own, ...Object.fromEntries(lost.map(key => [key, theirs?.[key] ?? rules[key]()])) } : own; };
+  const out = fill(xieyi, isRecord(other) ? other : null, LATE.xieyi); if (!Array.isArray(out.goals)) return out;
+  const theirs = new Map((Array.isArray(other?.goals) ? other.goals : []).map(goal => [goal?.id, goal]));
+  const goals = out.goals.map(goal => (isRecord(goal) ? fill(goal, theirs.get(goal.id), LATE.goals) : goal));
+  return goals.some((goal, index) => goal !== out.goals[index]) ? { ...out, goals } : out;
+}
+
 /** 三方对照。base 是上次与云端一致时的工作区；返回合并后的五节。 */
-export function mergeWithBase(base, local, server) {
+export function mergeWithBase(before, mine, theirs) {
+  const base = before && { ...before, xieyi: withLate(before.xieyi, null, true) };
+  const local = mine && { ...mine, xieyi: withLate(mine.xieyi, theirs?.xieyi) };
+  const server = theirs && { ...theirs, xieyi: withLate(theirs.xieyi, mine?.xieyi) };
   const out = {};
   for (const part of PARTS) {
     const [b, l, s] = [base?.[part], local?.[part], server?.[part]];

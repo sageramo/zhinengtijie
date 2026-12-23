@@ -6,6 +6,8 @@ import { normalizeWishes } from './woyou.js';
 import { isRoughPersonalBounds } from './time-state.js';
 import { normalizeItemMeta } from './item-meta.js';
 import { MOVE_KINDS } from './life-core.js';
+import { normalizeDays } from './days.js';
+import { emptyCard, normalizeCard } from './card.js';
 
 const DAY = 86400000;
 const HOUR = 3600000;
@@ -95,7 +97,7 @@ const taskSelectOption = task => {
     const day = taskDay(task);
     return `<option value="${escapeHTML(task.id)}">点墨 · ${title}${day ? `（${shortDate(day)}）` : ''}</option>`;
   }
-  if (tier === 'pending') return `<option value="${escapeHTML(task.id)}">拾遗 · ${title}</option>`;
+  if (tier === 'pending') return `<option value="${escapeHTML(task.id)}">锦囊 · ${title}</option>`;
   return `<option value="${escapeHTML(task.id)}">落笔 · ${title}${task.estimate_minutes ? `（${task.estimate_minutes}分）` : ''}</option>`;
 };
 
@@ -115,7 +117,7 @@ export function itemTier(item, kind = 'task') {
 }
 
 export function createXieyiState() {
-  return { version: 2, mode: 'gongbi', goalTab: 'week', goals: [], slots: {}, notes: [], logs: [], wishes: [], wishOrder: [], itemMeta: {} };
+  return { version: 2, mode: 'gongbi', goalTab: 'week', goals: [], slots: {}, notes: [], logs: [], wishes: [], wishOrder: [], itemMeta: {}, days: [], card: emptyCard() };
 }
 
 export function normalizeXieyiState(raw) {
@@ -141,6 +143,9 @@ export function normalizeXieyiState(raw) {
         periodKey: g.periodKey.slice(0, 24),
         title: g.title.trim().slice(0, 80),
         done: Boolean(g.done),
+        steps: (Array.isArray(g.steps) ? g.steps : []).filter(step => step && typeof step.title === 'string' && step.title.trim()).slice(0, 24)
+          .map(step => ({ id: String(step.id || newId('st')), title: step.title.trim().slice(0, 80), done: Boolean(step.done), taskId: step.taskId ? String(step.taskId) : null, minutes: Math.min(6000, Math.max(0, Math.round(Number(step.minutes) || 0))) })),
+        hours: Math.min(60, Math.max(0, Number(g.hours) || 0)),
       }));
   }
   if (Array.isArray(raw.notes)) {
@@ -180,6 +185,8 @@ export function normalizeXieyiState(raw) {
         at: Number.isFinite(Number(l.at)) ? Number(l.at) : Date.now(),
       }));
   }
+  base.days = normalizeDays(raw.days); // 倒数日
+  base.card = normalizeCard(raw.card); // 名帖
   base.itemMeta = normalizeItemMeta(raw.itemMeta); // 事项首次创建时间等（见 item-meta.js），只增不删
   return base;
 }
@@ -240,8 +247,10 @@ export function writeXieyi(storage, state) {
   }
 }
 
-export function periodKeyFor(horizon, weekStartMs) {
-  const thursday = localDateObj(weekStartMs + 3 * DAY);
+/** 按那一周的周四算归哪个周、月、学期；传一周里的哪一刻都行。 */
+export function periodKeyFor(horizon, ms) {
+  const local = Math.floor((ms + OFFSET) / DAY); const monday = local - ((local + 3) % 7);
+  const thursday = new Date((monday + 3) * DAY);
   const year = thursday.getUTCFullYear();
   if (horizon === 'week') {
     const jan1 = Date.UTC(year, 0, 1);
@@ -253,7 +262,7 @@ export function periodKeyFor(horizon, weekStartMs) {
     return `${year}-${month}`;
   }
   const m = thursday.getUTCMonth() + 1;
-  return `${year}-${m >= 2 && m <= 7 ? '春' : '秋'}`;
+  return `${m === 1 ? year - 1 : year}-${m >= 2 && m <= 7 ? '春' : '秋'}`; // 一月还在上一年的秋季学期里
 }
 
 export function setGoalTab(state, goalTab) {
@@ -265,7 +274,7 @@ export function addGoal(state, { horizon, periodKey, title }) {
   if (!HORIZON_KEYS.has(horizon) || !periodKey || !clean) throw new Error('目标名称不能为空');
   return {
     ...state,
-    goals: [...state.goals, { id: newId('xg'), horizon, periodKey: String(periodKey), title: clean, done: false }],
+    goals: [...state.goals, { id: newId('xg'), horizon, periodKey: String(periodKey), title: clean, done: false, steps: [], hours: 0 }],
   };
 }
 
@@ -624,123 +633,5 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, snapshot = n
       ${hoursMarkup(state, now, rhythm)}
     </div>
     ${journal}
-  </div>`;
-}
-
-// ==== 青云（.104 起名行云，v4.1 独立成页）====================================================================
-// 山水、烟水都在地上，志向在其上：一片天，三层祥云。学期志是最高最远的云，月志居中，周志是低而近的云；
-// 每条志向一朵如意云头，未成者白云勾青线，已成者染作霞云、钤一点朱。三层云的中心自左下而右上（青云直上），
-// 层内按云数铺开。天色、云海与三朵云都是绢本设色的画（assets/xingyun-*.webp、yun-*.webp），代码只定位置与数量。页头用的就是这片天（卷面在云下题写志名），卷面下方三栏题写、勾成、删改，另列「待定 · 未落哪天」。
-
-const YUN_W = 1000;
-const YUN_H = 420;
-const YUN_LAYERS = [
-  // .125 起铺在一幅画上：左边是崖与松亭，三层云都让到右侧的天里（中心仍自左下而右上）
-  { key: 'week', name: '周志', label: '低云', y: 300, scale: 1.18, max: 6, center: 0.5, spread: 0.46 },
-  { key: 'month', name: '月志', label: '中云', y: 196, scale: 0.96, max: 5, center: 0.62, spread: 0.42 },
-  { key: 'term', name: '学期志', label: '高云', y: 100, scale: 0.78, max: 4, center: 0.76, spread: 0.32 },
-];
-
-function goalsFor(state, horizon, start) {
-  const key = periodKeyFor(horizon, start);
-  return (state.goals || []).filter(g => g.horizon === horizon && g.periodKey === key);
-}
-
-/** 一层云的横向落点：以本层中心铺开（三层中心自左下而右上，「青云直上」），云多则铺得更宽，始终留在画内。 */
-function yunXs(layer, n) {
-  if (n <= 1) return [layer.center * YUN_W];
-  const width = Math.min(0.58, Math.max(layer.spread, n * 0.19 * layer.scale)); // 0.30–0.88 之间，不压左边的崖
-  let lo = layer.center - width / 2;
-  lo = Math.min(Math.max(lo, 0.3), 0.88 - width);
-  return Array.from({ length: n }, (_, i) => (lo + (width * i) / (n - 1)) * YUN_W);
-}
-
-// 一朵如意祥云：绢本设色的云图（assets/yun-*.webp，2000×667，透明底，云朝右、云气尾在左），
-// 以云身中心为原点放置。未成者白云勾石青，已成者霞云勾赭金。
-const YUN_ART = {
-  open1: { src: './assets/yun-open-1.webp', cx: 1296, cy: 335, k: 1 },
-  open2: { src: './assets/yun-open-2.webp', cx: 1110, cy: 375, k: 0.84 },
-  done: { src: './assets/yun-done-1.webp', cx: 1300, cy: 335, k: 1 },
-};
-const YUN_UNIT = 0.122; // 云图 1px 合画面多少单位（云身约 160 单位宽）
-function yunCloud(x, y, s, cls, id, art) {
-  const a = YUN_ART[art];
-  const u = YUN_UNIT * a.k;
-  return `<g class="yun-cloud ${cls}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)})">
-    <image class="yun-art" href="${a.src}" x="${(-a.cx * u).toFixed(1)}" y="${(-a.cy * u).toFixed(1)}" width="${(2000 * u).toFixed(1)}" height="${(667 * u).toFixed(1)}"/>
-  </g>`;
-}
-
-export function xingyunSceneMarkup({ state, start, now = Date.now(), id = 'yun', titles = false } = {}) {
-  const clouds = [];
-  const labels = [];
-  [...YUN_LAYERS].reverse().forEach(layer => { // 远云先画，近云压在上面
-    const goals = goalsFor(state, layer.key, start).slice(0, layer.max);
-    if (!goals.length) {
-      clouds.push(yunCloud(layer.center * YUN_W, layer.y, layer.scale, `is-ghost is-${layer.key}`, id, 'open1'));
-      return;
-    }
-    const xs = yunXs(layer, goals.length);
-    goals.forEach((g, i) => {
-      const x = xs[i];
-      const y = layer.y + (goals.length > 1 ? (i % 2 ? -9 : 7) * layer.scale : 0);
-      const art = g.done ? 'done' : goals.length <= 4 && i % 2 ? 'open2' : 'open1';
-      clouds.push(yunCloud(x, y, layer.scale, `${g.done ? 'is-done' : 'is-open'} is-${layer.key}`, id, art));
-      if (g.done) clouds.push(`<circle cx="${(x + 32 * layer.scale).toFixed(1)}" cy="${(y - 24 * layer.scale).toFixed(1)}" r="${(4.5 * layer.scale + 1).toFixed(1)}" class="yun-seal"/>`);
-      if (titles) {
-        const gap = goals.length > 1 ? xs[1] - xs[0] : 400;
-        const text = String(g.title || '').slice(0, Math.max(6, Math.floor(gap / 15)));
-        labels.push(`<text x="${(x + 4).toFixed(1)}" y="${(y + 44 * layer.scale + 8).toFixed(1)}" class="yun-title is-${layer.key}${g.done ? ' is-done' : ''}">${escapeHTML(text)}</text>`);
-      }
-    });
-  });
-  const all = YUN_LAYERS.flatMap(layer => goalsFor(state, layer.key, start));
-  const done = all.filter(g => g.done).length;
-  const summary = `行云：周志、月志、学期志共 ${all.length} 条，已成 ${done} 条。`;
-  return `<svg class="xingyun" viewBox="0 0 ${YUN_W} ${YUN_H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${escapeHTML(summary)}">
-    <defs>
-      <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c6c0"/><stop offset=".5" stop-color="#e6dcc4"/><stop offset="1" stop-color="#f0d3a0"/></linearGradient>
-      <filter id="${id}-soft" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="6"/></filter>
-    </defs>
-    <rect x="${-YUN_W}" y="-60" width="${YUN_W * 3}" height="${YUN_H + 120}" fill="#f3ecdd"/>
-    <image class="yun-scene" href="./assets/xingyun-scene.webp" width="${YUN_W}" height="${YUN_H}" preserveAspectRatio="xMidYMid slice"/>
-    <g class="yun-clouds">${clouds.join('')}</g>
-    ${labels.join('')}
-    <g class="ss-seal is-xingyun" transform="translate(${YUN_W - 58} 26)"><rect width="30" height="44" rx="3"/><text x="15" y="19">行</text><text x="15" y="37">云</text></g>
-  </svg>`;
-}
-
-export function xingyunBoardMarkup({ state, start, now = Date.now(), snapshot = null, planHtml = '' } = {}) {
-  const todayYmd = dateStr(now);
-  const targetDropDate = Array.from({ length: 7 }, (_, i) => dateStr(start + i * DAY)).includes(todayYmd) ? todayYmd : dateStr(start);
-  const columns = YUN_LAYERS.map(layer => {
-    const horizon = GOAL_HORIZONS.find(h => h.key === layer.key);
-    const pKey = periodKeyFor(layer.key, start);
-    const goals = goalsFor(state, layer.key, start);
-    const done = goals.filter(g => g.done).length;
-    const pct = goals.length ? Math.round((done / goals.length) * 100) : 0;
-    const list = goals.length
-      ? `<ul class="xy-goal-list">${goals.map(g => `<li class="xy-goal-chip${g.done ? ' is-done' : ''}">
-          <button type="button" class="xy-goal-check" data-xy-goal-toggle="${escapeHTML(g.id)}" aria-pressed="${g.done}"><i class="xy-seal">${g.done ? '成' : ''}</i><span>${escapeHTML(g.title)}</span></button>
-          <span class="xy-goal-ops">${layer.key === 'week' ? `<button type="button" class="xy-goal-drop" data-xy-goal-drop="${escapeHTML(g.id)}" title="记进${shortDate(targetDropDate)}的当日事">今天做</button>` : ''}<button type="button" class="xy-del" data-xy-goal-del="${escapeHTML(g.id)}" aria-label="删除目标">×</button></span>
-        </li>`).join('')}</ul>`
-      : `<p class="xy-empty-hint">还没立${escapeHTML(horizon.name)}。</p>`;
-    return `<section class="ys-col is-${layer.key}" aria-label="${escapeHTML(horizon.name)}">
-      <header class="ys-col-head"><div><p class="ys-col-name">${escapeHTML(horizon.name)}</p><small>${escapeHTML(pKey)}</small></div><p class="ys-col-count"><b>${done}</b><span>/ ${goals.length}</span></p></header>
-      <i class="xy-colo-bar"><b style="width:${pct}%"></b></i>
-      ${list}
-      <form class="xy-goal-form" data-xy-goal-form>
-        <input type="hidden" name="horizon" value="${layer.key}">
-        <input type="hidden" name="periodKey" value="${escapeHTML(pKey)}">
-        <input name="title" type="text" maxlength="80" aria-label="题写${escapeHTML(horizon.name)}" placeholder="＋ 立一条${escapeHTML(horizon.name)}" required>
-        <button type="submit">立志</button>
-      </form>
-    </section>`;
-  }).join('');
-  // 「待定 · 未落哪天」已搬到拾遗（.124）：没定哪天的事是备忘，不是目标。
-  return `<div class="ys-board">
-    <section class="ys-hero" aria-label="青云：周志、月志、学期志">${xingyunSceneMarkup({ state, start, now, id: 'yun-board-hero', titles: true })}</section>
-    <div class="ys-columns">${columns}</div>
-    ${planHtml}
   </div>`;
 }

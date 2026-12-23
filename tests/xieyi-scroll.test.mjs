@@ -10,8 +10,6 @@ import {
   createXieyiState,
   guanlanMarkup,
   ringOf,
-  xingyunBoardMarkup,
-  xingyunSceneMarkup,
   inferSlotFromText,
   itemTier,
   markNotePromoted,
@@ -111,9 +109,8 @@ test('当日事: which day, which part of the day, and never the ones without a 
   const wednesday = week.byDay.get('2026-11-11');
   assert.deepEqual(wednesday.get('bu').map(entry => entry.title), ['整理摄影社报名资料']);
   assert.deepEqual(wednesday.get('wu').map(entry => [entry.title, entry.estimateMinutes]), [['午间背单词', 45]]);
-  // 待定 (no day yet) is not in the week, and since .124 not on 青云 either: it waits on 案头 and in 拾遗
+  // 待定 (no day yet) is not in the week, and since .124 not on 青云 either: it waits on 案头 and in 锦囊
   assert.doesNotMatch(JSON.stringify([...week.byDay].map(([day, slots]) => [day, [...slots]])), /待定文献整理/);
-  assert.doesNotMatch(xingyunBoardMarkup({ state, start: MONDAY, now: MONDAY + DAY, snapshot: snap }), /ys-pending|待定文献整理/);
 
   // calendarMarkup respects hiddenDeadlineIds so timeless light to-dos don't draw 23:59 markers in 时序卷
   const calWithLine = {
@@ -172,38 +169,6 @@ test('the more you focus the wider the ring, but never past its own day (√, so
   assert.ok(ringOf(25, 60) < ringOf(45, 60) && ringOf(45, 60) < ringOf(60, 60));
   assert.equal(ringOf(20, 20), ringOf(20, 60), 'a quiet week is not blown up to look busy');
   assert.ok(ringOf(75, 300) > ringOf(300, 300) / 2, 'a quarter of the time still reads as more than half the ring');
-});
-
-test('青云 spreads three layers of clouds: 学期志 high, 月志 middle, 周志 low (.104)', () => {
-  const MON = Date.parse('2026-11-23T00:00:00+08:00');
-  // one cloud per goal, done ones 霞 with a 朱 dot
-  let ys = normalizeXieyiState({});
-  ys = addGoal(ys, { horizon: 'week', periodKey: periodKeyFor('week', MON), title: '读完一篇论文' });
-  ys = addGoal(ys, { horizon: 'term', periodKey: periodKeyFor('term', MON), title: '学完深度学习' });
-  ys = toggleGoal(ys, ys.goals[0].id);
-  const scene = xingyunSceneMarkup({ state: ys, start: MON, titles: true });
-  assert.match(scene, /行云：周志、月志、学期志共 2 条，已成 1 条/);
-  assert.equal((scene.match(/class="yun-cloud is-done is-week"/g) || []).length, 1);
-  assert.equal((scene.match(/class="yun-cloud is-open is-term"/g) || []).length, 1);
-  assert.equal((scene.match(/class="yun-cloud is-ghost is-month"/g) || []).length, 1, 'an empty layer keeps a faint cloud');
-  assert.equal((scene.match(/class="yun-seal"/g) || []).length, 1);
-  assert.match(scene, /class="yun-title is-week is-done">读完一篇论文</);
-  assert.doesNotMatch(scene, /ys-peak|远山|北辰|bc-star/);
-  assert.match(scene, /href="\.\/assets\/xingyun-scene\.webp"/);
-  assert.match(scene, /href="\.\/assets\/yun-done-1\.webp"/);
-  for (const f of ['xingyun-scene', 'yun-open-1', 'yun-open-2', 'yun-done-1']) assert.ok(readFileSync(new URL(`../assets/${f}.webp`, import.meta.url)).length > 10000, f);
-  // clouds of one layer spread across the sky instead of crowding the left
-  let wide = normalizeXieyiState({});
-  for (const t of ['一', '二', '三', '四']) wide = addGoal(wide, { horizon: 'week', periodKey: periodKeyFor('week', MON), title: t });
-  const xs = [...xingyunSceneMarkup({ state: wide, start: MON }).matchAll(/class="yun-cloud is-open is-week" transform="translate\(([\d.]+)/g)].map(m => Number(m[1]));
-  assert.equal(xs.length, 4);
-  assert.ok(xs[3] - xs[0] >= 480 && xs.every((v, i) => !i || v - xs[i - 1] >= 140), `spread: ${xs}`);
-  assert.ok(xs[0] >= 100 && xs[3] <= 900, 'stays inside the sky');
-  // what an older version stored still reads
-  assert.equal(normalizeXieyiState({ mode: 'beichen' }).mode, 'xingyun');
-  const page = xingyunBoardMarkup({ state: ys, start: MON, now: MON + DAY, snapshot: { tasks: [] } });
-  assert.deepEqual([...page.matchAll(/class="ys-col is-(\w+)"/g)].map(m => m[1]), ['week', 'month', 'term']);
-  assert.doesNotMatch(page, /待定 · 未落哪天/);
 });
 
 test('观澜 looks back only: 宜静时辰 finds the best 时辰, and today shows just the timed sessions (.133)', () => {

@@ -20,7 +20,7 @@ const ymdOf = ms => local(ms).toISOString().slice(0, 10);
 const monthDay = value => { const d = local(value); return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`; };
 // On screen the layers use the 书画 names: 底色 routine, 留白 free, 落笔 work and appointments, 突发 temporary.
 /** 日期旁的小字，和放假调休的「休」「班」。part 可只要其中一样。 */
-export const wordMarkup = (word, part = '') => (!word ? '' : `${part !== 'mark' && word.text ? `<em${word.strong ? ' class="is-term"' : ''}>${word.text}</em>` : ''}${part !== 'text' && word.off ? `<i class="day-off is-${word.off}" title="${word.about}">${word.off === 'rest' ? '休' : '班'}</i>` : ''}`);
+export const wordMarkup = (word, part = '') => (!word ? '' : `${part !== 'mark' && word.text ? `<em${word.mark ? ` class="is-term is-mark" title="${word.about}"` : word.strong ? ' class="is-term"' : ''}>${word.text}</em>` : ''}${part !== 'text' && word.off ? `<i class="day-off is-${word.off}" title="${word.about}">${word.off === 'rest' ? '休' : '班'}</i>` : ''}`);
 export const LAYER_LABEL = { routine: '底色', temporary: '突发', work: '落笔', appointment: '落笔·约定', free: '留白', deadline: '截止', start: '开始' };
 const TASK_STATE = { time_invalid: '任务时间待核对', scheduled: '已落笔', estimate_undefined: '只标截止', deadline_undefined: '截止未填', free_time_undefined: '留白未设定',
   short: '留白不够', overdue: '已过截止', beyond_horizon: '超出31天', not_attempted: '暂未安排', completed: '已完成', cancelled: '已取消' };
@@ -51,7 +51,7 @@ export function weekYear(start) {
 }
 
 /**
- * 本周落笔的统一口径（与笔墨一致）：落笔 = 定了时间的事，含约定、突发、截止之事与排好的个人任务。
+ * 本周落笔的统一口径（与诸事一致）：落笔 = 定了时间的事，含约定、突发、截止之事与排好的个人任务。
  * 按事项 ID 去重——一件任务拆成几段工作块、再加一条截止线，仍是一件；只标截止的任务也算一件。
  * 事项数（items）、排程块数（blocks）与占用时长（minutes）分开报，突发（temporary）是落笔里的一个子类。
  */
@@ -255,7 +255,7 @@ function sideLists(result, weekConflicts, weekUndefined, undo, note, weighs, cha
   const conflicts = weekConflicts.map(conflict => conflictCard(conflict, result, weighs)).join('');
   const undefinedRows = weekUndefined.map(item => {
     const target = item.id ? `data-cal-item="${escape(item.id)}" data-cal-layer="${item.type.startsWith('event_') ? 'event' : 'task'}"` : `data-cal-goto="time" data-cal-roll="${item.type === 'routines_unconfirmed' ? 'routine' : 'free'}"`;
-    const go = item.id ? '去补上' : item.type === 'routines_unconfirmed' ? '去铺纸确认底色' : '去铺纸设置作息';
+    const go = item.id ? '去补上' : item.type === 'routines_unconfirmed' ? '去起居确认课表' : '去起居定作息';
     return `<li><button type="button" class="cal-issue is-undefined" ${target}><strong>${escape(item.title || (item.type === 'free_time_undefined' ? '留白' : '底色'))}</strong><span>${escape(item.reason)}</span><em class="cal-issue-go">${go} →</em></button></li>`;
   }).join('');
   const undoBar = undo ? `<p class="cx-undo">已采用：${escape(undo)}<button type="button" class="text-button" data-strategy-undo>撤销</button></p>${changesMarkup(changes)}${noteMarkup(note)}` : '';
@@ -476,7 +476,7 @@ export function calendarMarkup({ result, local: localItems = null, start, now, v
     : result ? '<p class="cal-hint" role="status">这一周没有叠墨，所有信息都已写清楚。</p>' : '';
   // 网络失败时：有上一次算好的这一周就照常显示并标明时刻；什么都没有时给出原因。两种都带「重试」。
   const staleNote = error ? `<p class="cal-stale${result ? '' : ' is-empty'}" role="status">${result && stale ? `网络不稳，这是 ${clock(stale.at)} 算好的日历${stale.behind ? '，之后的改动还没算进来' : ''}。` : escape(error)}<button type="button" class="text-button" data-cal-retry>重试</button></p>` : '';
-  const empty = result && !inWeek.length ? '<div class="cal-empty"><p>这一周还是一片空白。</p><span>点一下格子就能落笔；转来的通知贴进「研墨」，课表铺在「铺纸」，都会落在这里。</span></div>' : '';
+  const empty = result && !inWeek.length ? '<div class="cal-empty"><p>这一周还是一片空白。</p><span>点一下格子就能落笔；转来的通知贴进「研墨」，课表放进「起居」，都会落在这里。</span></div>' : '';
   const brief = result ? weeklyBrief(inWeek, start, now) : [];
   const side = result ? sideLists(result, weekConflicts, weekUndefined, undo, note, weighs, changes, plans) : '<section class="cal-side-block"><p>计算完成后，这里列出这一周的叠墨对策、剩余留白和待书。</p></section>';
   const freeMinutes = inWeek.filter(item => item.type === 'free').reduce((sum, item) => sum + (item.end - item.start) / MINUTE, 0);
@@ -508,6 +508,7 @@ export function calendarMarkup({ result, local: localItems = null, start, now, v
         ${refBtn}
         ${spanBtn}
         ${bgBtn}
+        <button type="button" class="text-button cal-days-btn" data-days-open title="生日、出分、旅行，记一个，日历上会标出来">倒数日</button>
         <button type="button" class="text-button cal-paint-btn" data-cal-painting title="把这一周看成一幅山水">赏画</button>
         <button type="button" class="cal-side-btn" data-cal-desk aria-expanded="${deskOpen && !analyzed}" title="本周志与还没定哪天的事">案头${deskCount ? `<b>${deskCount}</b>` : ''}</button>
         <button type="button" class="cal-side-btn${alerts ? ' has-alert' : ''}" data-cal-analyze aria-expanded="${analyzed}" title="${escape(alerts || '叠墨的对策、剩余留白与待书')}">解析${weekConflicts.length ? `<b>${weekConflicts.length}</b>` : alertLabel ? '<b>!</b>' : ''}</button>
@@ -522,7 +523,7 @@ export function calendarMarkup({ result, local: localItems = null, start, now, v
           ${sideToday}
           <div class="cal-remind-slot"></div>
           ${end > now && result ? (remaining ? `<section class="cal-capacity" aria-label="这周还能接多少"><h3>${start > now ? '这一周还能接' : '这周还能接'}</h3><p><strong>${minutesLabel(remaining.total)}</strong><span>最长连续 ${minutesLabel(remaining.longest)}${remaining.longestSlot ? `：${monthDay(remaining.longestSlot.start)} ${WEEKDAYS[Math.floor((remaining.longestSlot.start - start) / DAY)] || ''} ${clock(remaining.longestSlot.start)}–${clock(remaining.longestSlot.end)}` : ''}</span>${weekUndefined.length ? '<span>待补时间的事项可能占用空档。</span>' : ''}</p><a href="#/import?capacity=1">再接一件事？先试算</a></section>`
-            : `<section class="cal-capacity is-unknown" aria-label="这周还能接多少"><h3>这周还能接多少</h3><p><span>还算不出来：每天的作息还没定，系统不知道哪些时间归你支配。</span></p><button type="button" class="text-button" data-cal-goto="time" data-cal-roll="free">去铺纸设置作息 →</button></section>`) : ''}
+            : `<section class="cal-capacity is-unknown" aria-label="这周还能接多少"><h3>这周还能接多少</h3><p><span>还算不出来：每天的作息还没定，系统不知道哪些时间归你支配。</span></p><button type="button" class="text-button" data-cal-goto="time" data-cal-roll="free">去起居定作息 →</button></section>`) : ''}
           ${brief.length ? `<ul class="cal-brief" aria-label="本周提要">${brief.map(line => `<li>${line}</li>`).join('')}</ul>` : ''}
         </div>
       </aside>`;

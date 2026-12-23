@@ -20,7 +20,7 @@ function boot(hash) {
 
 test('every page in the nav has its own address, its own title and lights its own tab', () => {
   const app = boot('#/today');
-  for (const [route, name] of Object.entries({ calendar: '日历', notes: '拾遗', items: '笔墨', time: '铺纸', council: '六司', goals: '青云', focus: '观澜', agent: '题跋' })) {
+  for (const [route, name] of Object.entries({ calendar: '岁时', notes: '锦囊', items: '诸事', time: '起居', council: '六司', goals: '青云', focus: '观澜', agent: '知己' })) {
     app.window.SixuRouter.go(route);
     assert.equal(app.current(), route);
     assert.equal(app.window.location.hash, `#/${route}`);
@@ -37,7 +37,7 @@ test('← → turn weeks on 日历 and nothing anywhere else; old addresses stil
   const flipped = [];
   app.window.SixuCalendarFlip = { step: s => { flipped.push(s); return true; } };
   app.key(app.doc.body, 'ArrowRight');
-  assert.equal(app.current(), 'time', 'a reader on 铺纸 is not carried off');
+  assert.equal(app.current(), 'time', 'a reader on 起居 is not carried off');
   app.window.SixuRouter.go('calendar');
   app.key(app.doc.body, 'ArrowRight');
   app.key(app.find('#noticeText'), 'ArrowLeft');

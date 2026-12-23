@@ -1,5 +1,5 @@
 /**
- * 「题跋」：独立于研墨、铺纸、日历与观澜的个人管理代理层。
+ * 「知己」：独立于研墨、起居、日历与观澜的个人管理代理层。
  * 页面只做「替你盯着」：主动信箱（机会、截止、周报）+ 长期记忆 + 通知订阅；志向拆解与机会成本对照作为「量力」嵌在青云。
  * 纯数据变换与 HTML 片段渲染，不绑定 DOM，可独立单测。
  */
@@ -225,7 +225,7 @@ export function computeLocalFeedback({ snapshot, xieyiState, calibration = [], p
       code: 'overdue_tasks',
       level: 'warn',
       title: `当前有 ${overdue} 项已过截止待清理`,
-      detail: '请尽快在「笔墨」核对或重排，避免持续挤压后续留白。',
+      detail: '请尽快在「诸事」核对或重排，避免持续挤压后续留白。',
       action_hint: '优先清理逾期事项',
     });
   }
@@ -290,26 +290,35 @@ function freeMinutesFromCalendarResult(result, fromMs, toMs) {
   return { total, longest };
 }
 
+/** 没有模型时按志向的样子拆四步：考试先摸底，写东西先列提纲，读书先挑章节……都是说得出口、今天就能动手的话。和后端 agent_core.STEP_WORDS 一致。 */
+const STEP_WORDS = [
+  [/考|复习|六级|四级|期末|期中|雅思|托福|刷题/, ['做一套摸摸底，找出弱的几块', '把弱的几块补一遍', '掐着时间再做一套', '只看错题，收个尾']],
+  [/论文|报告|综述|初稿|写/, ['列出提纲，定下要回答的问题', '先写最难的那一节', '把全文连起来', '隔一天再读一遍，改定']],
+  [/跑|健身|锻炼|减肥|游泳|打球|瘦/, ['定下哪几天去', '先去一次，轻一点', '照着定的日子去', '看看身体的反应，调一调']],
+  [/学|读|看|课|书|教程|讲/, ['翻一遍目录，挑出要学的', '学第一块，做一点练习', '学完剩下的，记下不懂的', '合上书，自己讲一遍']],
+  [/赛|项目|做|开发|网站|程序|机器人|参加|搭/, ['弄清要求，列出要做的几件', '先做出能跑的最小一版', '补上最缺的那一块', '找人看一遍，改完交出去']],
+];
+const STEP_REST = ['想清楚做到什么样算成', '动手做第一块', '做完剩下的', '从头看一遍，收个尾'];
+/** 四步分到几周里：周志都在本周，月志铺到月底，学期志铺六周。 */
+const stepWeeks = (horizon, now) => { const at = new Date(now + 8 * 3600000); const left = Math.floor((new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).getUTCDate() - at.getUTCDate()) / 7); const span = horizon === 'week' ? 0 : horizon === 'month' ? Math.min(3, left) : 6; return [0, 1, 2, 3].map(step => Math.round((step * span) / 3)); };
+/** 步骤名去掉前头的志向名：在它自己的山上不必再说一遍。 */
+export const stepTitle = (title, goalTitle) => (title.startsWith(`${goalTitle} · `) ? title.slice(goalTitle.length + 3) : title);
+
 export function localDecomposeGoal({ goalTitle, horizon = 'month', weeklyHours = 4, result = null, start, now = Date.now() } = {}) {
   const cleanTitle = String(goalTitle || '').trim().slice(0, 80);
   const reqMins = Math.round(Math.max(0.5, Number(weeklyHours) || 4) * 60);
   const stepMins = Math.max(30, Math.min(180, Math.round(reqMins / 2 / 15) * 15 || 60));
-  const span = horizon === 'week' ? 1 : (horizon === 'month' ? 3 : 6);
-  const milestones = [
-    { title: `${cleanTitle} · 明确边界与资料盘点`, week_offset: 0, slot: 'chen', estimate_minutes: stepMins, rationale: '先拆清验收口径与核心参考资料。' },
-    { title: `${cleanTitle} · 核心模块推进`, week_offset: Math.min(1, span), slot: 'bu', estimate_minutes: stepMins, rationale: '利用下午大块留白集中突破关键难点。' },
-    { title: `${cleanTitle} · 验证测试与修补`, week_offset: Math.min(2, span), slot: 'chen', estimate_minutes: stepMins, rationale: '对照目标逐项自测并修正短板。' },
-    { title: `${cleanTitle} · 交付收尾与复盘`, week_offset: span, slot: 'mu', estimate_minutes: stepMins, rationale: '收尾整理成果并沉淀真实耗时数据。' },
-  ];
+  const words = STEP_WORDS.find(([pattern]) => pattern.test(cleanTitle))?.[1] || STEP_REST; const weeks = stepWeeks(horizon, now);
+  const milestones = words.map((word, index) => ({ title: `${cleanTitle} · ${word}`, week_offset: weeks[index], slot: ['chen', 'bu', 'chen', 'mu'][index], estimate_minutes: stepMins, rationale: '' }));
   const free = start ? freeMinutesFromCalendarResult(result, Math.max(start, now), start + 7 * DAY) : null;
   const avail = free ? free.total : null;
   const feasible = avail === null ? true : avail >= reqMins;
   const ratio = avail === null ? 0 : Number((reqMins / Math.max(1, avail)).toFixed(2));
   const verdict = avail === null
-    ? `当前为离线推算：每周需 ${minutesLabel(reqMins)}；前往「铺纸」定好作息后可做真实留白碰撞。`
-    : feasible
-      ? `本周真实可用留白 ${minutesLabel(avail)}，新志向每周约需 ${minutesLabel(reqMins)}（占比 ${Math.round(ratio * 100)}%），物理时间可行。`
-      : `物理时间过载：本周剩余留白仅 ${minutesLabel(avail)}，按每周 ${minutesLabel(reqMins)} 还差 ${minutesLabel(reqMins - avail)}，建议削减并发或延后。`;
+    ? `还没定作息，算不出这周空着多少。先按每周 ${minutesLabel(reqMins)} 拆成了 ${milestones.length} 步。`
+    : !feasible ? `这周只空着约 ${minutesLabel(avail)}，还差 ${minutesLabel(reqMins - avail)}。少给它一点时间，或者先放下别的。`
+      : ratio <= 0.65 ? `这周还空着约 ${minutesLabel(avail)}，每周给它 ${minutesLabel(reqMins)}，放得下。`
+        : `这周只空着约 ${minutesLabel(avail)}，它要占去 ${Math.round(ratio * 100)}%。放得下，但别的事就紧了。`;
   return {
     goal_title: cleanTitle,
     horizon,
@@ -350,8 +359,8 @@ export function localSimulateScenarios({ scenarios = [], result = null, start, n
         offline: !free,
         pressure_level: pressure,
         tradeoff_summary: free
-          ? (shortfall > 0 ? `排不下：还差 ${minutesLabel(shortfall)}，余下留白降至 ${minutesLabel(rem)}。` : `可容纳：投入 ${minutesLabel(mins)} 后仍余 ${minutesLabel(rem)}，状态${pressure}。`)
-          : `离线估算：每周扣除 ${minutesLabel(mins)}（前往「铺纸」定好作息可获精确空档）。`,
+          ? (shortfall > 0 ? `排不下，还差 ${minutesLabel(shortfall)}。` : `排得下，之后还空着约 ${minutesLabel(rem)}。`)
+          : `每周要 ${minutesLabel(mins)}。定好作息，才算得出放不放得下。`,
       };
     }),
   };
@@ -388,15 +397,15 @@ function syncTone(status = '') {
 }
 
 /** 已登录：账号与同步的小菜单。没登录：一个去登录页的按钮。 */
-export function accountMenuMarkup({ auth = null, syncStatus = '', open = false, pwOpen = false } = {}) {
+export function accountMenuMarkup({ card = null, auth = null, syncStatus = '', open = false, pwOpen = false } = {}) {
   if (auth?.user) {
     return `<div class="hdr-acc-wrap">
       <button type="button" class="hdr-account-btn is-signed is-sync-${syncTone(syncStatus)}" id="hdrAccountBtn" data-sice-auth-toggle aria-expanded="${open}" aria-haspopup="dialog" title="${escapeHTML(syncStatus || '云端已连接')}">
-        <i class="hdr-acc-dot" aria-hidden="true"></i>
-        <span>${escapeHTML(auth.user.display_name || auth.user.email)}</span>
+        ${card?.avatar ? `<img class="hdr-acc-face" src="${card.avatar}" alt="" width="26" height="26">` : ''}<i class="hdr-acc-dot" aria-hidden="true"></i>
+        <span>${escapeHTML(card?.name || auth.user.display_name || auth.user.email)}</span>
       </button>
       ${open ? `<div class="hdr-account-pop" id="accountPopover" role="dialog" aria-label="云端账号与同步">
-        <div class="hdr-pop-head"><strong>${escapeHTML(auth.user.display_name || '司序学友')}</strong><span>${escapeHTML(auth.user.email)}</span></div>
+        <div class="hdr-pop-head"><strong>${escapeHTML(card?.name || auth.user.display_name || '司序学友')}</strong><span>${escapeHTML(auth.user.email)}</span></div>
         <p class="hdr-pop-status"><i aria-hidden="true"></i>${escapeHTML(syncStatus || '云端已连接')}</p>
         <div class="hdr-pop-ops">
           <button type="button" class="primary-button" data-sice-sync="now">立即同步</button>
@@ -507,7 +516,7 @@ const pctText = factor => {
 };
 
 /**
- * 「题跋 · 复盘与提醒」（.116 起的版式）：上面一张像观澜那样的大纸——一句话说清你一贯低估还是高估，
+ * 「知己 · 复盘与提醒」（.116 起的版式）：上面一张像观澜那样的大纸——一句话说清你一贯低估还是高估，
  * 右边一把「尺」：每类事的预想（空心）与实际（实墨）并排；下面两栏，左边消息成一条时间线，右边提醒、记得、巡检。
  */
 function kindRuler(summary) {
@@ -622,9 +631,9 @@ export function sicePageMarkup({
       <figure class="sc-hero-figure"><figcaption>预想与实际 · 一把尺</figcaption>${kindRuler(sum)}</figure>
     </section>`;
   const title = unread.length ? `有 ${unread.length} 条要留意` : '回头看一眼，下周排得更准';
-  return `<section class="sice" id="siceNews" aria-label="题跋 · 复盘与提醒">
+  return `<section class="sice" id="siceNews" aria-label="知己 · 复盘与提醒">
     <header class="sc-head sc-head-lite">
-      <div><p class="sc-eyebrow">题跋 · 复盘与提醒</p><h2>${title}</h2></div>
+      <div><p class="sc-eyebrow">知己 · 复盘与提醒</p><h2>${title}</h2></div>
       ${kpis}
     </header>
 
@@ -661,21 +670,18 @@ export function sicePageMarkup({
 }
 
 /**
- * 「量力」（.112）：青云里立一朵云之前先核一核——这个志向每周要多少小时，本周真实留白放不放得下，
- * 拆成哪四步；可再填一个与之争时间的承诺，两相对照。数据来自 localDecomposeGoal / localSimulateScenarios 或后端同名接口。
+ * 「量力」（.112，v4.4 起住进青云里每条志向自己的细目）：每周给它多少小时，本周真实留白放不放得下，替它拆成几步；
+ * 可再填一个与之争时间的承诺，两相对照。数据来自 localDecomposeGoal / localSimulateScenarios 或后端同名接口。
  */
-export function liangliMarkup({ goals = [], decomposition = null, simulation = null, loading = '' } = {}) {
-  const picks = goals.length
-    ? `<div class="sc-goal-chips" role="group" aria-label="从已立的云里选一个">${goals.slice(0, 6).map(g => `<button type="button" class="sc-chip-pick" data-yun-plan-pick="${escapeHTML(g.title)}">${escapeHTML(g.title)}</button>`).join('')}</div>`
-    : '';
+export function liangliMarkup({ goal = null, decomposition = null, simulation = null, loading = '' } = {}) {
   // 没有作息就算不出真实留白（weekly_available_minutes 为 null），章上只写「待核」。
   const unknown = Boolean(decomposition) && 'weekly_available_minutes' in decomposition && decomposition.weekly_available_minutes === null;
   const verdict = decomposition
-    ? `<div class="sc-verdict-box ${unknown ? 'is-unknown' : (decomposition.feasible ? 'is-feasible' : 'is-overload')}">
-        <header class="sc-verdict-head"><strong>${escapeHTML(decomposition.goal_title)}</strong><span>${unknown ? '待核' : (decomposition.feasible ? '放得下' : '放不下')}</span></header>
+    ? `<div class="sc-verdict-box ${unknown ? 'is-unknown' : (decomposition.feasible ? 'is-feasible' : 'is-overload')}" role="status">
+        <header class="sc-verdict-head"><strong>可以这样走</strong><span>${unknown ? '待核' : (decomposition.feasible ? '放得下' : '放不下')}</span></header>
         <p>${escapeHTML(decomposition.verdict)}</p>
-        <ul class="sc-milestones">${(decomposition.milestones || []).map(m => `<li><b>第 ${m.week_offset + 1} 周 · ${escapeHTML(SLOT_LABELS[m.slot] || m.slot)}</b><strong>${escapeHTML(m.title)}</strong><span>预计 ${minutesLabel(m.estimate_minutes)} · ${escapeHTML(m.rationale || '')}</span></li>`).join('')}</ul>
-        <div class="sc-form-foot"><span class="sc-muted">采纳后：这朵云立上天，四步排进日历。</span><button type="button" class="primary-button" data-yun-plan-adopt>立这朵云，并排进日历</button></div>
+        <ol class="sc-milestones">${(decomposition.milestones || []).map(m => `<li><b>第 ${m.week_offset + 1} 周</b><strong>${escapeHTML(stepTitle(m.title, decomposition.goal_title || goal?.title || ''))}</strong><span>约 ${minutesLabel(m.estimate_minutes)}</span></li>`).join('')}</ol>
+        <div class="sc-form-foot"><button type="button" class="primary-button" data-pk-adopt="calendar">收下，并排进日历</button><button type="button" class="text-button" data-pk-adopt="steps">只收下这几步</button></div>
       </div>`
     : '';
   const compare = simulation && (simulation.results || []).length > 1
@@ -693,23 +699,10 @@ export function liangliMarkup({ goals = [], decomposition = null, simulation = n
       }).join('')}</div>`
     : '';
   const busy = loading === 'plan';
-  return `<section class="yun-plan sc-card" aria-label="量力 · 立志之前先核一核">
-    <header><p class="sc-sec-name">量 力</p><h3>立一朵云之前，先看本周放不放得下</h3><p class="sc-muted">对照铺纸的作息与日历里已排的事，算出本周真实留白；只是试算，不会改动日历。</p></header>
-    <form data-yun-plan-form>
-      ${picks}
-      <div class="sc-form-grid">
-        <label class="sc-wide">志向<input id="yunPlanTitle" name="goal_title" type="text" maxlength="80" required placeholder="例如：完成复杂网络传播论文初稿"></label>
-        <label>尺度<select name="horizon"><option value="week">周志</option><option value="month" selected>月志</option><option value="term">学期志</option></select></label>
-        <label>每周投入（小时）<input name="weekly_hours_hint" type="number" step="0.5" min="0.5" max="60" value="4" required></label>
-      </div>
-      <details class="yun-plan-vs">
-        <summary>它要和别的事争时间？再填一个对照</summary>
-        <div class="sc-form-grid">
-          <label class="sc-wide">另一个承诺<input name="compare_title" type="text" maxlength="80" placeholder="例如：参加学院智能体竞赛"></label>
-          <label>每周投入（小时）<input name="compare_hours" type="number" step="0.5" min="0.5" max="60" placeholder="6"></label>
-        </div>
-      </details>
-      <div class="sc-form-foot"><span class="sc-muted">没定作息时只能粗算；去「铺纸」定好作息，结果才准。</span><button type="submit" class="primary-button" ${busy ? 'disabled' : ''}>${busy ? '正在核算…' : '核一核'}</button></div>
+  return `<section class="pk-plan" aria-label="替它拆成几步">
+    <form data-pk-plan>
+      <label>每周给它<input name="weekly_hours_hint" type="number" step="0.5" min="0.5" max="60" value="${goal?.hours || 4}" required>小时</label><button type="submit" ${busy ? 'disabled' : ''}>${busy ? '正在拆…' : '替我拆成几步，看放不放得下'}</button>
+      <details class="yun-plan-vs"><summary>还有别的事和它争时间</summary><div><label>另一件事<input name="compare_title" type="text" maxlength="80" placeholder="如：参加学院的比赛"></label><label>每周小时<input name="compare_hours" type="number" step="0.5" min="0.5" max="60" placeholder="6"></label></div></details>
     </form>
     ${compare}
     ${verdict}

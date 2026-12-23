@@ -1,9 +1,10 @@
 /**
- * 题跋顶上的「关于你」（v4.3）：记住的习惯与偏好、一天的作息、培养方案查询，合在一处。
+ * 知己顶上的「关于你」（v4.3）：记住的习惯与偏好、一天的作息、培养方案查询，合在一处。
  * 只产出 HTML 与查询结果，不碰存储。查课只看本机已有的方案与修读记录，差几学分、够不够毕业仍以服务核算为准。
  */
 import { STATUS_LABEL } from './academic-import.js';
 import { GROUP_STATES } from './academic-progress.js';
+import { cardMarkup, emptyCard } from './card.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const minutes = clock => { const [hour, minute] = String(clock).split(':').map(Number); return hour * 60 + minute; };
@@ -76,7 +77,7 @@ export function groupRows(plan, attempts, substitutions, result = null) {
 function planColumn({ plan, attempts = [], substitutions = [], result = null, stale = false, error = '' } = {}, planOpen) {
   const manage = text => `<button type="button" class="ab-link" data-about-plan aria-expanded="${planOpen}" aria-controls="academicPlan">${planOpen ? '收起方案' : text}</button>`;
   if (error) return `<p class="ab-none">${esc(error)}</p>${manage('打开方案')}`;
-  if (!plan) return `<p class="ab-none">把培养方案和修读记录放进来，这里就能直接查：某门课过没过、属于哪一组、还缺什么。</p>${manage('放进培养方案')}`;
+  if (!plan) return `<p class="ab-none">放进来以后，就能直接问它：某门课过没过、属于哪一组、还缺什么。</p>${manage('放进培养方案')}`;
   const rows = groupRows(plan, attempts, substitutions, result);
   return `<div class="ab-ask"><label class="sr-only" for="aboutAsk">查一门课</label><input id="aboutAsk" type="search" data-about-ask maxlength="60" autocomplete="off" placeholder="查一门课，或者问还缺什么"></div>
     <div class="ab-chips">${['还缺什么', '在修什么', '没过的'].map(word => `<button type="button" data-about-word="${word}">${word}</button>`).join('')}</div>
@@ -139,11 +140,9 @@ function memoryColumn({ profile, profileOpen }) {
       </div><div class="sc-form-foot"><button type="submit" class="primary-button">保存</button></div></form></details>`;
 }
 
-export function aboutMarkup({ profile, rhythm, focus, windows, academic, profileOpen = false, rhythmOpen = false, planOpen = false }) {
-  const who = [profile.major, profile.grade, profile.stage].filter(Boolean);
-  const goals = profile.primary_goals || [];
-  return `<section class="ab" aria-labelledby="aboutTitle">
-    <header><h2 id="aboutTitle">关于你，它记得这些</h2>${who.length || goals.length ? `<p>${who.map(esc).join('，')}${goals.length ? `${who.length ? '。' : ''}在做的事：${goals.map(esc).join('、')}` : ''}。</p>` : '<p>研墨说话、排日程、筛通知时都会照着这些来。你写的才算，随时能改能删。</p>'}</header>
+export function aboutMarkup({ card = emptyCard(), account = '', cardUi = {}, now = Date.now(), profile, rhythm, focus, windows, academic, profileOpen = false, rhythmOpen = false, planOpen = false }) {
+  return `<section class="ab" ${cardUi.editing ? 'aria-label="名帖"' : 'aria-labelledby="aboutTitle"'}>
+    <header>${cardMarkup({ card, profile, account, now, ...cardUi })}</header>
     <div class="ab-cols">
       <section class="ab-col sc-memory" aria-labelledby="aboutMemory"><h3 id="aboutMemory">习惯与偏好</h3>${memoryColumn({ profile, profileOpen })}</section>
       <section class="ab-col sc-rhythm" aria-labelledby="aboutRhythm"><h3 id="aboutRhythm">作息</h3>${rhythmColumn({ profile, rhythm, focus, windows, rhythmOpen })}</section>

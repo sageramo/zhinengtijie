@@ -46,7 +46,7 @@ test('收香：账先记好，笔记存不了也不影响；入口只在学习�
   assert.doesNotMatch(JSON.stringify([...app.data]) + app.calls.join(''), /SIXU_PRIVATE_72A/);
 });
 
-test('拾遗和笔记互不打扰：日历重画时正在写的框还是同一个，切回去随手记都在', async t => {
+test('锦囊和笔记互不打扰：日历重画时正在写的框还是同一个，切回去随手记都在', async t => {
   const app = await boot(t);
   app.visit('notes'); await wait();
   assert.ok(app.find('[data-wy-add]')); await app.click('[data-wy-view="notes"]'); await app.click('.nb-dir [data-nb="new"]');
