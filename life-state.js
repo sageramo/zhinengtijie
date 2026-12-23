@@ -201,7 +201,7 @@ function xue(snapshot, freeMinutes, focusMinutes, now) {
   const next = [...due].sort((a, b) => Date.parse(a.deadline_at) - Date.parse(b.deadline_at))[0] || null;
   const facts = [{ label: '七天内截止', value: `${due.length} 件` }];
   if (need) facts.push({ label: '还需工时', value: minutesText(need) });
-  if (focusMinutes) facts.push({ label: '本周砚耕', value: minutesText(focusMinutes) });
+  if (focusMinutes) facts.push({ label: '这周专注', value: minutesText(focusMinutes) });
   if (blank.length) facts.push({ label: '没填用时', value: `${blank.length} 件` });
   const base = { facts, due, late, need, blank, next, focus: focusMinutes };
   if (!active.length && !focusMinutes) return unknown({ ...base, headline: '手头没有记下的课业', ask: '最近有什么要交的？', confidence: 0 });

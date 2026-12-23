@@ -122,9 +122,8 @@ export function askMarkup(model, hushed) {
   return lines.length ? `<ul class="pl-asks">${lines.join('')}</ul>` : '';
 }
 export function headMarkup(model, { query = '' } = {}) {
-  const back = '<a class="pl-back" href="#/agent">‹ 知己</a>';
-  if (!model) return `${back}<h2>培养方案</h2><p class="pl-lead">放进来以后，这里会长成一株梅：一根枝是一个学期，一门必修课是一朵花，过了就点红。</p>`;
-  return `${back}<h2>培养方案</h2><p class="pl-lead">${esc(model.plan.label)} · ${esc(model.plan.version)}</p>
+  if (!model) return `<h2>培养方案</h2><p class="pl-lead">放进来以后，这里会长成一株梅：一根枝是一个学期，一门必修课是一朵花，过了就点红。</p>`;
+  return `<h2>培养方案</h2><p class="pl-lead">${esc(model.plan.label)} · ${esc(model.plan.version)}</p>
     <p class="pl-sum"><span><b data-pl-count="passed">${model.passed}</b><i>/ ${model.required.length}</i>门必修过了</span><span><b data-pl-count="doing">${model.doing}</b>门在修</span>${model.extra ? `<span><b data-pl-count="extra">${model.extra}</b>门选修过了</span>` : ''}</p>
     <div class="pl-ask"><label class="sr-only" for="planAsk">查一门课</label><input id="planAsk" type="search" data-pl-ask maxlength="60" autocomplete="off" value="${esc(query)}" placeholder="查一门课，或者问还缺什么"></div>`;
 }

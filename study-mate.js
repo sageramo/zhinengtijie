@@ -203,7 +203,7 @@ export function createStudyMate({ win = window, stage, host, clock = () => Date.
   }
   function record(minutes) {
     if (minutes < 1 || sitting.phase === 'rest') return false; // 歇脚不记账
-    host.log({ kind: 'study', title: title() || '案头砚耕', minutes, taskId: task()?.id || null }); return true;
+    host.log({ kind: 'study', title: title() || '伴读', minutes, taskId: task()?.id || null }); return true;
   }
   function slip() {
     const node = $('smSlip'); if (!open || !node) return; const got = slipAt(stats().sittings - 1);
@@ -281,7 +281,7 @@ export function createStudyMate({ win = window, stage, host, clock = () => Date.
   const cover = on => {
     const under = [...stage.parentElement.children].filter(node => node !== stage && !/^(SCRIPT|STYLE|LINK)$/.test(node.tagName));
     for (const node of under) node.toggleAttribute('inert', on && !(asPage && node.matches('[data-app]')));
-    for (const node of doc.querySelector('[data-app]')?.children || []) if (!node.matches('.side-nav, .side-nav-edge')) node.toggleAttribute('inert', on && asPage); // 当一页打开时，侧栏还要能用
+    for (const node of doc.querySelector('[data-app]')?.children || []) if (!node.matches('#topBar')) node.toggleAttribute('inert', on && asPage); // 当一页打开时，顶栏还要能用
   };
   const close = () => { if (asPage) host.leave(); else hide(); };
   function show({ minutes = 0, taskId = '', page = false } = {}) {

@@ -12,9 +12,9 @@ const DAY = 86400000;
 const OFFSET = 8 * 3600000;
 
 export const QUIET_MODES = [
-  { key: 'strict', label: '严格静默', gloss: '课上、专注或夜里非紧要不推' },
-  { key: 'balanced', label: '平衡', gloss: '两小时内截止可破例，低优静默' },
-  { key: 'open', label: '及时', gloss: '只要在清醒时段尽量早知会' },
+  { key: 'strict', label: '少打扰', gloss: '上课、专注和夜里，不急的都不推' },
+  { key: 'balanced', label: '平衡', gloss: '两小时内就截止的会破例推，不急的先收着' },
+  { key: 'open', label: '有事就说', gloss: '只要你醒着，就尽早告诉你' },
 ];
 export const TRUST_LABELS = {
   opportunity_capture: { name: '机会捕获', desc: '从订阅通知中筛出匹配你方向的机会' },
@@ -139,7 +139,7 @@ export function computeLocalInterruptionCost({ snapshot = null, focus = null, no
   if (wEnd === 0) wEnd = 24 * 60;
   if (nowMin < wStart || nowMin >= wEnd) {
     cost = Math.max(cost, 85);
-    reasons.push('不在日常作息唤醒时段内 (+85)');
+    reasons.push('还没到你起床的时候，或者已经睡下了 (+85)');
   }
 
   for (const r of snapshot?.routines || []) {
@@ -174,7 +174,7 @@ export function computeLocalInterruptionCost({ snapshot = null, focus = null, no
     const e = hhmmToMin(cw.end, -1);
     if (s >= 0 && e > s && nowMin >= s && nowMin < e) {
       cost = Math.max(cost, 65);
-      reasons.push('处于常用深度专注时段 (+65)');
+      reasons.push('是你平时最专注的时候 (+65)');
     }
   }
 
@@ -184,12 +184,12 @@ export function computeLocalInterruptionCost({ snapshot = null, focus = null, no
     const e = st.end_at ? Date.parse(st.end_at) : NaN;
     if (Number.isFinite(s) && Number.isFinite(e) && s <= now && now < e) {
       cost = Math.max(cost, 55);
-      reasons.push('处于休整/低精力状态 (+55)');
+      reasons.push('是你容易犯困的时候 (+55)');
       break;
     }
   }
 
-  if (!reasons.length) reasons.push('当前为空闲留白时段 (0)');
+  if (!reasons.length) reasons.push('现在空着 (0)');
   const state_label = cost >= 65 ? '深度专注 / 休息中' : (cost >= 35 ? '略忙碌' : '适合触达');
   return { cost: Math.min(100, cost), state_label, reasons };
 }
@@ -410,25 +410,25 @@ export function droppedThreadsCardMarkup({ threads = [] } = {}) {
   const current = threads.filter(t => !t.carried);
   const carried = threads.filter(t => t.carried);
   const rows = current.map(row).join('');
-  const older = carried.length ? `<details class="gov-carried"><summary>上周未竟 · ${carried.length} 条</summary><ul class="gov-thread-list">${carried.map(row).join('')}</ul></details>` : '';
+  const older = carried.length ? `<details class="gov-carried"><summary>上周留下的 ${carried.length} 条</summary><ul class="gov-thread-list">${carried.map(row).join('')}</ul></details>` : '';
   return `<section class="sc-card gov-threads" aria-label="锦囊清点">
-    <header class="sc-col-head"><div><p class="sc-sec-name">清 点</p><h3>本周悬空的 ${current.length} 个线头</h3></div><span class="sc-muted">本周自周一 00:00 起算 · 静默收集，不发打扰推送</span></header>
-    ${rows ? `<ul class="gov-thread-list">${rows}</ul>` : '<p class="sc-muted">本周没有新的悬空线头。</p>'}${older}
+    <h3>这周还悬着的<small>${current.length}</small></h3>
+    ${rows ? `<ul class="gov-thread-list">${rows}</ul>` : '<p class="sc-muted">这周没有新的。</p>'}${older}
   </section>`;
 }
 
 export function governanceSideCardMarkup({ governance = null, gate = null, auth = null } = {}) {
   const gov = normalizeGovernance(governance);
-  const g = gate || { cost: 0, state_label: '适合触达', reasons: ['当前为空闲留白时段 (0)'] };
+  const g = gate || { cost: 0, state_label: '适合触达', reasons: ['现在空着 (0)'] };
   const tSum = trustSummary(gov);
-  const quietTotal = gov.gate_stats.quiet_deferred + gov.gate_stats.quiet_archived;
-
   const modeButtons = QUIET_MODES.map(m =>
-    `<button type="button" class="gov-mode-btn" data-gov-quiet="${m.key}" aria-pressed="${gov.quiet_mode === m.key}" title="${escapeHTML(m.gloss)}">${m.label}</button>`
+    `<button type="button" class="gov-mode-btn" data-gov-quiet="${m.key}" aria-pressed="${gov.quiet_mode === m.key}">${m.label}</button>`
   ).join('');
+  const plain = { 不在日常作息唤醒时段内: '还没到你起床的时候，或者已经睡下了', 处于常用深度专注时段: '是你平时最专注的时候', '处于休整/低精力状态': '是你容易犯困的时候', '标记了休整/低精力状态': '你说过这会儿在歇着', '本轮已触达，防连续打扰冷却': '刚提醒过你', 当前为空闲留白时段: '现在空着' };
+  const why = (g.reasons || []).map(reason => String(reason).replace(/\s*[(（][+\-−]?\d+[)）]/g, '')).map(reason => plain[reason.trim()] || reason).filter(Boolean).join('，');
 
   const mutedChips = gov.muted_keywords.length
-    ? `<div class="gov-muted-list"><span>已少推关键词：</span>${gov.muted_keywords.map(k => `<button type="button" class="gov-muted-chip" data-gov-unmute="${escapeHTML(k)}" title="点击取消屏蔽">${escapeHTML(k)} ×</button>`).join('')}</div>`
+    ? `<div class="gov-muted-list"><span>这些词不再推：</span>${gov.muted_keywords.map(k => `<button type="button" class="gov-muted-chip" data-gov-unmute="${escapeHTML(k)}" title="点击取消屏蔽">${escapeHTML(k)} ×</button>`).join('')}</div>`
     : '';
 
   const auditRows = gov.filtered_audit.length
@@ -436,43 +436,24 @@ export function governanceSideCardMarkup({ governance = null, gate = null, auth 
         <div><strong>${escapeHTML(a.title)}</strong><small>${escapeHTML(a.source_name || '订阅源')} · ${escapeHTML(a.reason || `相关度 ${a.score} 分`)}</small></div>
         <button type="button" data-gov-rescue="${escapeHTML(a.id)}">这条该推给我</button>
       </li>`).join('')}</ul>`
-    : '<p class="xy-empty-hint">最近巡检暂无被过滤掉的条文。开启RSS订阅后，未命中的消息原因都会透明记在这里。</p>';
+    : '<p class="xy-empty-hint">还没有拦下过什么。以后没推给你的通知和原因都记在这里，拦错了可以捞回来。</p>';
 
-  const trustRows = TRUST_KEYS.map(key => {
-    const meta = TRUST_LABELS[key];
-    const rec = tSum.categories[key];
-    const progress = `${rec.accepted} 采纳 / ${rec.rejected} 拒绝${rec.undone ? ` / ${rec.undone} 撤回` : ''}`;
-    let op = '';
-    if (rec.level === 2) {
-      op = `<button type="button" class="gov-trust-btn is-l2" data-gov-trust-level="${key}:1" title="点击退回 L1 见习确认">L2 熟手 · 可降回</button>`;
-    } else if (rec.eligible_l2) {
-      op = `<button type="button" class="gov-trust-btn is-ready" data-gov-trust-level="${key}:2">解锁 L2 熟手</button>`;
-    } else {
-      op = `<span class="gov-trust-pill">L1 见习</span>`;
-    }
-    return `<li><div><strong>${escapeHTML(meta.name)}</strong><small>${progress}</small></div>${op}</li>`;
-  }).join('');
+  // 三类里只有「从通知里挑机会」真的会因为放手而少问一次，其余两类本来就先问你；没攒够采纳次数时不摆出来。
+  const rec = tSum.categories.opportunity_capture;
+  const trust = rec.level === 2
+    ? `<p class="gov-trust">把握大的通知，它现在直接放进「待收」。<button type="button" class="text-button" data-gov-trust-level="opportunity_capture:1">还是先问我</button></p>`
+    : rec.eligible_l2 ? `<p class="gov-trust">它挑的通知你收了 ${rec.accepted} 条。<button type="button" class="text-button" data-gov-trust-level="opportunity_capture:2">把握大的不用再问我</button></p>` : '';
 
-  return `<section class="sc-card gov-card" aria-label="静默与信任治理">
-    <p class="sc-sec-name">治 理</p>
-    <h3>静默路径与渐进信任</h3>
-    <div class="gov-cost-box">
-      <div class="gov-cost-head"><span>当前打断代价 <b>C(t) = ${g.cost}</b></span><em>${escapeHTML(g.state_label)}</em></div>
-      <div class="gov-cost-bar" aria-hidden="true"><i style="width:${g.cost}%"></i></div>
-      <p class="sc-muted">${escapeHTML((g.reasons || []).join(' · '))}${quietTotal ? ` · 已静默吸收 ${quietTotal} 次非紧要打扰` : ''}</p>
-      <div class="gov-modes" role="group" aria-label="静默门控档位">${modeButtons}</div>
-    </div>
-
+  return `<section class="sc-card gov-card" aria-label="什么时候可以打扰你">
+    <h3>什么时候可以打扰你</h3>
+    <div class="gov-modes" role="group" aria-label="打扰的程度">${modeButtons}</div>
+    <p class="gov-now">${escapeHTML(QUIET_MODES.find(m => m.key === gov.quiet_mode)?.gloss || '')}。${why ? `眼下${g.cost >= 60 ? '会先收着' : '可以推'}：${escapeHTML(why)}。` : ''}</p>
     <details class="gov-audit">
-      <summary>静默过滤审计${gov.filtered_audit.length ? `（${gov.filtered_audit.length} 条）` : ''}</summary>
+      <summary>它拦下的通知${gov.filtered_audit.length ? `（${gov.filtered_audit.length} 条）` : ''}</summary>
       ${mutedChips}
       ${auditRows}
     </details>
-
-    <div class="gov-trust">
-      <h4>渐进式信任阶梯${auth ? '' : '（本机记录）'}</h4>
-      <ul class="gov-trust-list">${trustRows}</ul>
-      <p class="gov-redline">永久人工门控红线：${HARD_GATES.join('、')} — 永远必须由你确认。</p>
-    </div>
+    ${trust}
+    <p class="gov-redline">改约定、排出冲突、占掉睡觉的时间、删东西，这几样永远先问你。</p>
   </section>`;
 }

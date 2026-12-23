@@ -4,11 +4,6 @@
 .study-stage { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #e9dfca; container: study / size; }
 .study-stage[hidden] { display: none; }
 html.study-open { overflow: hidden; }
-/* 伴读自成一页时，左缘的侧栏浮在书斋上面；坐定不动了，把手也隐去 */
-.study-page :is(.side-nav, .side-nav-edge) { z-index: 62; }
-.study-page:has(.sm[data-light="night"]) .side-nav-edge i { background: #f1e9d8; box-shadow: none; opacity: .34; }
-.study-page:has(.is-still.is-running) .side-nav-edge i { opacity: 0; }
-.study-page.side-nav-pinned .study-stage { left: var(--side-w, 0px); }
 .sm { --fx: .5; --paper: rgba(251, 246, 234, .9); --word: #1e2a35; --word-2: #4a5761; --line: rgba(30, 42, 53, .16); --go: #1d4660; --halo: #f6f0e2; position: absolute; inset: 0; color: var(--word); font-family: var(--font-ui); }
 .sm[data-light="night"] { --paper: rgba(24, 28, 34, .8); --word: #f1e9d8; --word-2: #c3bba9; --line: rgba(241, 233, 216, .2); --go: #c99a5b; --halo: #14181e; }
 .sm-scene { --w: max(100cqw, 177.78cqh); position: absolute; top: 50%; left: calc((100cqw - var(--w)) * var(--fx)); width: var(--w); aspect-ratio: 16 / 9; transform: translateY(-50%); transition: left .6s cubic-bezier(.3, .7, .2, 1); }
@@ -22,7 +17,6 @@ html.study-open { overflow: hidden; }
 .sm-her:focus-visible { outline: 2px dashed var(--word); outline-offset: -10px; }
 .sm-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(243, 235, 219, .55), rgba(243, 235, 219, 0) 38%); }
 [data-light="night"] .sm-shade { background: linear-gradient(90deg, rgba(14, 18, 24, .5), rgba(14, 18, 24, 0) 42%); }
-
 /* ---- 上沿：一起坐了多久，和几件可以伸手拿的东西 ---- */
 .sm-top { position: absolute; z-index: 3; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: calc(16px + env(safe-area-inset-top)) 22px 0 34px; transition: opacity .8s ease; }
 .sm-days { margin: 0; padding: 9px 14px; border-radius: 10px; background: var(--paper); font: 400 1.06rem/1.4 var(--font-kai); }
@@ -31,7 +25,6 @@ html.study-open { overflow: hidden; }
 .study-stage .sm-top button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--word); font: 500 .88rem/1 var(--font-ui); cursor: pointer; }
 .study-stage .sm-top button[hidden] { display: none; }
 .study-stage .sm-top button:hover, .study-stage .sm-top button[aria-expanded="true"] { background: var(--line); }
-
 /* ---- 左下：她说的话、时间、手边的几个动作 ---- */
 .sm-seat { position: absolute; z-index: 2; left: 34px; bottom: calc(30px + env(safe-area-inset-bottom)); width: min(400px, 100cqw - 68px); box-sizing: border-box; padding: 18px 22px 20px; border-radius: 12px; background: var(--paper); transition: background .8s ease; }
 .sm-say { display: flex; gap: 12px; align-items: baseline; min-height: 3.3em; margin: 0 0 12px; font: 400 1.18rem/1.65 var(--font-kai); }
@@ -69,7 +62,6 @@ html.study-open { overflow: hidden; }
 .study-stage :is(.sm-jot, .sm-own) input { flex: 1; min-width: 0; min-height: 42px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--word); font: 400 1rem/1.4 var(--font-serif); outline: none; }
 .study-stage :is(.sm-jot, .sm-own) input::placeholder { color: var(--word-2); opacity: 1; }
 :is(.sm-jot, .sm-own):focus-within { border-bottom-color: var(--word); box-shadow: 0 1px 0 var(--word); }
-
 /* ---- 抽屉：在时间上面，盖住窗，不盖住她 ---- */
 .sm-drawer { position: absolute; z-index: 2; left: 34px; top: calc(74px + env(safe-area-inset-top)); max-height: calc(100cqh - 478px); width: min(400px, 100cqw - 68px); box-sizing: border-box; overflow: hidden auto; padding: 18px 22px; border-radius: 12px; background: var(--paper); scrollbar-width: thin; animation: sm-in .3s cubic-bezier(.2, .8, .3, 1) both; }
 .sm-drawer[hidden] { display: none; }
@@ -105,7 +97,6 @@ html.study-open { overflow: hidden; }
 .sm-slip small { color: #5a666f; }
 .sm-slip span { display: block; margin-top: 10px; color: #6b757c; font-size: .78rem; }
 @keyframes sm-slip { from { opacity: 0; transform: translate(-30%, 46px) rotate(5deg); } }
-
 /* ---- 坐定之后，只剩她和时间 ---- */
 .is-still.is-running .sm-top { opacity: 0; }
 .is-still.is-running .sm-seat { background: none; }
@@ -114,7 +105,6 @@ html.study-open { overflow: hidden; }
 .is-still.is-running .sm-phase span { opacity: 0; }
 .is-still.is-running :is(.sm-phase, .sm-time) { text-shadow: 0 0 14px var(--halo), 0 0 4px var(--halo); }
 :is(.sm-say, .sm-acts, .sm-jot) { transition: opacity .8s ease; }
-
 /* ---- 手机竖屏：她在上半，字在下半 ---- */
 @container study (max-width: 760px) {
   .sm { --fx: .82; }
@@ -148,14 +138,12 @@ html.study-open { overflow: hidden; }
   .sm-say { min-height: 0; margin-bottom: 8px; font-size: 1.02rem; }
   .sm-drawer { left: 346px; top: 62px; width: 300px; max-height: calc(100cqh - 74px); }
 }
-
 /* ---- 收起之后角上的小计时 ---- */
-.study-chip { position: fixed; z-index: 39; left: calc(var(--side-w) + 22px); bottom: 26px; display: flex; align-items: baseline; gap: 10px; min-height: 44px; padding: 11px 16px; border: 0; border-radius: 8px; background: #1e2a35; color: #f4ecdc; font: 400 1.02rem/1.2 var(--font-kai); cursor: pointer; box-shadow: 0 16px 30px -18px rgba(20, 36, 50, .8); }
+.study-chip { position: fixed; z-index: 39; left: 22px; bottom: 26px; display: flex; align-items: baseline; gap: 10px; min-height: 44px; padding: 11px 16px; border: 0; border-radius: 8px; background: #1e2a35; color: #f4ecdc; font: 400 1.02rem/1.2 var(--font-kai); cursor: pointer; box-shadow: 0 16px 30px -18px rgba(20, 36, 50, .8); }
 .study-chip[hidden], html:is([data-current="home"], [data-current="enter"]) .study-chip { display: none; }
 .study-chip b { font: 500 1.02rem/1.2 var(--font-serif); font-variant-numeric: tabular-nums; }
 .study-chip b:empty { display: none; }
 @media (max-width: 1099px) { .study-chip { left: 14px; bottom: calc(74px + env(safe-area-inset-bottom)); } }
-
 /* ---- 浮窗 ---- */
 .sm-float { position: relative; height: 100vh; margin: 0; overflow: hidden; background: #1e2a35; color: #fbf6ea; }
 .smf-film :is(video, img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 30%; }

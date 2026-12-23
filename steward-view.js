@@ -13,9 +13,9 @@ import { RANGES, progressOf, sortGoals } from './peaks.js';
 
 export const PLACES = {
   today: '今朝', calendar: '日历', items: '诸事', time: '起居', focus: '观澜', study: '伴读',
-  notes: '锦囊', goals: '志向', council: '六司', courses: '培养方案', agent: '知己',
+  notes: '锦囊', goals: '志向', council: '六司', courses: '培养方案', agent: '名帖', recap: '复盘', settings: '设置',
 };
-const ALSO = { 岁时: 'calendar', 日程: 'calendar', 清单: 'items', 待办: 'items', 课表: 'time', 作息: 'time', 自习: 'study', 笔记: 'notes', 随手记: 'notes', 青云: 'goals', 目标: 'goals', 书房: 'focus', 方案: 'courses', 设置: 'agent', 名帖: 'agent', 首页: 'today', 今天: 'today' };
+const ALSO = { 岁时: 'calendar', 日程: 'calendar', 清单: 'items', 待办: 'items', 课表: 'time', 作息: 'time', 自习: 'study', 笔记: 'notes', 随手记: 'notes', 青云: 'goals', 目标: 'goals', 书房: 'focus', 方案: 'courses', 知己: 'agent', 周报: 'recap', 消息: 'recap', 提醒: 'settings', 备份: 'settings', 账号: 'settings', 首页: 'today', 今天: 'today' };
 const NAMED = { ...Object.fromEntries(Object.entries(PLACES).map(([route, name]) => [name, route])), ...ALSO };
 /** 「去观澜」「打开课表」：一听就懂的带路，不必问模型。 */
 export function directTo(text) {

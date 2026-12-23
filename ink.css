@@ -1,7 +1,6 @@
 /* 研墨抽屉（v4.2）：每一页右下角都有一池墨，点开是同一张纸。行为在 ink-panel.js。
    语汇：入口永远是坐在墨池里的研墨（yanmo.js）；开的时候墨从入口漫过来，纸在墨退去的地方露出来。朱砂只点一处：有东西等着收。 */
 :root { --ink-w: 0px; --ink-panel-w: clamp(400px, 32vw, 480px); }
-
 /* ---- 右下角：研墨坐在墨池里（样子在 yanmo.css）。鼠标停上来或键盘走到，名字和快捷键才从左边伸出来 ---- */
 .ink-fab { position: fixed; z-index: 39; right: 20px; bottom: 18px; display: flex; flex-direction: row-reverse; align-items: center; height: 56px; min-height: 0; min-width: 0; padding: 0; border: 0; background: none; color: var(--bd-ink); font: 400 1.06rem/1 var(--font-kai); white-space: nowrap; cursor: pointer; transition: opacity .25s ease, transform .25s ease, visibility .25s; }
 .ink-fab .ym-seat { --seat: 56px; }
@@ -15,7 +14,6 @@
 .ink-waiting .ink-fab .ink-count:empty { display: block; min-width: 12px; width: 12px; height: 12px; padding: 0; right: 0; top: 6px; }
 html:is([data-current="home"], [data-current="enter"], .ink-open, .say-in-view[data-current="today"]) .ink-fab { opacity: 0; visibility: hidden; transform: translateY(12px); }
 @media (prefers-reduced-motion: reduce) { .ink-fab-words { transition: none; } }
-
 /* ---- 纸 ---- */
 .ink-panel { position: fixed; z-index: 50; inset: 0 0 0 auto; width: var(--ink-panel-w); box-sizing: border-box; display: flex; flex-direction: column; background: #fbf6ea; color: var(--bd-ink); box-shadow: -1px 0 0 rgba(30, 42, 53, .1), -30px 0 60px -40px rgba(20, 36, 50, .5); container: ink / inline-size; }
 .ink-panel[hidden] { display: none; }
@@ -26,7 +24,6 @@ html:is([data-current="home"], [data-current="enter"], .ink-open, .say-in-view[d
 .ink-flood { position: absolute; inset: 0; z-index: 6; pointer-events: none; opacity: 0; background: radial-gradient(circle at var(--ix, 100%) var(--iy, 100%), #15212b 0, #233443 32%, rgba(74, 96, 118, .8) 62%, rgba(160, 176, 186, .35) 100%); }
 .ink-open .ink-flood { animation: ink-ebb .78s cubic-bezier(.35, .1, .3, 1) both; }
 @keyframes ink-ebb { 0% { opacity: 1; } 35% { opacity: .82; } 100% { opacity: 0; } }
-
 .ink-bar { display: flex; align-items: center; gap: 4px; flex: none; min-height: 62px; padding: 8px 12px 8px 18px; box-sizing: border-box; border-bottom: 1px solid rgba(30, 42, 53, .1); }
 .ink-bar .ym-seat { --seat: 42px; margin: 6px 10px 0 0; }
 .ink-bar strong { flex: 1; font: 400 1.42rem/1 var(--font-kai); }
@@ -35,7 +32,6 @@ html:is([data-current="home"], [data-current="enter"], .ink-open, .say-in-view[d
 .ink-bar .ink-bar-icon { display: grid; place-items: center; width: 40px; padding: 0; }
 .ink-bar button:hover, .ink-bar button[aria-expanded="true"] { background: rgba(30, 42, 53, .07); color: var(--bd-ink); }
 .ink-body { position: relative; flex: 1; min-height: 0; display: flex; }
-
 /* ---- 对话 ---- */
 .ink-chat { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ink-scroll { flex: 1; min-height: 0; overflow: hidden auto; padding: 22px 20px 8px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(30, 42, 53, .22) transparent; }
@@ -66,7 +62,6 @@ html:is([data-current="home"], [data-current="enter"], .ink-open, .say-in-view[d
 #parseNotice.send { background: #17232e; box-shadow: none; }
 #parseNotice.send:hover { background: var(--bd-blue); }
 .ink-composer .field-help:empty { display: none; }
-
 /* ---- 记录与工具：从左边滑出来盖在对话上，铺开时并排 ---- */
 .ink-rail { position: absolute; z-index: 4; inset: 0; display: grid; align-content: start; gap: 22px; padding: 16px 18px 24px; box-sizing: border-box; overflow: hidden auto; background: #f4eddd; opacity: 0; visibility: hidden; transform: translateX(16px); transition: opacity .2s ease, transform .28s cubic-bezier(.2, .8, .3, 1), visibility .2s; }
 .is-rail-open .ink-rail { opacity: 1; visibility: visible; transform: none; }
@@ -77,16 +72,15 @@ html:is([data-current="home"], [data-current="enter"], .ink-open, .say-in-view[d
 .ink-panel .rail-head button:hover { border-color: var(--bd-blue); color: var(--bd-blue); }
 .ink-panel .rail-block h3 { font: 600 .92rem/1.4 var(--font-serif); letter-spacing: 0; color: var(--bd-ink-2); }
 .ink-panel .rail-list li, .ink-panel .rail-tools .extra-card :is(summary, button) { font-size: .9rem; }
-
 /* ---- 宽屏：页面让出位置，边说边看日历变 ---- */
 @media (min-width: 1200px) {
   html.ink-open:not(.ink-wide):not([data-current="home"]):not([data-current="enter"]) { --ink-w: var(--ink-panel-w); }
-  html.has-side-nav [data-app] { padding-right: var(--ink-w); transition: padding-right .4s cubic-bezier(.3, .7, .2, 1); }
+  [data-app] { padding-right: var(--ink-w); transition: padding-right .4s cubic-bezier(.3, .7, .2, 1); }
   html.ink-open:not(.ink-wide) .page-calendar .cal-body { grid-template-columns: minmax(0, 1fr); }
   html.ink-open:not(.ink-wide) .cal-aside.is-desk { display: none; }
 }
 @media (min-width: 1100px) {
-  html.ink-wide .ink-panel { width: calc(100vw - var(--side-w)); box-shadow: none; }
+  html.ink-wide .ink-panel { top: var(--hdr-h, 56px); width: 100vw; box-shadow: none; }
 }
 @container ink (min-width: 860px) {
   .ink-rail { position: static; flex: none; width: 290px; opacity: 1; visibility: visible; transform: none; border-right: 1px solid rgba(30, 42, 53, .1); }
@@ -95,7 +89,6 @@ html:is([data-current="home"], [data-current="enter"], .ink-open, .say-in-view[d
   .ink-composer { padding-inline: max(28px, (100% - 800px) / 2); }
 }
 html.ink-wide .ink-bar-text { visibility: hidden; }
-
 /* ---- 窄抽屉里的回复卡片：按抽屉的宽度排，不按窗口 ---- */
 @container ink (max-width: 640px) {
   .turn-items li.turn-item { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "glyph kind" "glyph title" "glyph when" "glyph estimate"; padding: 11px 12px; }
@@ -105,7 +98,6 @@ html.ink-wide .ink-bar-text { visibility: hidden; }
   .composer-hint { display: none; }
   .tool-pop { max-width: calc(100cqw - 40px); }
 }
-
 /* ---- 手机与平板：整屏一张纸 ---- */
 @media (max-width: 1099px) {
   .ink-fab { display: none; }
@@ -125,7 +117,7 @@ html.ink-wide .ink-bar-text { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ink-open .ink-panel, .ink-panel.is-leaving, .ink-open .ink-flood { animation: none; }
-  .ink-fab, .ink-rail, html.has-side-nav [data-app] { transition: none; }
+  .ink-fab, .ink-rail, [data-app] { transition: none; }
 }
 /* 抽屉开着的时候案头让位，它的开关也一并收起 */
 @media (min-width: 1200px) { html.ink-open:not(.ink-wide) .page-calendar [data-cal-desk] { display: none; } }

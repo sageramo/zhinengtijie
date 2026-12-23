@@ -47,8 +47,6 @@ button.mei-f:hover::after { opacity: 1; visibility: visible; transform: translat
 .pl-hero { position: relative; }
 .pl-tree { position: relative; }
 .pl-head { position: absolute; z-index: 7; left: 0; top: 0; width: min(43%, 500px); }
-.pl-back { display: inline-flex; align-items: center; min-height: 34px; color: var(--bd-ink-3); font: 500 .94rem/1 var(--font-ui); text-decoration: none; }
-.pl-back:hover { color: var(--bd-blue); text-decoration: underline; text-underline-offset: 4px; }
 [data-app] .pl-head h2 { font: 700 2.3rem/1.25 var(--font-serif); color: var(--bd-ink); letter-spacing: .02em; }
 .pl-lead { max-width: 32em; margin-top: 4px !important; color: var(--bd-ink-2); font: 400 1rem/1.7 var(--font-ui); }
 .pl-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 22px; margin-top: 8px !important; color: var(--bd-ink-2); font: 400 1rem/1.5 var(--font-ui); }

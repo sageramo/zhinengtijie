@@ -47,10 +47,13 @@ import { suggestGapSession } from './companion.js';
 import { createStudyMate } from './study-mate.js';
 import { isBlankWorkspace, mergeWithBase, mergeWorkspaces, sameWorkspace, workspaceChanges } from './cloud-merge.js';
 import { addWish, inferWishKind, orderWoyouItems, relatedTurnMarkup, removeWish, reorderWishes, updateWish, woyouBoardMarkup, woyouTabs, woyouSceneMarkup } from './woyou.js';
-import { SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, currentInbox, computeLocalFeedback, liangliMarkup, reachCardMarkup, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile, stepTitle } from './sice-agent.js';
+import { SICE_LOCAL_STORAGE_KEY, accountBoxMarkup, watchMarkup, currentInbox, computeLocalFeedback, liangliMarkup, reachCardMarkup, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile, stepTitle } from './sice-agent.js';
 import { computeLocalInterruptionCost, detectDroppedThreads, droppedThreadsCardMarkup, governanceSideCardMarkup, normalizeGovernance, recordTrustOutcome, setTrustLevelLocal, unionThreads } from './governance.js';
 import { markTitleEdited, stampNewItems, stampUnseen, userEditedFields } from './item-meta.js';
 import { createYanmo } from './yanmo.js';
+import { createShell, faceMarkup } from './shell.js';
+import { filterMarkup, groupByDay, leadText as itemsLead } from './items-view.js';
+import { leadText as timeLead, weekSheetMarkup } from './time-view.js';
 import { cardMarkup, deskOf, directTo, errandMarkup, guideMarkup, isAsking, wantsSteward } from './steward-view.js';
 import { beijingToday, friendlyError, hasRelativeWord, referenceFor } from './ink-input.js';
 
@@ -70,8 +73,8 @@ const DEFAULT_WINDOW = [...Array(5).fill({ start: '08:00', end: '23:00' }), ...A
 const DEFAULT_PERIODS = ['1 08:00-08:50', '2 09:00-09:50', '3 10:10-11:00', '4 11:10-12:00', '5 13:30-14:20', '6 14:20-15:10',
   '7 15:30-16:20', '8 16:20-17:00', '9 18:00-18:50', '10 19:00-19:50', '11 20:00-20:50', '12 21:00-21:50'].join('\n');
 // 书画 names: 底色 routine, 留白 free, 落笔 work and appointments, 突发 temporary, 叠墨 conflict, 待书 undefined.
-const TASK_STATE = { time_invalid: ['待书：请核对任务时间', 'undefined'], scheduled: ['已落笔', 'ok'], estimate_undefined: ['只标截止', ''], deadline_undefined: ['待书：截止未填', 'undefined'],
-  free_time_undefined: ['待书：留白未设定', 'undefined'], short: ['留白不够落笔', 'conflict'], overdue: ['已过截止', 'conflict'],
+const TASK_STATE = { time_invalid: ['时间要核对', 'undefined'], scheduled: ['排好了', 'ok'], estimate_undefined: ['只标截止', ''], deadline_undefined: ['缺截止时间', 'undefined'],
+  free_time_undefined: ['先定作息', 'undefined'], short: ['空着的时间不够', 'conflict'], overdue: ['已过截止', 'conflict'],
   beyond_horizon: ['截止超出31天，临近再排', 'undefined'], not_attempted: ['暂未安排', 'undefined'], completed: ['已完成', 'done'], cancelled: ['不做了', 'done'] };
 const currentMinuteISO = () => new Date(Math.ceil(Date.now() / 60000) * 60000).toISOString().replace(/\.\d{3}Z$/, 'Z');
 const toLocalInput = iso => isTimestamp(iso) ? new Date(Date.parse(iso) + OFFSET).toISOString().slice(0, 16) : '';
@@ -115,9 +118,8 @@ let solveState = null; // 精确重排 for the shown week: { loading } | { error
 let pendingDiff = null; // a change notice waiting for the user's word: { text, revision, result }
 let skipDiffFor = ''; // the text the user chose to import as new despite a detected change
 let groupMask = null; // my anonymous free mask for the shown week: { code, mask, range, slot }
-let workGroup = null; // which 落笔 group is spread open ('appointment' | 'personal' | 'deadline' | 'temporary'); null = pick one
+let itemsKind = 'all'; // 诸事只看哪一类：'all' | 'deadline' | 'personal' | 'appointment' | 'temporary'
 const weighs = {}; // conflictKey -> { loading, error, pick, reason, note } from 请模型权衡
-const TIER_LABEL = { timed: '定时', deadline: '定期限', day: '定日', pending: '待定' };
 const isPhoneViewport = () => typeof window !== 'undefined' && window.innerWidth <= 760;
 // 日历的粗细（周 / 四时 / 月）与案头开合，只记在这台设备上；手札、锦囊、志向不再各占一幅画卷（v4.1）。
 const CAL_VIEW_KEY = 'sixu.calendar-view.v1';
@@ -235,90 +237,10 @@ function tell(message, type = '', action = null) {
 }
 $('appMessage').addEventListener('click', () => { window.clearTimeout(tellTimer); $('appMessage').hidden = true; });
 
-// ---- The header floats over the page: pages leave room for it (--hdr-h), and it tucks away while the
-// user scrolls down, coming back on scrolling up, on pointing at the top edge, on focus, or from its handle.
-const siteHeader = document.querySelector('[data-app] .site-header');
-if (typeof ResizeObserver === 'function') {
-  const observer = new ResizeObserver(() => {
-    document.documentElement.style.setProperty('--hdr-h', `${siteHeader.offsetHeight}px`);
-  });
-  observer.observe(siteHeader);
-}
-{
-  let lastY = window.scrollY;
-  // .130 去掉了收起后露出的「司序 ⌄」小签：往上滚、鼠标移到顶边或键盘聚焦都会让顶栏回来，用不着它。
-  const tuck = on => { siteHeader.classList.toggle('is-tucked', on); };
-  // 起居 / 诸事 run their entrances full-bleed under the header, so a tucked header there reads as the
-  // navigation vanishing: on those pages it stays put. Every page change brings it back (.99).
-  const pinned = () => ['time', 'items'].includes(document.documentElement.dataset.current);
-  window.addEventListener('scroll', () => {
-    const y = window.scrollY;
-    if (y < 48 || y < lastY - 6 || pinned()) tuck(false);
-    else if (y > lastY + 6 && !siteHeader.contains(document.activeElement)) tuck(true);
-    lastY = y;
-  }, { passive: true });
-  document.addEventListener('sixu:route', () => { lastY = window.scrollY; tuck(false); });
-  document.addEventListener('pointermove', event => { if (event.pointerType === 'mouse' && event.clientY < 40) tuck(false); }, { passive: true });
-  siteHeader.addEventListener('focusin', () => tuck(false));
-}
-function openRoll(key) {
-  const roll = document.querySelector(`[data-roll="${key}"]`);
-  const group = roll?.closest('[data-rolls]');
-  if (!group) return;
-  group.dataset.open = key;
-  for (const item of group.querySelectorAll('[data-roll]')) item.classList.toggle('is-open', item === roll);
-  for (const face of group.querySelectorAll('[data-roll-open]')) face.setAttribute('aria-expanded', String(face.dataset.rollOpen === key));
-}
-function closeRolls(group) {
-  settleHeld();
-  delete group.dataset.open;
-  for (const item of group.querySelectorAll('[data-roll]')) item.classList.remove('is-open');
-  for (const face of group.querySelectorAll('[data-roll-open]')) face.setAttribute('aria-expanded', 'false');
-}
-document.addEventListener('click', event => {
-  const face = event.target.closest('[data-roll-open]');
-  if (face) {
-    openRoll(face.dataset.rollOpen);
-    $(face.getAttribute('aria-controls')).querySelector('[data-roll-close]').focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: scrollBehavior() });
-    return;
-  }
-  const back = event.target.closest('[data-roll-close]');
-  if (back) {
-    const roll = back.closest('[data-roll]');
-    closeRolls(roll.closest('[data-rolls]'));
-    roll.querySelector('[data-roll-open]').focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: scrollBehavior() });
-  }
-});
-function renderRollFaces() {
-  const set = (key, lines) => {
-    const el = $(`rollSummary-${key}`);
-    if (el) el.innerHTML = lines.filter(Boolean).map(line => `<span>${line}</span>`).join('');
-  };
-  const piles = pastPiles();
-  set('past', [Object.values(piles).some(list => list.length) ? `<b>${piles.missed.length}</b> 件过了没勾 · <b>${piles.done.length}</b> 件做完` : '眼下没有旧事']);
-  const routines = snapshot.routines;
-  set('routine', [routines.length ? `<b>${routines.length}</b> 处每周照例` : '没有底色也能算，铺了更准',
-    routines.slice(0, 3).map(item => escapeHTML(item.title)).join('、') + (routines.length > 3 ? ' 等' : '')]);
-  const windows = snapshot.daily_window;
-  const ranges = windows ? [...new Set(windows.filter(Boolean).map(window => `${window.start}–${window.end}`))] : [];
-  const adds = snapshot.free_adjustments.length;
-  set('free', [windows ? `作息 ${ranges.slice(0, 2).join('、')}${ranges.length > 2 ? ' 等' : ''}` : '<em>作息未设定，留白待书</em>', adds ? `<b>${adds}</b> 处临时调整` : '']);
-  const active = list => list.filter(item => item.status === 'active' && !isPast(item));
-  const appointments = active(snapshot.events).filter(item => item.kind === 'appointment');
-  const events = active(snapshot.events).filter(item => item.kind !== 'appointment');
-  const tasks = active(snapshot.tasks).filter(task => !inMemo(task));
-  const personal = tasks.filter(isPersonal).length;
-  const pendingTasks = tasks.filter(task => task.deadline_at === null).length;
-  const pendingEvents = events.filter(item => !item.start_at || !item.end_at).length;
-  // 个人任务里只有填了预计用时（定了时）的算落笔；没填的是点墨里的待办，不重复计数。
-  const timedPersonal = tasks.filter(task => isPersonal(task) && task.estimate_minutes !== null).length; // 与落笔卷里列出的同一口径
-  set('work', [`<b>${appointments.length}</b> 件约定 · <b>${timedPersonal}</b> 件个人任务 · <b>${tasks.length - personal}</b> 件截止之事 · <b>${events.length}</b> 件突发`, pendingTasks + pendingEvents ? `<em>${pendingTasks + pendingEvents} 件待书</em>` : '']);
-  const todos = tasks.filter(task => isPersonal(task) && task.estimate_minutes === null).length;
-  const goals = currentGoals();
-  set('event', [`<b>${todos}</b> 件待办 · <b>${goals.length}</b> 个目标`, goals.slice(0, 2).map(goal => escapeHTML(goal.title)).join('、')]);
-}
+// ---- 顶栏常驻（shell.js）；各页按 --hdr-h 给它让位 ----
+const topBar = $('topBar');
+if (typeof ResizeObserver === 'function') new ResizeObserver(() => document.documentElement.style.setProperty('--hdr-h', `${topBar.offsetHeight}px`)).observe(topBar);
+createShell();
 function busy(button, value, idle, working) {
   button.disabled = value;
   button.setAttribute('aria-busy', String(value));
@@ -366,7 +288,6 @@ const siceState = {
   reachBusy: '',
   reachTest: null,
   webPush: { supported: 'PushManager' in window && 'serviceWorker' in navigator && 'Notification' in window, iosNeedHomeScreen: false, subscribed: false, endpoint: '' },
-  authPanelOpen: false,
   pwPanelOpen: false,
   pwBusy: false,
   syncStatus: authSession ? '云端已连接' : '',
@@ -407,7 +328,7 @@ syncLegacyXieyiNotes();
 function commitXieyi(next) {
   xieyiState = normalizeXieyiState(next);
   writeXieyi(storage, xieyiState);
-  renderDianmo();
+  renderGoalBrief();
   renderBoards();
   renderFocusPage();
   renderSicePage();
@@ -467,8 +388,8 @@ async function refreshPersistLabel() {
   const box = $('persistStatus');
   if (!box) return;
   const status = await checkPersistentStorage();
-  if (!status.supported) box.textContent = '浏览器防清理保护：当前浏览器未开放持久存储接口，建议定期复制加密恢复码。';
-  else box.textContent = status.persisted ? '浏览器防清理保护：已开启（浏览器不会轻易自动清空本地清单）。' : '浏览器防清理保护：未授权，可点击上方按钮申请；若手动清理缓存仍需加密恢复码还原。';
+  if (!status.supported) box.textContent = '这个浏览器不能保证一直留着清单，隔一阵存一份备份。';
+  else box.textContent = status.persisted ? '浏览器答应了不会自己清掉清单。' : '浏览器空间不够时可能会清掉清单，点上面的「别让浏览器清掉」。';
 }
 
 async function save() {
@@ -502,10 +423,10 @@ async function save() {
       if (!box) return;
       if (written.ok) {
         const clock = new Date(Date.now() + OFFSET).toISOString().slice(11, 16);
-        box.textContent = `本地自动双写：已同步到 ${autoBackupHandle.name || '本地备份文件'}（${clock}）。`;
+        box.textContent = `${clock} 存进了 ${autoBackupHandle.name || '那个文件'}。`;
         markBackedUp();
       } else {
-        box.textContent = `本地自动双写未成功（${written.error}），清单仍安全保存在浏览器中。`;
+        box.textContent = `没存进文件（${written.error}），清单还在浏览器里。`;
       }
     });
   }
@@ -545,11 +466,12 @@ function commit(next, { render = 'all', unlock = false, origin = 'created' } = {
   lifePanel?.onSnapshot(before, next);
   return written;
 }
+/** 清单里的一件事：筛掉了也先放出来，再走过去。 */
+function itemElement(id) {
+  if (!$(`item-${id}`) && itemsKind !== 'all') { itemsKind = 'all'; renderItems(); }
+  return $(`item-${id}`);
+}
 function showOnPage(element, block = 'start') {
-  const roll = element.closest('[data-roll]');
-  if (roll) openRoll(roll.dataset.roll);
-  const group = element.closest?.('[data-group]');
-  if (group) { workGroup = group.dataset.group; spreadWorkGroup(workGroup); }
   for (let fold = element.parentElement?.closest('details'); fold; fold = fold.parentElement.closest('details')) fold.open = true;
   const editor = element.querySelector?.(':scope > .item-edit');
   if (editor) { editor.open = true; openCards.add(element.dataset.itemId); }
@@ -1082,24 +1004,12 @@ function undefinedCount() {
   return tasks + events;
 }
 function renderBadges() {
-  renderRollFaces();
   const count = undefinedCount();
-  const itemsCountEl = $('itemsCount');
-  if (itemsCountEl) itemsCountEl.textContent = count ? String(count) : '';
-  const summaryNote = $('itemsSummaryNote');
-  if (summaryNote) {
-    // 与诸事两卷同一口径：落笔 = 定了时间的（约定、突发、截止之事、填了用时的个人任务）；点墨 = 没填用时的个人待办 + 未成的目标。
-    const live = snapshot.tasks.filter(t => t.status === 'active' && !inMemo(t) && !isPast(t));
-    const todos = live.filter(t => isPersonal(t) && t.estimate_minutes === null).length;
-    const luobi = live.length - todos + snapshot.events.filter(e => e.status === 'active' && !isPast(e)).length;
-    const dianmo = todos + currentGoals().length;
-    summaryNote.textContent = luobi + dianmo > 0 ? `落笔 ${luobi} 件 · 点墨 ${dianmo} 件` : '查看与管理导入事项';
-  }
+  $('itemsCount').textContent = count ? String(count) : '';
   const weekClashCount = calendarResult ? visibleConflicts(conflictsInWeek(calendarResult.conflicts, shownWeek()), lightDeadlineIds()).length : 0;
   $('conflictCount').textContent = weekClashCount ? String(weekClashCount) : '';
   const unreadInbox = liveInbox().filter(item => item.status === 'unread' && item.kind !== 'opportunity').length;
-  const inboxBadge = $('agentInboxCount');
-  if (inboxBadge) inboxBadge.textContent = unreadInbox ? String(unreadInbox) : '';
+  for (const id of ['agentInboxCount', 'recapCount']) if ($(id)) $(id).textContent = unreadInbox ? String(unreadInbox) : '';
   const caught = siceState.inbox.filter(item => item.status === 'unread' && item.kind === 'opportunity').length;
   if ($('catchCount')) $('catchCount').textContent = caught ? String(caught) : '';
   renderCatch();
@@ -1116,7 +1026,8 @@ function evidenceMarkup(item) {
 function taskState(task) {
   if (task.status !== 'active') return TASK_STATE[task.status];
   const computed = calendarResult?.tasks.find(entry => entry.id === task.id)?.state;
-  if (isPersonal(task) && (computed === 'deadline_undefined' || (!computed && task.deadline_at === null))) return ['待书：哪天做未定', 'undefined'];
+  if (isPersonal(task) && (computed === 'deadline_undefined' || (!computed && task.deadline_at === null))) return ['没定哪天做', 'undefined'];
+  if (computed === 'overdue' && !isPast(task)) return ['', '']; // 只定了哪天的，今天没过完就不算过
   if (computed) return TASK_STATE[computed] || ['', ''];
   if (task.deadline_at === null) return TASK_STATE.deadline_undefined;
   if (task.estimate_minutes === null) return TASK_STATE.estimate_undefined;
@@ -1124,43 +1035,47 @@ function taskState(task) {
 }
 function eventState(event) {
   if (event.status === 'cancelled') return ['不参加了', 'done'];
-  if (!event.start_at) return ['待书：时间待定', 'undefined'];
-  if (!event.end_at) return ['待书：结束未填', 'undefined'];
-  if (calendarResult?.conflicts.some(conflict => conflict.items.some(item => item.id === event.id))) return ['叠墨：与他事相撞', 'conflict'];
-  return [event.kind === 'appointment' ? '已落笔' : '已排上', 'ok'];
+  if (!event.start_at) return ['缺时间', 'undefined'];
+  if (!event.end_at) return ['缺结束时间', 'undefined'];
+  if (calendarResult?.conflicts.some(conflict => conflict.items.some(item => item.id === event.id))) return ['和别的事撞了', 'conflict'];
+  return [event.kind === 'appointment' ? '定下了' : '排好了', 'ok'];
 }
-/** One plain line under the title: when, where, how long. The full fields sit in the folded editor. */
+/** 标题后面那一小行：几点、在哪、多久。日子单独包着，单子已经按天分好段的时候就不用再说一遍。回的是 HTML。 */
+const DAY_SLOT = { chen: '上午', wu: '中午', bu: '下午', mu: '晚上' };
 function itemMeta(item) {
+  const dated = iso => { const [day, clock] = readable(iso).split(' '); return `<span class="it-date">${day} </span>${clock}`; };
+  const took = item.estimate_minutes ? `约 ${minutesLabel(item.estimate_minutes)}` : '';
   if (item.deadline_at !== undefined) {
-    const when = isPersonal(item) && !hasPersonalClock(item) ? (personalDay(item) ? `${personalDay(item).slice(5).replace('-', '月')}日做` : '哪天做待书')
-      : item.deadline_at ? `截止 ${readable(item.deadline_at)}` : '截止待书';
-    return `${when} · ${item.estimate_minutes === null ? '用时选填' : `预计 ${minutesLabel(item.estimate_minutes)}`}`;
+    if (isPersonal(item) && !hasPersonalClock(item)) {
+      const day = personalDay(item); if (!day) return '还没定哪天';
+      const [, month, date] = day.split('-').map(Number);
+      return [`<span class="it-date">${month}月${date}日 </span>${DAY_SLOT[xieyiState.slots?.[item.id] || inferSlotFromText(item.title) || slotFromTimestamp(item.earliest_start_at || item.deadline_at)] || ''}`, took].filter(Boolean).join(' · ');
+    }
+    return [item.deadline_at ? `${dated(item.deadline_at)} 前` : '', took].filter(Boolean).join(' · ');
   }
-  const when = item.start_at ? `${readable(item.start_at)}${item.end_at ? ` – ${readable(item.end_at).split(' ')[1]}` : ' 开始，结束待书'}` : '时间待书';
-  return [when, item.location].filter(Boolean).join(' · ');
+  const when = item.start_at ? `${dated(item.start_at)}${item.end_at ? `–${readable(item.end_at).split(' ')[1]}` : ' 开始'}` : '';
+  return [when, item.location ? escapeHTML(item.location) : ''].filter(Boolean).join(' · ');
 }
-/** The editor opens when the user opened it, or when something is still missing (待书). */
-function editorOpen(item) {
-  if (openCards.has(item.id)) return true;
-  if (item.status !== 'active') return false;
-  return item.deadline_at !== undefined ? item.deadline_at === null && !(isPersonal(item) && personalDay(item))
-    : !item.start_at || !item.end_at;
-}
+/** 只有自己点开的才展开；缺日子的在单子最前面，旁边写着缺什么。 */
+const editorOpen = item => openCards.has(item.id);
 const stateBadge = ([text, kind]) => `<span class="item-state${kind ? ` is-${kind}` : ''}" data-item-state>${escapeHTML(text)}</span>`;
+/** 一件事收起来的样子：一行。标题就地可改；状态只在缺东西或撞了的时候露面；其余都在右边那个「改」里。 */
+function rowMarkup(item, { kind, name, state, tick }) {
+  return `<div class="item-top">${tick}<input class="item-title" data-field="title" value="${escapeHTML(item.title)}" aria-label="${name}" maxlength="200"><p class="item-meta" data-item-meta>${itemMeta(item)}</p>${stateBadge(state)}<span class="item-kind">${kind}</span></div>`;
+}
 function taskMarkup(task) {
   const active = task.status === 'active';
   const learned = task.estimate_minutes === null && active ? suggestEstimate(estimateMemory, task.title) : null;
   const chips = (learned ? `<button type="button" class="chip is-learned" data-estimate="${learned.minutes}" aria-pressed="false" title="按你记录过的实际用时">${escapeHTML(learned.label)}</button>` : '')
     + ESTIMATE_PRESETS.map(preset => `<button type="button" class="chip" data-estimate="${preset.minutes}" aria-pressed="${task.estimate_minutes === preset.minutes}">${preset.label}</button>`).join('');
-  const kind = isPersonal(task) ? ['work', '个人任务'] : ['deadline', '截止'];
+  const kind = isPersonal(task) ? ['work', '任务'] : ['deadline', '截止'];
   const tier = itemTier(task, 'task');
   const isRoughPersonal = isPersonal(task) && !hasPersonalClock(task);
   const slot = xieyiState.slots?.[task.id] || inferSlotFromText(task.title) || slotFromTimestamp(task.earliest_start_at || task.deadline_at) || 'bu';
-  const slotLabel = tier === 'day' ? `定日 · ${SLOT_NAMES[slot] || '晡'}` : (isRoughPersonal && tier !== 'pending' ? `已排时序 · ${SLOT_NAMES[slot] || '晡'}` : TIER_LABEL[tier]);
   const slotField = isRoughPersonal && tier !== 'pending' ? `<label>时段<select data-field="xieyi_slot"><option value="chen"${slot === 'chen' ? ' selected' : ''}>晨 · 上午</option><option value="wu"${slot === 'wu' ? ' selected' : ''}>午 · 中午</option><option value="bu"${slot === 'bu' ? ' selected' : ''}>晡 · 下午</option><option value="mu"${slot === 'mu' ? ' selected' : ''}>暮 · 晚间</option></select></label>` : '';
   return `<article class="item-card is-${kind[0]}${active ? '' : ' is-inactive'}" data-item-id="${escapeHTML(task.id)}" data-kind="task" data-tier="${tier}" id="item-${escapeHTML(task.id)}">
-    <div class="item-top"><i class="item-glyph" aria-hidden="true"></i><span class="item-kind">${kind[1]}</span><div class="item-heading"><input class="item-title" data-field="title" value="${escapeHTML(task.title)}" aria-label="工作名称" maxlength="200"><div class="item-meta-row"><span class="pool-tier-badge is-${tier}">${escapeHTML(slotLabel)}</span><p class="item-meta" data-item-meta>${escapeHTML(itemMeta(task))}</p></div></div>${stateBadge(taskState(task))}</div>
-    <details class="item-edit"${editorOpen(task) ? ' open' : ''}><summary>修改${isPersonal(task) && !hasPersonalClock(task) ? '日期' : '截止'}、用时与拆分</summary>
+    ${rowMarkup(task, { kind: kind[1], name: '工作名称', state: taskState(task), tick: `<button type="button" class="it-tick" data-action="complete" aria-pressed="${task.status === 'completed'}" aria-label="${task.status === 'completed' ? '改回没做完' : '做完了'}：${escapeHTML(task.title)}"></button>` })}
+    <details class="item-edit"${editorOpen(task) ? ' open' : ''}><summary><span class="sr-only">改「${escapeHTML(task.title)}」</span></summary>
     <div class="field-grid">
       ${isPersonal(task) && !hasPersonalClock(task) ? `<label>哪天做<input type="date" data-field="personal_day" value="${personalDay(task)}"></label>` : `<label>截止<input type="datetime-local" data-field="deadline_at" value="${toLocalInput(task.deadline_at)}"></label>`}
       ${slotField}
@@ -1169,9 +1084,9 @@ function taskMarkup(task) {
       <label>能否拆开做<select data-field="splittable"><option value="true"${task.splittable ? ' selected' : ''}>可以分几次做</option><option value="false"${task.splittable ? '' : ' selected'}>需要一次做完</option></select></label>
       <label>优先级 <span class="optional">可选，0–100</span><input type="number" inputmode="numeric" min="0" max="100" data-field="priority" value="${task.priority ?? ''}" placeholder="未填按50"></label>
       <div class="field-wide chips mark-chips" role="group" aria-label="这件事适合什么时候做（选填，计划被打断时用来重排）"><span class="chips-label">这件事<span class="optional">选填</span></span><button type="button" class="chip" data-mark="focus" aria-pressed="${focusSettings.marks[task.id] === 'focus'}">需要专注</button><button type="button" class="chip" data-mark="fragment" aria-pressed="${focusSettings.marks[task.id] === 'fragment'}">适合碎片时间</button></div>
-    </div></details>
+    </div>
     ${evidenceMarkup(task)}
-    ${active ? `<details class="item-edit task-starter"><summary>五分钟起步</summary>
+    ${active ? `<details class="item-more task-starter"><summary>五分钟起步</summary>
       <form data-task-starter>
         <label>材料摘录 <span class="optional">选填</span><textarea name="material" rows="3" maxlength="6000" placeholder="粘贴作业要求、论文摘要或讨论记录"></textarea></label>
         <p class="field-help">材料仅随这次请求发给计算服务。</p>
@@ -1180,7 +1095,7 @@ function taskMarkup(task) {
         <div data-starter-result hidden></div>
       </form>
     </details>` : ''}
-    <div class="item-actions"><button type="button" data-action="complete">${task.status === 'completed' ? '恢复' : '完成了'}</button><button type="button" data-action="cancel">${task.status === 'cancelled' ? '恢复' : '不做了'}</button><button type="button" class="danger-text" data-action="delete">删除</button></div>
+    <div class="item-actions"><button type="button" data-action="cancel">${task.status === 'cancelled' ? '还是要做' : '不做了'}</button>${task.id.startsWith('t-acad-') ? `<button type="button" data-ac-trace="${escapeHTML(task.id)}">学业来源</button>` : ''}<button type="button" class="danger-text" data-action="delete">删除</button></div></details>
     <p class="field-error" data-item-error role="status"></p>
   </article>`;
 }
@@ -1188,16 +1103,16 @@ function eventMarkup(event) {
   const appointment = event.kind === 'appointment';
   const tier = itemTier(event, 'event');
   return `<article class="item-card is-${appointment ? 'appointment' : 'temporary'}${event.status === 'active' ? '' : ' is-inactive'}" data-item-id="${escapeHTML(event.id)}" data-kind="event" data-tier="${tier}" id="item-${escapeHTML(event.id)}">
-    <div class="item-top"><i class="item-glyph" aria-hidden="true"></i><span class="item-kind">${appointment ? '约定' : '突发'}</span><div class="item-heading"><input class="item-title" data-field="title" value="${escapeHTML(event.title)}" aria-label="${appointment ? '约定' : '突发'}名称" maxlength="200"><div class="item-meta-row"><span class="pool-tier-badge is-${tier}">${TIER_LABEL[tier]}</span><p class="item-meta" data-item-meta>${escapeHTML(itemMeta(event))}</p></div></div>${stateBadge(eventState(event))}</div>
-    <details class="item-edit"${editorOpen(event) ? ' open' : ''}><summary>修改时间、地点与类别</summary>
+    ${rowMarkup(event, { kind: appointment ? '约定' : isExam(event.title) ? '考试' : '安排', name: appointment ? '约定' : '安排', state: eventState(event), tick: '<i class="it-dot" aria-hidden="true"></i>' })}
+    <details class="item-edit"${editorOpen(event) ? ' open' : ''}><summary><span class="sr-only">改「${escapeHTML(event.title)}」</span></summary>
     <div class="field-grid">
-      <label class="field-wide">这件事是<select data-field="kind"><option value="temporary"${appointment ? '' : ' selected'}>突发：外部安排的一次性事项（讲座、考试等）</option><option value="appointment"${appointment ? ' selected' : ''}>约定：自己约好的事，属于落笔（如和朋友出去）</option></select></label>
+      <label class="field-wide">这件事是<select data-field="kind"><option value="temporary"${appointment ? '' : ' selected'}>别人定的：考试、讲座这类一次性的安排</option><option value="appointment"${appointment ? ' selected' : ''}>自己约的：和人约好的事</option></select></label>
       <label>开始<input type="datetime-local" data-field="start_at" value="${toLocalInput(event.start_at)}"></label>
       <label>结束<input type="datetime-local" data-field="end_at" value="${toLocalInput(event.end_at)}"></label>
       <label class="field-wide">地点 <span class="optional">可选</span><input data-field="location" value="${escapeHTML(event.location ?? '')}" maxlength="500"></label>
-    </div></details>
+    </div>
     ${evidenceMarkup(event)}
-    <div class="item-actions"><button type="button" data-action="cancel">${event.status === 'cancelled' ? '恢复' : '不参加了'}</button><button type="button" class="danger-text" data-action="delete">删除</button></div>
+    <div class="item-actions"><button type="button" data-action="cancel">${event.status === 'cancelled' ? '还是要去' : '不参加了'}</button><button type="button" class="danger-text" data-action="delete">删除</button></div></details>
     <p class="field-error" data-item-error role="status"></p>
   </article>`;
 }
@@ -1216,22 +1131,15 @@ function isOver(item, now = Date.now()) {
 function hold(item) { if (!held.has(item.id)) held.set(item.id, isPast(item)); }
 function settleHeld() { if (!held.size) return; held.clear(); renderItems(); renderBadges(); }
 function inMemo(task) { return itemTier(task, 'task') === 'pending'; }
-function dayTodos() { return snapshot.tasks.filter(task => task.status === 'active' && !isPast(task) && isPersonal(task) && task.estimate_minutes === null && !inMemo(task)); }
+function memoCount() { return snapshot.tasks.filter(task => task.status === 'active' && inMemo(task)).length; }
 /** 当期的志向：本周的周志、本月的月志、本学期的学期志，与青云卷上看到的一致（往期的不再出现）。 */
 function currentGoals(now = Date.now()) { return (xieyiState.goals || []).filter(goal => !goal.done && goal.periodKey === periodKeyFor(goal.horizon, now)); }
-function renderDianmo() {
-  if (!$('todoList')) return;
-  const todos = dayTodos().sort((a, b) => personalDay(a).localeCompare(personalDay(b)));
-  const goals = currentGoals();
-  const HORIZON = { week: '周志', month: '月志', term: '学期志' };
-  $('todoCount').textContent = String(todos.length);
+function renderGoalBrief() {
+  const goals = currentGoals(); const HORIZON = { week: '周志', month: '月志', term: '学期志' };
   $('goalCount').textContent = String(goals.length);
-  $('todoList').innerHTML = todos.length
-    ? todos.slice(0, 30).map(task => { const [, m, d] = personalDay(task).split('-').map(Number); return `<li><span>${escapeHTML(task.title || '未命名的事')}</span><em>${m}月${d}日 · ${escapeHTML(SLOT_NAMES[xieyiState.slots?.[task.id]] || '未定时段')}${task.id.startsWith('t-acad-') ? ` <button type="button" class="text-button" data-ac-trace="${escapeHTML(task.id)}">学业来源</button>` : ''}</em></li>`; }).join('')
-    : '<li class="empty-note">没有定了哪天的待办。还没定哪天的在锦囊，定了日子才会出现在这里。</li>';
   $('goalList').innerHTML = goals.length
-    ? goals.slice(0, 30).map(goal => `<li><span>${escapeHTML(goal.title)}</span><em>${HORIZON[goal.horizon] || '目标'}</em></li>`).join('')
-    : '<li class="empty-note">还没有志向。去青云立一个，那里就起一座峰。</li>';
+    ? goals.slice(0, 12).map(goal => `<li><a href="#/goals">${escapeHTML(goal.title)}</a><em>${HORIZON[goal.horizon] || '目标'}</em></li>`).join('')
+    : '<li class="empty-note">还没有。<a href="#/goals">去青云立一个</a>，那里就起一座山。</li>';
 }
 document.addEventListener('click', event => {
   const link = event.target.closest('[data-goto-scroll]');
@@ -1241,24 +1149,18 @@ document.addEventListener('click', event => {
   if (strip && !event.metaKey && !event.ctrlKey) { event.preventDefault(); openBoard('timed', { week: Date.parse(`${strip.dataset.wsDay}T00:00:00+08:00`) }); }
 });
 
+const kindOf = item => (item.deadline_at === undefined ? (item.kind === 'appointment' ? 'appointment' : 'temporary') : isPersonal(item) ? 'personal' : 'deadline');
 function renderItems() {
-  const current = snapshot.events.filter(event => !isPast(event));
-  const points = current.filter(event => event.kind !== 'appointment');
-  const appointments = current.filter(event => event.kind === 'appointment');
-  $('eventList').innerHTML = points.length ? points.map(eventMarkup).join('') : '<p class="empty-note">还没有突发事项。导入通知或手动添加。</p>';
-  $('appointmentList').innerHTML = appointments.length ? appointments.map(eventMarkup).join('') : '<p class="empty-note">还没有约定。和别人约好的事可以加在这里。</p>';
-  renderDianmo();
-  // 落笔只收定了时间的个人任务（填了预计用时）；没填用时的是点墨里的待办，在点墨卷与日历的当日栏里。
-  const personal = snapshot.tasks.filter(task => isPersonal(task) && task.estimate_minutes !== null && !inMemo(task) && !isPast(task));
-  // 先到的排前，没填截止的随后：按添加先后排，新来的作业会压在一串旧事下面。
-  const dueRank = task => Date.parse(task.deadline_at || '') || Number.MAX_SAFE_INTEGER;
-  const deadlines = snapshot.tasks.filter(task => !isPersonal(task) && !inMemo(task) && !isPast(task)).sort((a, b) => dueRank(a) - dueRank(b));
-  $('personalList').innerHTML = personal.length ? personal.map(taskMarkup).join('') : '<p class="empty-note">还没有定了时间的个人任务。点“添加个人任务”，或在日历的当日事里给一件事补上预计用时。</p>';
-  $('taskList').innerHTML = deadlines.length ? deadlines.map(taskMarkup).join('') : '<p class="empty-note">还没有截止之事。导入通知或手动添加。</p>';
-  for (const [id, list] of [['eventCount', points], ['appointmentCount', appointments], ['personalCount', personal], ['deadlineCount', deadlines]]) $(id).textContent = String(list.length);
-  const sizes = { appointment: appointments.length, personal: personal.length, deadline: deadlines.length, temporary: points.length };
-  for (const [key, size] of Object.entries(sizes)) document.querySelector(`[data-group-count="${key}"]`)?.replaceChildren(document.createTextNode(String(size)));
-  spreadWorkGroup(workGroup || ['deadline', 'personal', 'appointment', 'temporary'].find(key => sizes[key]) || 'deadline');
+  const entries = [...snapshot.tasks.filter(task => !inMemo(task)), ...snapshot.events].filter(item => !isPast(item)).map(item => ({ item, kind: kindOf(item) }));
+  const counts = { all: entries.length }; for (const { kind } of entries) counts[kind] = (counts[kind] || 0) + 1;
+  if (itemsKind !== 'all' && !counts[itemsKind]) itemsKind = 'all';
+  $('itemsFilter').innerHTML = entries.length > 1 ? filterMarkup(counts, itemsKind) : '';
+  const groups = groupByDay(entries.filter(entry => itemsKind === 'all' || entry.kind === itemsKind));
+  $('itemsList').innerHTML = groups.length ? groups.map(group => `<section class="it-day${group.key === '0' ? ' is-today' : group.key === 'open' ? ' is-open' : ''}" aria-label="${group.name}"><h3>${group.name}${group.note ? `<small>${group.note}</small>` : ''}</h3><div class="item-list">${group.entries.map(({ item }) => (item.deadline_at === undefined ? eventMarkup(item) : taskMarkup(item))).join('')}</div></section>`).join('')
+    : '<p class="it-none">眼下没有要做的事。点上面「加一件」，或者把通知贴给<a href="#/import">研墨</a>，它会替你拆好。</p>';
+  const memo = memoCount();
+  $('itemsLead').innerHTML = escapeHTML(itemsLead(entries, { missed: pastPiles().missed.length })) + (memo ? ` <a href="#/notes">还有 ${memo} 件没定日子，在锦囊里</a>` : '');
+  renderGoalBrief();
   renderPast();
 }
 /** 旧墨里的四堆，都是近的在前。 */
@@ -1275,19 +1177,10 @@ function renderPast() {
   for (const [key, list] of Object.entries(piles)) {
     $(`${key}Count`).textContent = String(list.length);
     $(`${key}List`).innerHTML = list.map(item => (item.deadline_at === undefined ? eventMarkup(item) : taskMarkup(item))).join('');
-    const fold = $(`${key}List`).closest('details'); if (fold) fold.hidden = !list.length;
+    const fold = $(`${key}List`).closest('details'); fold.hidden = !list.length;
+    if (key === 'missed' && !fold.dataset.seen && list.length) { fold.dataset.seen = '1'; fold.open = list.length <= 5; } // 几件就摊开，堆多了先收着
   }
-  if (!piles.missed.length) $('missedList').innerHTML = '<p class="empty-note">没有落下的，都勾掉了。</p>';
   $('missedAllDone').hidden = piles.missed.length < 2;
-}
-/** Spread one 落笔 group open when strips exist; inside flat 诸事 pool all groups stay legible. */
-function spreadWorkGroup(key) {
-  $('taskSection').dataset.active = key;
-  for (const group of $('taskSection').querySelectorAll('[data-group]')) {
-    const open = group.dataset.group === key;
-    group.classList.toggle('is-spread', open);
-    group.querySelector('.group-expand')?.setAttribute('aria-expanded', String(open));
-  }
 }
 function renderItemStates() {
   for (const card of document.querySelectorAll('[data-item-id]')) {
@@ -1296,7 +1189,7 @@ function renderItemStates() {
     if (!item) continue;
     card.querySelector('[data-item-state]').outerHTML = stateBadge(card.dataset.kind === 'task' ? taskState(item) : eventState(item));
     const meta = card.querySelector('[data-item-meta]');
-    if (meta) meta.textContent = itemMeta(item);
+    if (meta) meta.innerHTML = itemMeta(item);
     for (const chip of card.querySelectorAll('[data-estimate]')) chip.setAttribute('aria-pressed', String(item.estimate_minutes === Number(chip.dataset.estimate)));
   }
 }
@@ -1307,12 +1200,12 @@ function renderDayGrid() {
     const on = snapshot.daily_window ? Boolean(window) : true;
     const value = window || DEFAULT_WINDOW[index];
     return `<div class="day-row"><label class="check-row"><input type="checkbox" data-day-on="${index}"${on ? ' checked' : ''}>${name}</label><label class="sr-only" for="day-start-${index}">${name}开始</label><input type="time" id="day-start-${index}" data-day-start="${index}" value="${value.start}"><span aria-hidden="true">至</span><label class="sr-only" for="day-end-${index}">${name}结束</label><input type="time" id="day-end-${index}" data-day-end="${index}" value="${value.end === '24:00' ? '23:59' : value.end}"></div>`;
-  }).join('') + `<p class="field-help" id="windowState">${snapshot.daily_window ? '已保存。改动后再点保存。' : '还没有保存，留白暂为“待书”。下面是常用作息，确认后点保存。'}</p>`;
+  }).join('') + `<p class="field-help" id="windowState">${snapshot.daily_window ? '已保存。改动后再点保存。' : '还没有保存。下面是常用的作息，改好了点保存。'}</p>`;
 }
 const weekdayText = days => days.map(day => WEEKDAY_NAMES[day - 1].slice(1)).join('、');
 const dateText = value => { const [, month, day] = value.split('-').map(Number); return `${month}月${day}日`; };
 function renderRoutines() {
-  $('routineList').innerHTML = snapshot.routines.length ? `<ul class="plain-list">${snapshot.routines.map(routine => `<li id="routine-${escapeHTML(routine.id)}"><div><strong>${escapeHTML(routine.title)}</strong><span>每周${weekdayText(routine.weekdays)} ${routine.start}–${routine.end}${routine.week_interval === 2 ? '（隔周）' : ''} · ${dateText(routine.from)}起${routine.until ? `至${dateText(routine.until)}` : ''}${routine.location ? ` · ${escapeHTML(routine.location)}` : ''}</span></div><button type="button" class="danger-text" data-remove="${escapeHTML(routine.id)}">删除</button></li>`).join('')}</ul>` : '<p class="empty-note">还没有底色。底色可以不铺，叠墨照样能查；铺上课表后，留白和落笔会更准。</p>';
+  $('routineList').innerHTML = snapshot.routines.length ? `<ul class="plain-list">${snapshot.routines.map(routine => `<li id="routine-${escapeHTML(routine.id)}"><div><strong>${escapeHTML(routine.title)}</strong><span>每周${weekdayText(routine.weekdays)} ${routine.start}–${routine.end}${routine.week_interval === 2 ? '（隔周）' : ''} · ${dateText(routine.from)}起${routine.until ? `至${dateText(routine.until)}` : ''}${routine.location ? ` · ${escapeHTML(routine.location)}` : ''}</span></div><button type="button" class="danger-text" data-remove="${escapeHTML(routine.id)}">删除</button></li>`).join('')}</ul>` : '<p class="empty-note">还没有。下面导入课表，或者加一条每周都有的事。</p>';
   $('routineWeekdays').innerHTML = WEEKDAY_NAMES.map((name, index) => `<label class="check-row"><input type="checkbox" value="${index + 1}">${name}</label>`).join('');
 }
 function renderAdjustments() {
@@ -1323,7 +1216,18 @@ function renderTime() {
   renderRoutines();
   renderAdjustments();
   $('referenceTime').value = toLocalInput(snapshot.reference_time);
+  if (!$('timetableSection').dataset.seen) { $('timetableSection').dataset.seen = '1'; $('timetableSection').open = !snapshot.routines.length; }
+  renderWeekSheet();
 }
+/** 起居页顶上那一周：起居范围、每周固定的、清醒与易倦。学期结束了的课不再画。 */
+function renderWeekSheet() {
+  if (!$('weekSheet')) return;
+  const now = Date.now(); const local = new Date(now + OFFSET); const today = localDate(now);
+  const routines = snapshot.routines.filter(item => !item.until || item.until >= today);
+  $('weekSheet').innerHTML = weekSheetMarkup({ routines, windows: snapshot.daily_window, focusWindows: focusSettings.windows, lowWindows: focusSettings.lowWindows || [], today: local.getUTCDay() || 7, nowMinutes: local.getUTCHours() * 60 + local.getUTCMinutes() });
+  $('timeLead').textContent = timeLead({ routines, windows: snapshot.daily_window });
+}
+$('weekSheet').addEventListener('click', event => { if (event.target.closest('[data-week-import]')) { const fold = $('timetableSection'); fold.open = true; return showOnPage(fold, 'start'); } const block = event.target.closest('[data-week-routine]'); const row = block && $(`routine-${block.dataset.weekRoutine}`); if (row) showOnPage(row, 'center'); });
 function renderAll() { renderSources(); renderItems(); renderTime(); renderFocusSetup();
 renderInkRhythmBar(); renderInkRail(); renderBoards(); renderBadges(); renderHeaderAccount(); renderSicePage(); lifePanel?.render(); }
 
@@ -1405,7 +1309,7 @@ function showTurn(text, html, { quiet = false } = {}) {
 }
 function replyMarkup(reply) {
   const links = { calendar: '<a href="#/calendar" data-agenda-calendar>看日历</a>',
-    setup: '<a href="#/time">去起居设置</a>', tasks: '<a href="#/items">去落笔查看</a>' };
+    setup: '<a href="#/time">去起居设置</a>', tasks: '<a href="#/items">去诸事看</a>' };
   return `<p>${escapeHTML(reply.text)}</p>${reply.extraHtml || ''}${links[reply.action] ? `<p class="inline-links">${links[reply.action]}</p>` : ''}`;
 }
 let agendaWeek = null;
@@ -1888,7 +1792,7 @@ $('railCatch')?.addEventListener('click', event => {
           .then(ov => { if (ov?.governance) { userProfile = normalizeProfile({ ...userProfile, governance: ov.governance }); writeProfile(storage, userProfile); renderSicePage(); } })
           .catch(() => {});
       }
-      tell(`已屏蔽关键词「${kw}」，后续同类通知会走静默审计。`);
+      tell(`已屏蔽关键词「${kw}」，以后同类的不推给你。`);
     }
     return;
   }
@@ -2122,9 +2026,9 @@ ocrAsTimetable.addEventListener('click', () => {
   clearOcrPreview({ keepStatus: true });
   $('noticeText').value = textBefore;
   $('noticeText').dispatchEvent(new window.Event('input', { bubbles: true }));
-  ocrStatus('已把这张图交给课表截图识别，结果在“起居”页的“从课表铺底色”里。');
+  ocrStatus('已把这张图交给课表截图识别，结果在“起居”页的“导入课表”里。');
   window.SixuRouter?.go('time');
-  openRoll('routine');
+  $('timetableSection').open = true;
   $('timetableSection').scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
   runTimetable('image', file);
 });
@@ -2345,7 +2249,7 @@ function onItemClick(event) {
     }
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (!action) return;
-    const old = Boolean(card.closest('[data-roll="past"]'));
+    const old = Boolean(card.closest('#pastSection'));
     if (!old && action !== 'delete') hold(item);
     if (action === 'delete') {
       if (!window.confirm(`删除「${item.title}」？`)) return;
@@ -2372,7 +2276,7 @@ function askActual(id) {
   if (!card) return;
   const task = snapshot.tasks.find(item => item.id === id);
   const choices = ACTUAL_CHOICES.map(([minutes, label]) => `<button type="button" class="chip" data-actual="${minutes}"${task?.estimate_minutes === minutes ? ' aria-pressed="true"' : ''}>${label}</button>`).join('');
-  card.querySelector('.item-actions').insertAdjacentHTML('afterend', `<div class="actual-ask" role="group" aria-label="实际用了多久"><span>实际用了多久？记下来，下次同类的事会按你的实际用时估。</span><div class="chips">${choices}<button type="button" class="text-button" data-actual="skip">不记了</button></div></div>`);
+  card.querySelector('.item-top').insertAdjacentHTML('afterend', `<div class="actual-ask" role="group" aria-label="实际用了多久"><span>实际用了多久？记下来，下次同类的事会按你的实际用时估。</span><div class="chips">${choices}<button type="button" class="text-button" data-actual="skip">不记了</button></div></div>`);
 }
 /** A renamed task without an estimate gets (or loses) its learned suggestion without redrawing the card. */
 function refreshLearned(card) {
@@ -2394,13 +2298,13 @@ function saveActual(id, value) {
   tell(estimateMemory === before ? '记下了；这类事还没有归类，暂不用于估时。' : '记下了，下次同类的事会参考这次的实际用时。');
 }
 
-for (const list of ['eventList', 'appointmentList', 'personalList', 'taskList', 'missedList', 'doneList', 'overList', 'droppedList']) {
+for (const list of ['itemsList', 'missedList', 'doneList', 'overList', 'droppedList']) {
   $(list).addEventListener('change', onItemChange);
   $(list).addEventListener('click', onItemClick);
   // Only a click on the summary counts as the user's choice: a card rendered open (because something is
   // missing) also fires 'toggle', and recording that would keep it open after the gap is filled.
   $(list).addEventListener('click', event => {
-    const summary = event.target.closest('.item-edit:not(.task-starter) > summary');
+    const summary = event.target.closest('.item-edit > summary');
     const id = summary?.closest('[data-item-id]')?.dataset.itemId;
     if (!id) return;
     if (summary.parentElement.open) openCards.delete(id); else openCards.add(id); // the click flips it right after
@@ -2422,13 +2326,18 @@ $('taskSection').addEventListener('submit', prepareTaskStarter);
 $('taskSection').addEventListener('input', event => {
   if (event.target.name === 'material') clearStarterResult(event.target.closest('[data-task-starter]'));
 });
-$('taskSection').addEventListener('click', event => {
-  const strip = event.target.closest('[data-group-open]');
-  if (!strip) return;
-  workGroup = strip.dataset.groupOpen;
-  spreadWorkGroup(workGroup);
-  strip.closest('[data-group]').querySelector('.group-head button')?.focus({ preventScroll: true });
+$('itemsFilter').addEventListener('click', event => {
+  const chip = event.target.closest('[data-items-kind]'); if (!chip) return;
+  itemsKind = chip.dataset.itemsKind; renderItems();
+  $('itemsFilter').querySelector(`[data-items-kind="${itemsKind}"]`)?.focus();
 });
+/** 新加的一件：不管正筛着哪一类，都放出来，光标落在名字上。 */
+function nameNew(id) {
+  const card = itemElement(id); if (!card) return;
+  openCards.add(id); card.querySelector('.item-edit').open = true;
+  card.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+  const title = card.querySelector('[data-field="title"]'); title.focus({ preventScroll: true }); title.select();
+}
 $('addPersonal').addEventListener('click', () => {
   let next = addPersonalTask(snapshot, { day: localDate(Date.now()), slot: 'bu', estimate_minutes: 60 });
   const created = next.tasks[next.tasks.length - 1];
@@ -2439,23 +2348,19 @@ $('addPersonal').addEventListener('click', () => {
   const refMs = Date.parse(next.reference_time);
   if (Number.isFinite(refMs) && refMs - Date.now() > 5 * 60000) { next = setReferenceTime(next, currentMinuteISO()); calendarWeek = null; }
   commit(next);
-  const title = $('personalList').lastElementChild?.querySelector('[data-field="title"]');
-  title?.focus(); title?.select();
+  nameNew(created.id);
 });
 $('addTask').addEventListener('click', () => {
-  commit(addTask(snapshot, { title: '新的截止之事' }));
-  const title = document.getElementById(`item-${snapshot.tasks.at(-1).id}`).querySelector('[data-field="title"]');
-  title.focus(); title.select();
+  commit(addTask(snapshot, { title: '新的截止' }));
+  nameNew(snapshot.tasks.at(-1).id);
 });
 $('addEvent').addEventListener('click', () => {
-  commit(addEvent(snapshot, { title: '新的突发事项' }));
-  const title = $('eventList').lastElementChild.querySelector('[data-field="title"]');
-  title.focus(); title.select();
+  commit(addEvent(snapshot, { title: '新的安排' }));
+  nameNew(snapshot.events.at(-1).id);
 });
 $('addAppointment').addEventListener('click', () => {
   commit(addEvent(snapshot, { title: '新的约定', kind: 'appointment' }));
-  const title = $('appointmentList').lastElementChild.querySelector('[data-field="title"]');
-  title.focus(); title.select();
+  nameNew(snapshot.events.at(-1).id);
 });
 
 // ---- Time ---------------------------------------------------------------
@@ -2955,7 +2860,7 @@ onBoards('click', event => {
     return;
   }
   const goto = event.target.closest('[data-cal-goto="time"]');
-  if (goto) { window.SixuRouter?.go('time'); openRoll(goto.dataset.calRoll || 'free'); return; }
+  if (goto) { showOnPage($(goto.dataset.calRoll === 'routine' ? 'routineSection' : 'windowSection')); return; }
   if (event.target.closest('[data-strategy-undo]')) { undoStrategy(); return; }
   const pick = event.target.closest('[data-rp-pick]');
   if (pick && replanState?.preview) { replanState.chosen = pick.dataset.rpPick; renderCalendar(); return; }
@@ -2976,7 +2881,7 @@ onBoards('click', event => {
   const target = event.target.closest('[data-cal-item]');
   if (!target) return;
   const { calItem: id, calLayer: layer } = target.dataset;
-  const element = $(layer === 'routine' ? `routine-${id}` : `item-${id}`);
+  const element = layer === 'routine' ? $(`routine-${id}`) : itemElement(id);
   if (element) showOnPage(element, 'center');
 });
 
@@ -2995,15 +2900,15 @@ function handleXieyiLogSubmit(logForm) {
     }
     const linked = taskId ? snapshot.tasks.find(t => t.id === taskId) : null;
     const rawTitle = String(el.title?.value || '').trim();
-    const title = rawTitle || linked?.title || '专注砚耕';
+    const title = rawTitle || linked?.title || '专注';
     commitXieyi(addTimeLog(xieyiState, { kind: 'study', title, minutes, date, taskId, source: 'manual' }));
     if (linked) {
       estimateMemory = recordActual(estimateMemory, linked.title, minutes);
       writeMemory(storage, estimateMemory);
       if (linked.estimate_minutes) writeCalibration(storage, recordCalibration(readCalibration(storage), linked.title, linked.estimate_minutes, minutes));
-      tell(`已记入砚耕 ${minutes} 分钟，并同步校准「${linked.title}」的耗时记忆。`);
+      tell(`记下了，专注 ${minutes} 分钟。「${linked.title}」以后要花多久，也照这次修正。`);
     } else {
-      tell(`已记入砚耕 ${minutes} 分钟。`);
+      tell(`记下了，专注 ${minutes} 分钟。`);
     }
   } catch (error) { tell(error.message, 'warning'); }
 }
@@ -3222,6 +3127,7 @@ function renderFocusSetup() {
   }
   $('focusStates').innerHTML = states.length ? `<p class="field-help">研墨里说过的状态</p><ul class="focus-state-list">${states.map(state => `<li><span>${state.level === 'low' ? '精力偏低' : '临时专注'} ${escapeHTML(dayLabel(Date.parse(state.start_at)))} ${spanText(Date.parse(state.start_at), Date.parse(state.end_at))}</span><em>“${escapeHTML(state.text)}”</em><button type="button" class="text-button" data-focus-state="${escapeHTML(state.id)}">删去</button></li>`).join('')}</ul>` : '';
   renderInkRhythmBar();
+  renderWeekSheet();
 }
 $('focusForm')?.addEventListener('submit', event => {
   event.preventDefault();
@@ -3229,7 +3135,7 @@ $('focusForm')?.addEventListener('submit', event => {
   try {
     saveFocus(setCommonWindows(focusSettings, { weekday: span('Weekday'), weekend: span('Weekend'), low: span('Low') }));
     $('focusError').textContent = '';
-    tell((focusSettings.windows.length || (focusSettings.lowWindows || []).length) ? '作息节律已保存。日历、观澜和知己都会跟着调整。' : '已清除自定义专注与易倦时段。');
+    tell((focusSettings.windows.length || (focusSettings.lowWindows || []).length) ? '作息节律已保存。日历、观澜和名帖都会跟着变。' : '已清除自定义专注与易倦时段。');
   } catch (error) { $('focusError').textContent = error.message; }
 });
 $('clearFocusBtn')?.addEventListener('click', () => {
@@ -3773,8 +3679,8 @@ function applyStrategy(key) {
   if (!strategy) return;
   const params = strategy.params;
   if (strategy.action === 'review') {
-    const element = params.item ? $(`item-${params.item}`) : null;
-    if (element) showOnPage(element, 'center'); else { window.SixuRouter?.go(params.page); if (params.page === 'time') openRoll('routine'); }
+    const element = params.item ? itemElement(params.item) : null;
+    if (element) showOnPage(element, 'center'); else window.SixuRouter?.go(params.page);
     return;
   }
   let next;
@@ -4292,7 +4198,7 @@ window.addEventListener('storage', event => {
   // 同一个浏览器的另一个窗口改了：这边没有没存的东西就直接跟上。写入顺序是心愿、清单、基线，照顺序收就始终配得上。
   if (event.key === XIEYI_STORAGE_KEY && event.newValue && !externalConflict) {
     const next = readXieyi(storage);
-    if (JSON.stringify(next) !== JSON.stringify(xieyiState)) { xieyiState = next; renderDianmo(); renderBoards(); renderFocusPage(); renderSicePage(); lifePanel?.render(); }
+    if (JSON.stringify(next) !== JSON.stringify(xieyiState)) { xieyiState = next; renderGoalBrief(); renderBoards(); renderFocusPage(); renderSicePage(); lifePanel?.render(); }
     return;
   }
   if (event.key === CLOUD_BASE_KEY && event.newValue && !externalConflict) {
@@ -4410,7 +4316,7 @@ $('makeVaultCode')?.addEventListener('click', async () => {
     const code = await sealVault(bundleText(), $('vaultPassphrase').value);
     $('vaultCodeBox').value = code;
     const clock = new Date(Date.now() + OFFSET).toISOString().slice(11, 16);
-    $('vaultStatus').textContent = `已生成加密恢复码（${code.length} 字符，${clock}，含清单、日历、专注和六司的日常），可复制发给微信“文件传输助手”。`;
+    $('vaultStatus').textContent = `${clock} 生成好了，清单、日历、专注和六司的日常都在里面。复制下来，发给自己存着。`;
     markBackedUp();
     tell('已生成本机加密恢复码，可直接复制保存。');
   } catch (error) {
@@ -4438,7 +4344,7 @@ $('restoreVaultCode')?.addEventListener('click', async () => {
     if (nextLife) lifePanel?.unpack(nextLife); // 合并，不覆盖现有的日常
     renderAll();
     $('vaultPassphrase').value = '';
-    $('vaultStatus').textContent = '已从恢复码还原清单、日历与专注记录，六司的日常并进了现有的，都存在当前浏览器里。';
+    $('vaultStatus').textContent = '还原好了。清单、日历和专注记录换成备份里的，六司的日常并进了现有的。';
     tell('已从加密恢复码完整还原清单。');
   } catch (error) {
     $('vaultStatus').textContent = error.message;
@@ -4459,12 +4365,12 @@ $('bindAutoBackup')?.addEventListener('click', async () => {
     const written = await writeLocalBackupFile(handle, bundleText());
     if (!written.ok) throw new Error(written.error);
     autoBackupHandle = handle;
-    $('autoBackupStatus').textContent = `本地自动双写：已绑定 ${handle.name || '本地备份文件'}，之后每次改动都会自动同步写入。`;
+    $('autoBackupStatus').textContent = `已经在存了：每次改动都写进 ${handle.name || '那个文件'}。`;
     markBackedUp();
     tell('已绑定本地自动备份文件，此后每次修改都会双写保留。');
   } catch (error) {
     if (error?.name === 'AbortError') return;
-    $('autoBackupStatus').textContent = `绑定未完成：${error.message}`;
+    $('autoBackupStatus').textContent = `没弄成：${error.message}`;
     tell(`绑定本地自动备份未完成：${error.message}`, 'error');
   }
 });
@@ -4472,7 +4378,7 @@ $('requestPersist')?.addEventListener('click', async () => {
   const status = await requestPersistentStorage();
   await refreshPersistLabel();
   if (!status.supported) return tell('当前浏览器不支持主动申请持久存储，请使用加密恢复码备份。', 'warning');
-  tell(status.persisted ? '已开启浏览器防清理保护。' : '浏览器暂未授予持久存储权限，建议结合加密恢复码保存。', status.persisted ? '' : 'warning');
+  tell(status.persisted ? '好了，浏览器不会自己清掉清单。' : '浏览器没答应，存一份加密备份更稳妥。', status.persisted ? '' : 'warning');
 });
 
 // ---- 提醒 ---------------------------------------------------------------
@@ -4675,7 +4581,7 @@ $('focusView')?.addEventListener('click', event => {
       renderInkRhythmBar();
       renderSicePage();
       if (authSession?.token) syncWorkspaceToCloud({ silent: true }).catch(() => {});
-      tell(`已将 ${start}–${end} 记住为你的常用专注时段，日历与知己同步生效。`);
+      tell(`已将 ${start}–${end} 记住为你的常用专注时段，日历和名帖都跟着变。`);
     }
     return;
   }
@@ -4698,142 +4604,21 @@ $('focusView')?.addEventListener('submit', event => {
   handleXieyiLogSubmit(logForm);
 });
 document.addEventListener('sixu:route', event => { if (event.detail === 'focus') renderFocusPage(); });
-// ---- 侧边导航（v4.3）：平时不占地方。宽屏上鼠标碰到左边缘，整条侧栏才滑出来盖在页面上，离开就收回；
-// 键盘走到它、点左缘的小把手也会出来。想让它一直在的人按「钉住」，页面才给它让出位置。窄屏仍是原来的顶栏。
-// 移动的是同一组节点，点击、角标与路由高亮都跟着走；顶栏有 overflow:hidden，所以侧栏挂在 [data-app] 下。
-const SIDE_NAV_KEY = 'sixu.sidenav.pinned.v1';
-const sideNavQuery = window.matchMedia?.('(min-width: 1100px)');
-const sideNav = { pinned: false, timer: 0 };
-try { sideNav.pinned = window.localStorage.getItem(SIDE_NAV_KEY) === '1'; } catch { /* private mode */ }
-function placeNav() {
-  const nav = document.querySelector('.page-tabs');
-  const app = document.querySelector('[data-app]');
-  const header = document.querySelector('.site-header');
-  if (!nav || !app || !header) return;
-  let rail = $('sideNav');
-  if (!rail) {
-    rail = document.createElement('aside');
-    rail.id = 'sideNav';
-    rail.className = 'side-nav';
-    rail.innerHTML = '<div class="side-nav-top"><button type="button" class="side-nav-pin" id="sideNavPin" aria-pressed="false"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M9 3.8h6l-.7 6 3.2 3.4v1.6h-11v-1.6l3.2-3.4zM12 14.8v5.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></button></div><div class="side-nav-foot"></div>';
-    const edge = document.createElement('button');
-    edge.type = 'button';
-    edge.id = 'sideNavEdge';
-    edge.className = 'side-nav-edge';
-    edge.setAttribute('aria-controls', 'sideNav');
-    edge.setAttribute('aria-label', '打开导航');
-    edge.innerHTML = '<i aria-hidden="true"></i>';
-    app.prepend(edge, rail);
-    wireSideNav(rail, edge);
-  }
-  const brand = document.querySelector('.brand-lockup');
-  const account = $('headerAccount');
-  const top = rail.querySelector('.side-nav-top');
-  const foot = rail.querySelector('.side-nav-foot');
-  const wide = Boolean(sideNavQuery?.matches);
-  if (wide) {
-    if (brand && brand.parentElement !== top) top.prepend(brand);
-    if (nav.parentElement !== rail) rail.insertBefore(nav, foot);
-    if (account && account.parentElement !== foot) foot.append(account);
-    if ($('backupNudge') && $('backupNudge').parentElement !== foot) foot.prepend($('backupNudge')); // 提示放在侧栏底下，不盖住正在看的东西
-  } else {
-    if (brand && brand.parentElement !== header) header.prepend(brand);
-    if (nav.parentElement !== header) brand ? brand.after(nav) : header.prepend(nav);
-    const right = header.querySelector('.hdr-right');
-    if (account && right && account.parentElement !== right) right.prepend(account);
-    const page = document.querySelector('[data-app] .workspace');
-    if ($('backupNudge') && page && page.lastElementChild !== $('backupNudge')) page.append($('backupNudge')); // 窄屏放在页尾，登录按钮上另有一点朱砂提醒
-  }
-  rail.hidden = !wide;
-  $('sideNavEdge').hidden = !wide;
-  document.documentElement.classList.toggle('has-side-nav', wide);
-  pinSideNav(sideNav.pinned);
-  placeAccountPopover();
-}
-function setSideNavOpen(open) {
-  window.clearTimeout(sideNav.timer);
-  $('sideNav')?.classList.toggle('is-open', open);
-  document.documentElement.classList.toggle('side-nav-open', open);
-  $('sideNavEdge')?.setAttribute('aria-expanded', String(open));
-}
-function pinSideNav(on, remember = false) {
-  sideNav.pinned = on;
-  document.documentElement.classList.toggle('side-nav-pinned', on);
-  const pin = $('sideNavPin');
-  pin?.setAttribute('aria-pressed', String(on));
-  if (pin) { pin.title = on ? '取消钉住，平时收起来' : '钉住，一直显示'; pin.setAttribute('aria-label', pin.title); }
-  if (on) setSideNavOpen(true);
-  else if (!remember) setSideNavOpen(false);
-  if (remember) {
-    try { window.localStorage.setItem(SIDE_NAV_KEY, on ? '1' : '0'); } catch { /* private mode */ }
-    window.dispatchEvent(new Event('resize')); // 正文宽度变了，画布要重新量
-  }
-}
-function wireSideNav(rail, edge) {
-  // 收起之前再看一眼：账号弹层开着、鼠标还在上面、或键盘焦点还在里面，都不收。
-  const busy = () => sideNav.pinned || siceState.authPanelOpen || rail.matches(':hover') || edge.matches(':hover') || (rail.contains(document.activeElement) && document.activeElement.matches(':focus-visible'));
-  const later = (wait = 260) => { window.clearTimeout(sideNav.timer); sideNav.timer = window.setTimeout(() => { if (!busy()) setSideNavOpen(false); }, wait); };
-  // 停一小会儿才开，免得鼠标路过就弹出来；手指没有悬停，点一下就开。
-  // 看的是「动」而不是「在」：换页时鼠标恰好停在边上，不算是来找导航的。
-  let coming = 0;
-  edge.addEventListener('pointermove', event => { if (event.pointerType === 'touch' || coming || !(event.movementX || event.movementY)) return; window.clearTimeout(sideNav.timer); coming = window.setTimeout(() => { coming = 0; setSideNavOpen(true); }, 70); });
-  edge.addEventListener('pointerleave', () => { window.clearTimeout(coming); coming = 0; later(180); });
-  edge.addEventListener('click', event => { setSideNavOpen(true); if (event.detail === 0) rail.querySelector('.page-tabs a')?.focus(); });
-  rail.addEventListener('pointerenter', () => window.clearTimeout(sideNav.timer));
-  rail.addEventListener('pointerleave', () => later());
-  rail.addEventListener('focusin', () => setSideNavOpen(true));
-  rail.addEventListener('focusout', () => later(0));
-  rail.addEventListener('click', event => { if (event.target.closest('.page-tabs a, .brand-lockup') && !sideNav.pinned && window.matchMedia?.('(hover: none)').matches) setSideNavOpen(false); });
-  $('sideNavPin').addEventListener('click', () => pinSideNav(!sideNav.pinned, true));
-  document.addEventListener('pointerdown', event => { if (!sideNav.pinned && rail.classList.contains('is-open') && !event.target.closest?.('#sideNav, #sideNavEdge, #accountLayer')) setSideNavOpen(false); });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !sideNav.pinned && !siceState.authPanelOpen && rail.classList.contains('is-open')) { setSideNavOpen(false); if (rail.contains(document.activeElement)) document.activeElement.blur(); } });
-}
-placeNav();
-sideNavQuery?.addEventListener?.('change', placeNav);
-
 if (document.documentElement.dataset.current === 'focus') renderFocusPage();
 if (document.documentElement.dataset.current === 'study') study.show({ page: true });
 
-// ---- 知己 · 替你盯着（#/agent：信箱、记忆、通知订阅）+ 右上角账号同步胶囊；量力（拆志向与对照）在青云 ------------
-// 顶栏是 overflow:hidden 且带 backdrop-filter，弹窗留在里面会被裁掉，所以移到 body 下的 #accountLayer，按按钮位置固定定位。
-function placeAccountPopover() {
-  const pop = $('accountLayer')?.querySelector('.hdr-account-pop');
-  const btn = $('hdrAccountBtn');
-  if (!pop || !btn) return;
-  const rect = btn.getBoundingClientRect();
-  if (btn.closest('#sideNav')) {
-    pop.style.top = 'auto';
-    pop.style.right = 'auto';
-    pop.style.left = `${Math.round(rect.right + 12)}px`;
-    pop.style.bottom = `${Math.max(12, Math.round(window.innerHeight - rect.bottom))}px`;
-    return;
-  }
-  pop.style.left = 'auto';
-  pop.style.bottom = 'auto';
-  pop.style.top = `${Math.round(rect.bottom + 10)}px`;
-  pop.style.right = `${Math.max(12, Math.round(document.documentElement.clientWidth - rect.right))}px`;
-}
+// ---- 知己：名帖（#/agent）、复盘（#/recap）、设置（#/settings）；右上角的头像是它的门 ----------------------------
+var accountHtml; // var：首次渲染早于这一行
 function renderHeaderAccount() {
   document.querySelector('.hero-login')?.toggleAttribute('hidden', Boolean(authSession)); // 登录过了，首页就不再叫人登录
-  const host = $('headerAccount');
-  if (!host) return;
-  host.innerHTML = accountMenuMarkup({
-    card: xieyiState.card,
-    auth: authSession,
-    syncStatus: siceState.syncStatus,
-    open: siceState.authPanelOpen,
-    pwOpen: siceState.pwPanelOpen,
-  });
-  const layer = $('accountLayer');
-  if (!layer) return;
-  layer.replaceChildren();
-  const pop = host.querySelector('.hdr-account-pop');
-  if (pop) {
-    layer.append(pop);
-    placeAccountPopover();
-  }
+  const host = $('headerAccount'); if (!host) return;
+  paint(host, faceMarkup({ card: xieyiState.card, auth: authSession, syncStatus: siceState.syncStatus }));
+  const door = host.querySelector('[data-place]'); if (document.documentElement.dataset.place === 'me') door.setAttribute('aria-current', 'true'); else door.removeAttribute('aria-current');
+  const unread = liveInbox().filter(item => item.status === 'unread' && item.kind !== 'opportunity').length;
+  $('agentInboxCount').textContent = unread ? String(unread) : '';
+  const html = accountBoxMarkup({ auth: authSession, syncStatus: siceState.syncStatus, pwOpen: siceState.pwPanelOpen });
+  if (html !== accountHtml || !$('accountBox').firstElementChild) { accountHtml = html; $('accountBox').innerHTML = html; }
 }
-window.addEventListener('resize', placeAccountPopover);
 
 function renderSicePage() {
   renderHeaderAccount();
@@ -4846,16 +4631,18 @@ function renderSicePage() {
   const localThreads = detectDroppedThreads({ snapshot, xieyi: xieyiState, inbox: siceState.inbox, now: nowMs });
   const threads = Array.isArray(siceState.droppedThreads) && authSession?.token ? unionThreads(localThreads, siceState.droppedThreads) : localThreads;
   paint($('siceRest'), sicePageMarkup({
-    auth: authSession,
-    subscriptions: siceState.subscriptions,
     inbox: liveInbox(),
     report: siceState.report,
     loading: siceState.loading,
     calibration: readCalibration(storage),
     memory: estimateMemory,
     feedback: computeLocalFeedback({ snapshot, xieyiState, calibration: readCalibration(storage), profile: userProfile, moves: lifePanel?.moves() || [], now: nowMs }),
-    reachHtml: reachCardMarkup({ auth: authSession, reach: siceState.reach, apiBase, busy: siceState.reachBusy, testResult: siceState.reachTest, webPush: siceState.webPush }),
     droppedHtml: droppedThreadsCardMarkup({ threads }),
+  }));
+  paint($('siceWatch'), watchMarkup({
+    auth: authSession,
+    subscriptions: siceState.subscriptions,
+    reachHtml: reachCardMarkup({ auth: authSession, reach: siceState.reach, apiBase, busy: siceState.reachBusy, testResult: siceState.reachTest, webPush: siceState.webPush }),
     governanceHtml: governanceSideCardMarkup({ governance: userProfile.governance, gate, auth: authSession }),
   }));
 }
@@ -5135,13 +4922,6 @@ function scanLocalDeadlinesToInbox() {
 }
 
 async function onAccountClick(event) {
-  event._siceKeepPopover = true;
-  if (event.target.closest('[data-sice-auth-toggle]')) {
-    if (!authSession?.token) { showEnter(); return; }
-    siceState.authPanelOpen = !siceState.authPanelOpen;
-    renderHeaderAccount();
-    return;
-  }
   if (event.target.closest('[data-sice-sync="now"]')) {
     await syncWorkspaceToCloud({ silent: false });
     return;
@@ -5157,7 +4937,6 @@ async function onAccountClick(event) {
     }
     changeSession(null);
     siceState.syncStatus = '';
-    siceState.authPanelOpen = false;
     siceState.pwPanelOpen = false;
     siceState.reach = null;
     siceState.reachTest = null;
@@ -5165,8 +4944,8 @@ async function onAccountClick(event) {
     tell('已退出云端账号，本机数据保留不变。');
   }
 }
-$('headerAccount')?.addEventListener('click', onAccountClick);
-$('accountLayer')?.addEventListener('click', onAccountClick);
+$('headerAccount')?.addEventListener('click', event => { if (event.target.closest('[data-sice-open-auth]')) showEnter(); });
+$('accountBox')?.addEventListener('click', onAccountClick);
 
 /** 登录或注册：换会话、拉云端清单，云端是空的就把本机的送上去。出错时抛出，由页面去说。 */
 async function authenticate({ mode, email, password, displayName = '' }) {
@@ -5176,7 +4955,6 @@ async function authenticate({ mode, email, password, displayName = '' }) {
     const res = await request(mode === 'register' ? '/api/v3/auth/register' : '/api/v3/auth/login', { email, password, ...(displayName ? { display_name: displayName } : {}) }, apiBase, 20000);
     changeSession({ token: res.token, user: res.user });
     const current = workspaceSync.guard();
-    siceState.authPanelOpen = false;
     siceState.syncStatus = '云端已连接';
     renderHeaderAccount();
     void (async () => {
@@ -5201,7 +4979,7 @@ const enterPage = $('enter') ? createEnter({
   host: $('enter'), calm: () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches), submit: authenticate,
   onDone() { window.SixuRouter?.go(cameFrom); tell(`已登录${authSession?.user?.display_name ? `，${authSession.user.display_name}` : ''}。之后每次改动都会存到云端。`); },
 }) : null;
-function showEnter() { siceState.authPanelOpen = false; window.SixuRouter?.go('enter'); }
+function showEnter() { window.SixuRouter?.go('enter'); }
 function syncEnter(route) {
   if (route !== 'enter') { enterPage?.close(); if (route && route !== 'home') cameFrom = route; return; }
   if (authSession?.token) { window.SixuRouter?.go(cameFrom); return; }
@@ -5241,23 +5019,7 @@ async function onAccountSubmit(event) {
     return;
   }
 }
-$('headerAccount')?.addEventListener('submit', onAccountSubmit);
-$('accountLayer')?.addEventListener('submit', onAccountSubmit);
-
-document.addEventListener('click', event => {
-  if (!siceState.authPanelOpen || event._siceKeepPopover) return;
-  if (event.target.closest('#headerAccount') || event.target.closest('#accountLayer') || event.target.closest('[data-sice-open-auth]')) return;
-  siceState.authPanelOpen = false;
-  siceState.pwPanelOpen = false;
-  renderHeaderAccount();
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && siceState.authPanelOpen) {
-    siceState.authPanelOpen = false;
-    siceState.pwPanelOpen = false;
-    renderHeaderAccount();
-  }
-});
+$('accountBox')?.addEventListener('submit', onAccountSubmit);
 
 $('siceView')?.addEventListener('change', event => {
   const toggle = event.target.closest('[data-reach-toggle]');
@@ -5466,7 +5228,7 @@ $('siceView')?.addEventListener('click', async event => {
     writeLocalSice();
     renderBadges();
     renderSicePage();
-    tell('已生成本周复盘周报。');
+    tell('这周的复盘写好了。');
     return;
   }
   if (event.target.closest('[data-sice-copy-report]')) {
@@ -5474,7 +5236,7 @@ $('siceView')?.addEventListener('click', async event => {
     if (!md) return;
     try {
       await navigator.clipboard?.writeText(md);
-      tell('已复制周报 Markdown 到剪贴板。');
+      tell('复制好了。');
     } catch {
       tell('浏览器未授予剪贴板权限，请手动全选复制。', 'error');
     }
@@ -5551,7 +5313,7 @@ $('siceView')?.addEventListener('click', async event => {
         })
         .catch(() => {});
     }
-    tell(`已切换为「${mode === 'strict' ? '严格静默' : mode === 'open' ? '及时触达' : '平衡'}」门控档位。`);
+    tell(`好，${mode === 'strict' ? '不急的先不打扰你' : mode === 'open' ? '有事就告诉你' : '急的说，不急的收着'}。`);
     return;
   }
   const rescueBtn = event.target.closest('[data-gov-rescue]');
@@ -5613,7 +5375,7 @@ $('siceView')?.addEventListener('click', async event => {
         .then(res => { if (res?.governance) { userProfile = normalizeProfile({ ...userProfile, governance: res.governance }); writeProfile(storage, userProfile); renderSicePage(); } })
         .catch(err => tell(err.message || '信任等级更新失败', 'error'));
     }
-    tell(level === 2 ? '已解锁 L2 熟手信任档位，仍保留一键撤回与红线锁。' : '已降回 L1 见习确认档位。');
+    tell(level === 2 ? '以后把握大的直接放进「待收」。' : '以后都先问你。');
     return;
   }
   const threadBtn = event.target.closest('[data-gov-thread-act]');
@@ -5751,7 +5513,7 @@ $('siceView')?.addEventListener('submit', async event => {
         syncWorkspaceToCloud({ silent: true }).catch(() => {});
       }
       const keptAny = Boolean(nextFocus.windows.length || (nextFocus.lowWindows || []).length || slots.length || constraints || snapshot.daily_window);
-      tell(keptAny ? '已记住你的作息与节律，研墨、日历、观澜与知己已同步更新。' : '已清空作息节律记忆，不设也不影响排期与日历。');
+      tell(keptAny ? '记住你的作息了，日历、观澜和名帖都跟着变。' : '已清空作息节律记忆，不设也不影响排期与日历。');
     } catch (err) {
       tell(err.message || '作息时间范围填写有误，结束需晚于开始。', 'warning');
     }
@@ -5838,12 +5600,12 @@ $('siceView')?.addEventListener('submit', async event => {
 });
 
 document.addEventListener('sixu:route', event => {
-  if (event.detail === 'agent') {
+  if (window.SixuRouter?.placeOf(event.detail) === 'me') {
     renderSicePage();
     if (authSession) refreshCloudAgentState();
   }
 });
-if (document.documentElement.dataset.current === 'agent') renderSicePage();
+if (document.documentElement.dataset.place === 'me') renderSicePage();
 if (authSession) refreshCloudAgentState();
 // ---- 今日与六司（v4）------------------------------------------------------------------------
 setDayMarks(day => daysOn(xieyiState.days || [], day));

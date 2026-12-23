@@ -540,7 +540,7 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, snapshot = n
   const lake = daily.map((d, i) => ({ ring: ringOf(d.study, most), lamp: d.move > 0 ? 0.3 + 0.7 * Math.sqrt(d.move / moveMax) : 0, today: i === todayIdx }));
   const brief = minutes => (minutes >= 60 ? `${Number((minutes / 60).toFixed(1))} 时` : `${minutes} 分`);
   const span = (word, minutes) => (minutes ? `<span class="is-${word === '学' ? 'study' : 'move'}"><i>${word}</i><b>${minutesLabel(minutes)}</b><b class="is-brief">${brief(minutes)}</b></span>` : '');
-  const summary = `本周七日砚耕：${daily.map(d => `${d.weekday}${minutesLabel(d.study)}`).join('，')}；锻炼共${minutesLabel(moveTotal)}。`;
+  const summary = `这一周专注：${daily.map(d => `${d.weekday}${minutesLabel(d.study)}`).join('，')}；锻炼共${minutesLabel(moveTotal)}。`;
   const days = daily.map((d, i) => `<li data-lake-day class="${i === todayIdx ? 'is-today' : i > todayIdx && todayIdx >= 0 ? 'is-ahead' : ''}">${lake[i].ring ? `<i class="gw-ring" style="--r:${lake[i].ring.toFixed(3)}"></i>` : ''}${last[i].study ? `<i class="gw-ghost" style="--r:${ringOf(last[i].study, most).toFixed(3)}"></i>` : ''}<strong>${d.weekday.replace('周', '')}</strong>${span('学', d.study)}${span('练', d.move)}</li>`).join('');
 
   // 四周墨痕：近二十八天每天一突发，墨越大越浓砚耕越久；看的是「哪些天动了笔」，与上面的七日涟漪不重复。
@@ -570,7 +570,7 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, snapshot = n
     </g>`;
   }).join('');
   const ridgeDays = WEEKDAYS.map((name, i) => `<text x="${(RX0 + i * RSTEP).toFixed(1)}" y="${RH - 20}" class="gl-ridge-day">${name.replace('周', '')}</text>`).join('');
-  const ridgeline = `<svg class="gl-ridgeline gl-inkgrid" viewBox="0 0 ${RW} ${RH}" role="img" aria-label="近四周每日砚耕墨痕">${rows}${ridgeDays}</svg>`;
+  const ridgeline = `<svg class="gl-ridgeline gl-inkgrid" viewBox="0 0 ${RW} ${RH}" role="img" aria-label="近四周每天的专注">${rows}${ridgeDays}</svg>`;
 
   const activeDays = study.filter(v => v > 0).length;
   const avg = activeDays ? Math.round(studyTotal / activeDays) : 0;
@@ -580,13 +580,13 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, snapshot = n
   const moveLine = moveTotal ? `锻炼 ${minutesLabel(moveTotal)}${moveTarget ? (moveTotal >= moveTarget ? '，这一周动够了' : `，这一周还差 ${minutesLabel(moveTarget - moveTotal)}`) : ''}` : '这一周还没记锻炼';
   const headline = empty
     ? '<h2 class="gl-title">这一周的水，还很平静</h2><p class="gl-sub">去伴读焚一炷香，或在下面手记一笔，水面便随你的专注荡开涟漪；锻炼过的那天，水上会亮起一盏河灯。</p>'
-    : `<h2 class="gl-title">本周砚耕 <b>${minutesLabel(studyTotal)}</b></h2><p class="gl-sub">${moveLine}${study[peakIdx] ? ` · 澜最阔在${daily[peakIdx].weekday}` : ''}${delta !== null ? ` · 砚耕较上周${delta >= 0 ? '增' : '减'} ${Math.abs(delta)}%` : ''}</p>`;
+    : `<h2 class="gl-title">这一周专注 <b>${minutesLabel(studyTotal)}</b></h2><p class="gl-sub">${moveLine}${study[peakIdx] ? `，${daily[peakIdx].weekday}坐得最久` : ''}${delta !== null ? `，比上周${delta >= 0 ? '多' : '少'} ${Math.abs(delta)}%` : ''}</p>`;
 
   const kpis = `<ul class="gl-kpis" aria-label="本周要点">
-    <li><em>日均专注</em><strong>${avg ? minutesLabel(avg) : '—'}</strong><span>${activeDays} 天有砚耕</span></li>
-    <li><em>最阔之澜</em><strong>${study[peakIdx] ? daily[peakIdx].weekday : '—'}</strong><span>${study[peakIdx] ? minutesLabel(study[peakIdx]) : '尚无'}</span></li>
-    <li><em>最长一炷</em><strong>${longest ? minutesLabel(longest) : '—'}</strong><span>单次专注</span></li>
-    <li><em>连续砚耕</em><strong>${streak ? `${streak} 天` : '—'}</strong><span>截至今日</span></li>
+    <li><em>日均专注</em><strong>${avg ? minutesLabel(avg) : '—'}</strong><span>${activeDays} 天坐下来过</span></li>
+    <li><em>最多的一天</em><strong>${study[peakIdx] ? daily[peakIdx].weekday : '—'}</strong><span>${study[peakIdx] ? minutesLabel(study[peakIdx]) : '尚无'}</span></li>
+    <li><em>最长的一次</em><strong>${longest ? minutesLabel(longest) : '—'}</strong><span>单次专注</span></li>
+    <li><em>连着几天</em><strong>${streak ? `${streak} 天` : '—'}</strong><span>截至今日</span></li>
   </ul>`;
 
   const recent = weeklyLedgerStats(state, null, start, moves).recentLogs.slice(0, 8);
@@ -603,7 +603,7 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, snapshot = n
     ${logList}
     <form class="xy-log-form gl-log-form" data-xy-log-form>
       <div class="xy-log-row">
-        <select name="kind" aria-label="记录类型"><option value="study">砚耕（专注）</option><option value="move">锻炼</option></select>
+        <select name="kind" aria-label="记录类型"><option value="study">专注</option><option value="move">锻炼</option></select>
         <input name="date" type="date" value="${defaultDate}" aria-label="日期" required>
         <input name="title" type="text" maxlength="80" placeholder="做了什么，如：算法推导">
         <select name="activity" aria-label="练了什么">${MOVE_KINDS.map(kind => `<option>${kind}</option>`).join('')}</select>
@@ -621,9 +621,9 @@ export function guanlanMarkup({ state, now = Date.now(), weekStart, snapshot = n
   return `<div class="guanlan gx${empty ? ' is-empty' : ''}">
     <section class="gw" aria-label="${escapeHTML(summary)}">
       <div class="gw-water" data-lake="${escapeHTML(JSON.stringify(lake))}"><ol class="gw-days">${days}</ol></div>
-      <header class="gw-head"><div class="gl-headline">${headline}</div>${empty ? '' : kpis}</header>
+      <header class="gw-head"><div class="gl-headline">${headline}<a class="gw-sit" href="#/study">去伴读坐一会儿</a></div>${empty ? '' : kpis}</header>
     </section>
-    <p class="gw-key"><span>圈越阔，那天砚耕越久；挨着的两天会叠出纹来。河灯是锻炼，练得越久越亮。${lastTotal ? '虚圈是上周同一天。' : ''}</span><a href="#/study">去伴读坐一会儿</a></p>
+    <p class="gw-key"><span>圈越大，那天坐得越久；挨着的两天会叠出纹来。河灯是锻炼，练得越久越亮。${lastTotal ? '虚圈是上周同一天。' : ''}</span></p>
     ${todayLineMarkup(state, dayItems, now, rhythm)}
     <div class="gx-row">
       <section class="gx-card gl-trend" aria-label="四周墨痕">

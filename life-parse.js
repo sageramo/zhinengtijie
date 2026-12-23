@@ -311,7 +311,7 @@ export function entryText(entry, { nameOf = id => id } = {}) {
     case 'contact': return `${d.way} · ${d.person}`;
     case 'read': return `读 · ${d.title}${d.minutes ? `，${d.minutes} 分钟` : ''}`;
     case 'habit': return `打卡 · ${nameOf(d.routine)}`;
-    case 'study': return `砚耕 · ${d.title} ${d.minutes} 分钟`;
+    case 'study': return `专注 · ${d.title} ${d.minutes} 分钟`;
     default: return '';
   }
 }

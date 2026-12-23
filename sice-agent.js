@@ -388,45 +388,13 @@ export function localWeeklyReport({ xieyiState, feedback, start, now = Date.now(
   return { title: `司序周报 · ${p}`, period: p, highlights, markdown: md };
 }
 
-// 顶栏账号胶囊的小圆点：已同步为石绿，待同步为赭，出错为朱。
-function syncTone(status = '') {
-  const text = String(status);
-  if (/过期|失败|不可达|冲突|离线/.test(text)) return 'warn';
-  if (/稍后|待同步|同步中/.test(text)) return 'pending';
-  return 'ok';
-}
-
-/** 已登录：账号与同步的小菜单。没登录：一个去登录页的按钮。 */
-export function accountMenuMarkup({ card = null, auth = null, syncStatus = '', open = false, pwOpen = false } = {}) {
-  if (auth?.user) {
-    return `<div class="hdr-acc-wrap">
-      <button type="button" class="hdr-account-btn is-signed is-sync-${syncTone(syncStatus)}" id="hdrAccountBtn" data-sice-auth-toggle aria-expanded="${open}" aria-haspopup="dialog" title="${escapeHTML(syncStatus || '云端已连接')}">
-        ${card?.avatar ? `<img class="hdr-acc-face" src="${card.avatar}" alt="" width="26" height="26">` : ''}<i class="hdr-acc-dot" aria-hidden="true"></i>
-        <span>${escapeHTML(card?.name || auth.user.display_name || auth.user.email)}</span>
-      </button>
-      ${open ? `<div class="hdr-account-pop" id="accountPopover" role="dialog" aria-label="云端账号与同步">
-        <div class="hdr-pop-head"><strong>${escapeHTML(card?.name || auth.user.display_name || '司序学友')}</strong><span>${escapeHTML(auth.user.email)}</span></div>
-        <p class="hdr-pop-status"><i aria-hidden="true"></i>${escapeHTML(syncStatus || '云端已连接')}</p>
-        <div class="hdr-pop-ops">
-          <button type="button" class="primary-button" data-sice-sync="now">立即同步</button>
-          <button type="button" class="text-button" data-sice-pw-toggle aria-expanded="${pwOpen}">${pwOpen ? '收起改密' : '修改密码'}</button>
-          <button type="button" class="text-button" data-sice-logout>退出登录</button>
-        </div>
-        ${pwOpen ? `<form class="hdr-pop-form hdr-pop-pw" data-sice-pw-form>
-          <label>当前密码<input type="password" name="current_password" autocomplete="current-password" required placeholder="输入当前密码"></label>
-          <label>新密码<input type="password" name="new_password" autocomplete="new-password" minlength="6" maxlength="128" required placeholder="至少 6 位"></label>
-          <label>确认新密码<input type="password" name="confirm_password" autocomplete="new-password" minlength="6" maxlength="128" required placeholder="再输一次新密码"></label>
-          <button type="submit" class="primary-button hdr-pop-submit">确认修改密码</button>
-        </form>` : ''}
-      </div>` : ''}
-    </div>`;
-  }
-  return `<div class="hdr-acc-wrap">
-    <button type="button" class="hdr-account-btn" id="hdrAccountBtn" data-sice-auth-toggle>
-      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 19.5c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      <span class="hdr-acc-word">登录 / 同步</span>
-    </button>
-  </div>`;
+/** 设置页的账号一节：登录了就是同步、改密、退出；没登录就说清登录换来什么。 */
+export function accountBoxMarkup({ auth = null, syncStatus = '', pwOpen = false } = {}) {
+  if (!auth?.user) return `<h3>账号</h3><p class="st-note">现在清单只存在这台设备上。登录以后，换一台设备、换一个浏览器都是同一份。</p><button type="button" class="primary-button" data-sice-open-auth>登录或注册</button>`;
+  const field = (name, label, complete, hint, min = '') => `<label>${label}<input type="password" name="${name}" autocomplete="${complete}"${min} required placeholder="${hint}"></label>`;
+  return `<h3>账号</h3><p class="st-who">${escapeHTML(auth.user.email)}</p><p class="st-note">${escapeHTML(syncStatus || '云端已连接')}</p>
+    <div class="st-ops"><button type="button" class="primary-button" data-sice-sync="now">现在同步</button><button type="button" class="text-button" data-sice-pw-toggle aria-expanded="${pwOpen}">${pwOpen ? '不改了' : '改密码'}</button><button type="button" class="text-button" data-sice-logout>退出登录</button></div>
+    ${pwOpen ? `<form class="st-pw" data-sice-pw-form>${field('current_password', '当前密码', 'current-password', '现在用的')}${field('new_password', '新密码', 'new-password', '至少 6 位', ' minlength="6" maxlength="128"')}${field('confirm_password', '再输一次', 'new-password', '和上面一样', ' minlength="6" maxlength="128"')}<button type="submit" class="primary-button">改好了</button></form>` : ''}`;
 }
 
 /** 时刻：后端的临近提醒存毫秒数，截止提醒存带时区的文字。 */
@@ -574,18 +542,15 @@ function markdownLite(md) {
   return out.join('');
 }
 
+/** 复盘（#/recap）：新到的消息、上周没做完的、这周的复盘、估得准不准。 */
 export function sicePageMarkup({
-  auth = null,
-  subscriptions = [],
   inbox = [],
   report = null,
   loading = '',
-  reachHtml = '',
   calibration = [],
   memory = {},
   feedback = null,
   droppedHtml = '',
-  governanceHtml = '',
 } = {}) {
   const messages = inbox.filter(i => i.kind !== 'opportunity');
   const caught = inbox.filter(i => i.kind === 'opportunity' && i.status === 'unread').length;
@@ -594,79 +559,51 @@ export function sicePageMarkup({
   const sum = calibrationSummary(calibration, memory);
   const fb = feedback || {};
 
-  const headline = sum.overall
-    ? `<h2 class="sc-hero-title">你做事平均<b>${pctText(sum.overall)}</b></h2><p class="sc-hero-sub">按最近 ${Math.min(12, sum.pairs)} 次「预估 → 实际」量出来的；新建同类事时，司序会照这个节奏建议预估。</p>`
-    : `<h2 class="sc-hero-title">回头看一眼，下周排得更准</h2><p class="sc-hero-sub">给一件事填上预计时长，做完在观澜里记下实际砚耕并关联它。攒够两次，这里就会告诉你一贯低估还是高估。</p>`;
-  const kpis = `<ul class="sc-hero-kpis">
-    <li><em>近七日砚耕</em><strong>${minutesLabel(fb.study_7d_minutes || 0)}</strong></li>
-    <li><em>预估对照</em><strong>${sum.pairs} 次</strong></li>
-    <li><em>偏差系数</em><strong>${sum.overall ? `×${sum.overall.toFixed(2)}` : '—'}</strong></li>
-    <li><em>新到消息</em><strong>${unread.length} 条</strong></li>
-  </ul>`;
   const kindLines = sum.kinds.filter(k => k.suggest).slice(0, 4).map(k => `<li><b>${escapeHTML(k.kind)}</b>下次建议约 ${minutesLabel(k.suggest)}${k.factor ? `<span>×${k.factor.toFixed(2)}</span>` : ''}</li>`).join('');
   const recent = sum.recent.length
     ? `<details class="sc-cal-recent"><summary>最近几次对照</summary><ul>${sum.recent.map(e => `<li><span>${escapeHTML(e.title || e.kind || '一件事')}</span><em>预估 ${minutesLabel(e.estimated_minutes)} → 实际 ${minutesLabel(e.actual_minutes)}</em></li>`).join('')}</ul></details>`
     : '';
+  const writing = loading === 'report';
   const reportBox = report
-    ? `<section class="sc-card sc-report-box" aria-label="本周复盘"><div class="sc-report-head"><div><p class="sc-sec-name">复 盘</p><strong>${escapeHTML(report.title)}</strong></div><div class="sc-report-ops"><button type="button" data-sice-weekly-report ${loading === 'report' ? 'disabled' : ''}>${loading === 'report' ? '正在写…' : '重写'}</button><button type="button" data-sice-copy-report>复制</button></div></div><div class="sc-report-body">${markdownLite(report.markdown)}</div></section>`
-    : `<section class="sc-card sc-report-box is-empty" aria-label="本周复盘"><div class="sc-report-head"><div><p class="sc-sec-name">复 盘</p><strong>这周还没写复盘</strong></div></div><p class="sc-muted">按观澜里的砚耕、清单的完成情况和预估偏差写一份，指出下周该先保哪一块时间。登录后每周日 20:00 会自动写好。</p><div class="sc-report-ops"><button type="button" class="primary-button" data-sice-weekly-report ${loading === 'report' ? 'disabled' : ''}>${loading === 'report' ? '正在写…' : '写本周复盘'}</button></div></section>`;
+    ? `<section class="rc-report" aria-label="本周复盘"><header><h3>${escapeHTML(report.title)}</h3><div><button type="button" class="text-button" data-sice-weekly-report ${writing ? 'disabled' : ''}>${writing ? '正在写…' : '重写'}</button><button type="button" class="text-button" data-sice-copy-report>复制</button></div></header><div class="sc-report-body">${markdownLite(report.markdown)}</div></section>`
+    : `<section class="rc-report is-empty" aria-label="本周复盘"><header><h3>这一周的复盘</h3></header><p>照着专注的记录、清单做完了没有、时间估得准不准来写，最后说下周先保住哪一块时间。登录后每周日 20:00 会自动写好，想早点看就现在写。</p><button type="button" class="primary-button" data-sice-weekly-report ${writing ? 'disabled' : ''}>${writing ? '正在写…' : '写本周复盘'}</button></section>`;
 
-  const timeline = unread.length || read.length
-    ? `<ol class="sc-timeline">${unread.map(inboxItemMarkup).join('')}</ol>${read.length ? `<details class="sc-inbox-read"><summary>看过的 ${read.length} 条</summary><ol class="sc-timeline is-read">${read.map(inboxItemMarkup).join('')}</ol></details>` : ''}`
-    : '<p class="xy-empty-hint">还没有消息。截止临近、每天的今日安排和每周复盘都会出现在这里。</p>';
+  const fresh = unread.length || caught
+    ? `<section class="rc-block rc-fresh" aria-label="新到的消息"><h3>新到的消息<small>${unread.length + caught}</small></h3>${caught ? `<p class="sc-caught">从学院通知里筛到 ${caught} 条可能用得上的，放在<a href="#/import">研墨的「待收」</a>里。</p>` : ''}${unread.length ? `<ol class="sc-timeline">${unread.map(inboxItemMarkup).join('')}</ol>` : ''}</section>`
+    : '';
+  const older = `<section class="rc-block" aria-label="消息"><h3>消息</h3><p>${unread.length ? '新到的在左边。' : '没有没看过的。'}截止快到了、每天早上的安排、每周复盘写好了，都会在这里说一声。</p>${read.length ? `<details class="rc-more"><summary>看过的 ${read.length} 条</summary><ol class="sc-timeline is-read">${read.map(inboxItemMarkup).join('')}</ol></details>` : ''}<button type="button" class="text-button" data-sice-run-now ${loading === 'run-now' ? 'disabled' : ''}>${loading === 'run-now' ? '正在看…' : '现在去看一遍'}</button></section>`;
 
-  const subRows = subscriptions.length
-    ? `<ul class="sc-sub-list">${subscriptions.map(s => `<li><div><strong>${escapeHTML(s.name)}</strong><span>${escapeHTML(s.url)}</span><em>${escapeHTML((s.keywords || []).join('、') || '按青云自动匹配')} · ${escapeHTML(s.last_status || '待巡检')}</em></div><button type="button" class="xy-del" data-sice-sub-del="${escapeHTML(s.id)}" aria-label="删除订阅">×</button></li>`).join('')}</ul>`
-    : '<p class="xy-empty-hint">还没有通知源。添加院系公告的 RSS、Atom 或公开通知页，筛中的会放进研墨的「待收」。</p>';
-
-  // 校准：有数据时是一整节（一句话 + 一把尺）；没数据时只在侧栏留一张小卡说怎么开始，不占页首。
+  // 校准：有数据时是一句话加一把尺；没数据时只说怎么开始。
   const calHas = Boolean(sum.overall);
-  const calSection = `<section class="sc-card sc-cal${calHas ? '' : ' is-empty'}" aria-label="校准 · 预想与实际">
-      <div class="sc-cal-text">
-        <p class="sc-sec-name">校 准</p>
-        ${calHas ? `<h3 class="sc-hero-title">你做事平均<b>${pctText(sum.overall)}</b></h3><p class="sc-hero-sub">按最近 ${Math.min(12, sum.pairs)} 次「预估 → 实际」量出来的；新建同类事时，司序会照这个节奏建议预估。</p>` : '<h3>预想的时间，和真花的时间</h3><p class="sc-muted">给一件事填上预计时长，做完在观澜里记下实际砚耕并关联它。攒够两次，这里就会告诉你一贯低估还是高估。</p>'}
-        ${kindLines ? `<ul class="sc-hero-next">${kindLines}</ul>` : ''}
-        ${recent}
-      </div>
-      <figure class="sc-hero-figure"><figcaption>预想与实际 · 一把尺</figcaption>${kindRuler(sum)}</figure>
+  const calSection = `<section class="rc-block rc-cal" aria-label="时间估得准不准">
+      <h3>时间估得准不准</h3>
+      ${calHas ? `<p class="rc-verdict">你做事平均<b>${pctText(sum.overall)}</b></p><p>照最近 ${Math.min(12, sum.pairs)} 次量出来的。再加同类的事，会按这个节奏给你建议。</p>${kindRuler(sum)}${kindLines ? `<ul class="rc-kinds">${kindLines}</ul>` : ''}${recent}` : '<p>做之前估一个时长，做完在伴读或观澜里记下真花了多少。攒够两次，就知道你平时是估少了，还是估多了。</p>'}
     </section>`;
-  const title = unread.length ? `有 ${unread.length} 条要留意` : '回头看一眼，下周排得更准';
-  return `<section class="sice" id="siceNews" aria-label="知己 · 复盘与提醒">
-    <header class="sc-head sc-head-lite">
-      <div><p class="sc-eyebrow">知己 · 复盘与提醒</p><h2>${title}</h2></div>
-      ${kpis}
-    </header>
-
-    <div class="sc-body-cols">
-      <div class="sc-main">
-        <section class="sc-card sc-inbox" aria-label="消息">
-          <header class="sc-col-head"><div><p class="sc-sec-name">消 息</p><h3>${unread.length ? `新到 ${unread.length} 条` : '暂无新到'}</h3></div><button type="button" class="sc-col-op" data-sice-run-now ${loading === 'run-now' ? 'disabled' : ''}>${loading === 'run-now' ? '巡检中…' : '现在巡检'}</button></header>
-          ${caught ? `<p class="sc-caught">后台在学院通知里筛到 ${caught} 条机会，放在<a href="#/import">研墨的「待收」</a>里，收进来就能解析、排进日历。</p>` : ''}
-          ${timeline}
-        </section>
-        ${droppedHtml}
-        ${reportBox}
-        ${calHas ? calSection : ''}
-      </div>
-      <aside class="sc-side">
-        ${calHas ? '' : calSection}
-        ${reachHtml}
+  const study = Number(fb.study_7d_minutes) || 0;
+  const lead = [study ? `这七天专注了 ${minutesLabel(study)}` : '这七天还没有专注的记录', unread.length ? `有 ${unread.length} 条消息没看` : ''].filter(Boolean).join('，');
+  return `<section class="sice rc" id="siceNews" aria-label="复盘">
+    <header class="it-head"><div><h2>复盘</h2><p>${lead}。</p></div></header>
+    <div class="rc-cols"><div class="rc-main">${fresh}${reportBox}</div><aside class="rc-side">${calSection}${droppedHtml}${older}</aside></div>
+  </section>`;
+}
+/** 设置（#/settings）的右半边：怎么提醒你、准它替你做到哪一步、替你看着哪些通知。 */
+export function watchMarkup({ auth = null, subscriptions = [], reachHtml = '', governanceHtml = '' } = {}) {
+  const subRows = subscriptions.length
+    ? `<ul class="sc-sub-list">${subscriptions.map(s => `<li><div><strong>${escapeHTML(s.name)}</strong><span>${escapeHTML(s.url)}</span><em>${escapeHTML((s.keywords || []).join('、') || '照你的志向挑')} · ${escapeHTML(s.last_status || '还没看过')}</em></div><button type="button" class="xy-del" data-sice-sub-del="${escapeHTML(s.id)}" aria-label="删除订阅">×</button></li>`).join('')}</ul>`
+    : '<p class="xy-empty-hint">把学院公告页的网址放进来，它每天去看一遍，跟你有关的放进研墨的「待收」。</p>';
+  return `${reachHtml}
         ${governanceHtml}
         <section class="sc-card sc-sub-box" aria-label="替你看的通知源">
-          <p class="sc-sec-name">巡 检</p>
-          <h3>替你看的通知源</h3>
+          <h3>替你盯着的通知</h3>
           ${subRows}
           ${auth ? `<form class="sc-sub-form" data-sice-sub-form>
-            <input name="name" type="text" maxlength="60" placeholder="来源名称（如：人工智能学院通知）" required>
-            <input name="url" type="url" maxlength="500" placeholder="https://… 公开 RSS / Atom / 网页链接" required>
+            <input name="name" type="text" maxlength="60" placeholder="叫什么，如：学院通知" required>
+            <input name="url" type="url" maxlength="500" placeholder="https:// 开头的网址" required>
             <select name="kind" aria-label="来源类型"><option value="rss">RSS</option><option value="atom">Atom</option><option value="html_links">公开网页链接</option><option value="json_feed">JSON Feed</option></select>
-            <input name="keywords" type="text" maxlength="120" placeholder="关键词（逗号分隔，如：竞赛, 科研, 奖学金）">
+            <input name="keywords" type="text" maxlength="120" placeholder="关键词，用逗号隔开，如：竞赛，奖学金">
             <button type="submit" class="primary-button">添加</button>
-          </form>` : '<div class="sc-sub-guest"><p class="xy-empty-hint">后台巡检需要云端账号。</p><button type="button" data-sice-open-auth>登录 / 注册</button></div>'}
-        </section>
-      </aside>
-    </div>
-  </section>`;
+          </form>` : '<div class="sc-sub-guest"><p class="xy-empty-hint">登录以后才能在后台替你看。</p><button type="button" data-sice-open-auth>登录 / 注册</button></div>'}
+        </section>`;
 }
 
 /**
@@ -715,10 +652,10 @@ export function liangliMarkup({ goal = null, decomposition = null, simulation = 
  * 以及推送到微信/企微/飞书/钉钉/Bark。未登录时只能下载一次性的日历文件。
  */
 export function reachCardMarkup({ auth = null, reach = null, apiBase = '', busy = '', testResult = null, webPush = null } = {}) {
-  const intro = '<p class="sc-muted">网页关着也能提醒你。iPhone 添加到主屏幕可开原生锁屏弹窗，也支持系统日历闹钟与微信/Webhook 推送。</p>';
+  const intro = '';
   if (!auth) {
     return `<section class="sc-card sc-reach" aria-label="提醒">
-      <p class="sc-sec-name">提 醒</p><h3>网页关着，也能提醒到你</h3>${intro}
+      <h3>网页关着，也能提醒到你</h3>${intro}
       <div class="sc-reach-guest">
         <p>锁屏推送、日历订阅与定时巡检都要靠云端替你看着，需要先登录。</p>
         <div class="sc-reach-ops"><button type="button" class="primary-button" data-sice-open-auth>登录 / 注册</button><button type="button" data-reach-ics-once>先下载一次性日历文件</button></div>
@@ -727,7 +664,7 @@ export function reachCardMarkup({ auth = null, reach = null, apiBase = '', busy 
     </section>`;
   }
   if (!reach) {
-    return `<section class="sc-card sc-reach" aria-label="提醒"><p class="sc-sec-name">提 醒</p><h3>网页关着，也能提醒到你</h3>${intro}<p class="xy-empty-hint">${busy === 'load' ? '正在取推送与订阅配置…' : '暂时连不上云端，稍后再试。'}</p><button type="button" data-reach-reload>重新获取</button></section>`;
+    return `<section class="sc-card sc-reach" aria-label="提醒"><h3>网页关着，也能提醒到你</h3>${intro}<p class="xy-empty-hint">${busy === 'load' ? '正在取推送与订阅配置…' : '暂时连不上云端，稍后再试。'}</p><button type="button" data-reach-reload>重新获取</button></section>`;
   }
   const httpsUrl = `${String(apiBase || '').replace(/\/$/, '')}${reach.feed_path}`;
   const webcal = httpsUrl.replace(/^https?:\/\//, 'webcal://');
@@ -744,31 +681,31 @@ export function reachCardMarkup({ auth = null, reach = null, apiBase = '', busy 
     : '';
   let webPushBody = '';
   if (wp.iosNeedHomeScreen) {
-    webPushBody = '<p>在 iPhone Safari 网页里收不到推送；点底部 <b>「分享」→「添加到主屏幕」</b>，再从桌面「司序」图标打开，就能一键开启苹果官方原生锁屏弹窗（免装 App）。</p>';
+    webPushBody = '<p>iPhone 的 Safari 网页里收不到。点底部<b>「分享」→「添加到主屏幕」</b>，再从桌面的司序图标打开，这里就能开。</p>';
   } else if (!wp.supported) {
-    webPushBody = '<p>当前浏览器环境暂不支持 Web Push（iOS 需 16.4+ 且从主屏幕打开），可使用下方系统日历订阅或微信推送。</p>';
+    webPushBody = '<p>这个浏览器弹不了通知，用下面的日历订阅或者微信。</p>';
   } else {
     const devCount = Number(wpServer.count) || 0;
     const statusText = wp.subscribed
-      ? `本机已开启原生锁屏推送（账号下共 ${devCount || 1} 台设备接入），按下方 7:00 早报与 3 小时提醒规则弹窗。`
-      : `当前浏览器未开启本机推送${devCount ? `（账号下已有其他 ${devCount} 台设备接入）` : ''}；点下面即可接收苹果/桌面原生通知。`;
+      ? `已经开了${devCount > 1 ? `，账号下一共 ${devCount} 台设备` : ''}。早上说一遍今天的安排，截止和开始之前再提醒一次。`
+      : `还没开${devCount ? `，另有 ${devCount} 台设备开着` : ''}。开了以后，通知会直接弹在这台设备上。`;
     const ops = wp.subscribed
-      ? `<button type="button" class="primary-button" data-reach-webpush-test ${busy === 'webpush' || busy === 'test' ? 'disabled' : ''}>${busy === 'test' ? '发送中…' : '试发锁屏推送'}</button><button type="button" class="text-button" data-reach-webpush-disable ${busy === 'webpush' ? 'disabled' : ''}>关闭本机推送</button>`
-      : `<button type="button" class="primary-button" data-reach-webpush-enable ${busy === 'webpush' || !wpServer.public_key ? 'disabled' : ''}>${busy === 'webpush' ? '开启中…' : '开启本机锁屏推送'}</button>`;
+      ? `<button type="button" class="primary-button" data-reach-webpush-test ${busy === 'webpush' || busy === 'test' ? 'disabled' : ''}>${busy === 'test' ? '发送中…' : '试发一条'}</button><button type="button" class="text-button" data-reach-webpush-disable ${busy === 'webpush' ? 'disabled' : ''}>在这台设备上关掉</button>`
+      : `<button type="button" class="primary-button" data-reach-webpush-enable ${busy === 'webpush' || !wpServer.public_key ? 'disabled' : ''}>${busy === 'webpush' ? '开启中…' : '在这台设备上开启'}</button>`;
     webPushBody = `<p>${statusText}</p><div class="sc-reach-ops">${ops}</div>${webPushNotice}`;
   }
   return `<section class="sc-card sc-reach" aria-label="提醒">
-    <p class="sc-sec-name">提 醒</p><h3>网页关着，也能提醒到你</h3>${intro}
+    <h3>网页关着，也能提醒到你</h3>${intro}
     <div class="sc-reach-grid">
       <div class="sc-reach-way is-webpush">
-        <h4>手机锁屏推送（iPhone 主屏幕 / 浏览器原生）</h4>
+        <h4>这台设备上弹通知</h4>
         ${webPushBody}
       </div>
       <div class="sc-reach-way">
         <h4>订阅到手机日历</h4>
-        <p>截止、课表与已排的落笔块都带提前 ${Number(settings.lead_minutes) || 30} 分钟的闹钟；清单改了，日历约一小时内跟着变。</p>
+        <p>截止、课和排好的时间都进手机日历，提前 ${Number(settings.lead_minutes) || 30} 分钟响。清单改了，日历一小时左右跟着变。</p>
         <div class="sc-reach-ops">
-          <a class="primary-button" href="${escapeHTML(webcal)}" data-reach-subscribe>在本机日历中订阅</a>
+          <a class="primary-button" href="${escapeHTML(webcal)}" data-reach-subscribe>加到这台设备的日历</a>
           <button type="button" data-reach-copy="${escapeHTML(httpsUrl)}">复制订阅地址</button>
         </div>
         <details class="sc-reach-how"><summary>手机上怎么订阅</summary>
@@ -778,8 +715,8 @@ export function reachCardMarkup({ auth = null, reach = null, apiBase = '', busy 
         </details>
       </div>
       <form class="sc-reach-way" data-reach-push-form>
-        <h4>推送到微信 / Webhook</h4>
-        <p>${push.configured ? `已接入 <b>${escapeHTML(push.label || '推送')}</b> · <span class="sc-reach-mask">${escapeHTML(push.masked_url || '')}</span>` : '贴上你自己的推送地址：Server酱（推到微信）、企业微信群机器人、飞书、钉钉或 Bark（iOS）。'}</p>
+        <h4>发到微信</h4>
+        <p>${push.configured ? `已接入 <b>${escapeHTML(push.label || '推送')}</b> · <span class="sc-reach-mask">${escapeHTML(push.masked_url || '')}</span>` : '贴上你自己的推送地址。Server酱、企业微信群机器人、飞书、钉钉、Bark 都行。'}</p>
         <label class="sr-only" for="reachWebhook">推送地址</label>
         <input id="reachWebhook" name="webhook_url" type="url" maxlength="300" placeholder="${push.configured ? '换一个地址（留空不改）' : 'https://sctapi.ftqq.com/SCT….send'}">
         <div class="sc-reach-toggles">

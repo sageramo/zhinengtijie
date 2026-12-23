@@ -108,7 +108,7 @@ export function sceneMarkup({ goals = [], tasks = null, picked = '', now = Date.
   return `<div class="pk-frame" tabindex="0" role="group" aria-label="志向的山"><div class="pk-scene${shown.length ? '' : ' is-bare'}">
       <i class="pk-sun" aria-hidden="true"></i><i class="pk-far" aria-hidden="true"></i><i class="pk-cloud is-back" aria-hidden="true"></i>
       ${peaks}<i class="pk-cloud is-front" aria-hidden="true"></i><i class="pk-mist" aria-hidden="true"></i></div></div>
-    <header class="pk-head"><h2>青云</h2><p>${shown.length ? `${count}。${goals.length > shown.length ? `画上只放得下 ${shown.length} 座。` : ''}` : '立一个志向，这里就起一座峰。志向越大，山越高；走一步，山就染上一截颜色。'}</p>${next ? `<p class="pk-next">下一步：<b>${esc(next.next.title)}</b></p>` : ''}</header>`;
+    <header class="pk-head"><h2>志向</h2><p>${shown.length ? `${count}。${goals.length > shown.length ? `画上只放得下 ${shown.length} 座。` : ''}` : '立一个志向，这里就起一座峰。志向越大，山越高；走一步，山就染上一截颜色。'}</p>${next ? `<p class="pk-next">下一步：<b>${esc(next.next.title)}</b></p>` : ''}</header>`;
 }
 
 // ---- 山下：立志、名单、一座山的细目 --------------------------------------------------------------------------

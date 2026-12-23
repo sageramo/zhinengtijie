@@ -1,13 +1,14 @@
-// One page per function, addressed by hash. 日常：#/today 今朝、#/calendar 岁时、#/notes 锦囊、#/study 伴读；安排：#/items 诸事、#/time 起居；
-// 取舍：#/council 六司、#/goals 青云；回看：#/focus 观澜、#/agent 知己（从它翻开 #/courses 培养方案）。#/ 是首页，#/enter 是登录。
+// 四处加上你自己（v5）：今朝；岁时＝日历、诸事、起居；书房＝观澜、伴读、锦囊；青云＝志向、六司；知己（头像）＝名帖、培养方案、复盘、设置。
+// 一页一个地址：#/today、#/calendar、#/items、#/time、#/focus、#/study、#/notes、#/goals、#/council、#/agent、#/courses、#/recap、#/settings。#/ 是首页，#/enter 是登录。
 // 研墨不是一页而是抽屉（ink-panel.js）：#/import 仍然有效，落在手边这一页上，再把研墨唤出来。
 // Old links #/review and #/plan open their unified replacements.
 // The current page is html[data-current]; CSS shows only that page, so back/forward and reload all work.
 (() => {
   const root = document.documentElement;
-  const NAMES = { today: '今朝', calendar: '岁时', notes: '锦囊', study: '伴读', items: '诸事', time: '起居', council: '六司', goals: '青云', focus: '观澜', agent: '知己', courses: '培养方案', enter: '登录' };
-  // 培养方案是从知己翻开的一页，导航里仍算在知己名下。
-  const UNDER = { courses: 'agent' };
+  const NAMES = { today: '今朝', calendar: '日历', items: '诸事', time: '起居', focus: '观澜', study: '伴读', notes: '锦囊', goals: '志向', council: '六司', agent: '名帖', courses: '培养方案', recap: '复盘', settings: '设置', enter: '登录' };
+  // 每一页归在哪一处；每一处的第一页是它的门口。
+  const PLACES = { today: ['today'], year: ['calendar', 'items', 'time'], room: ['focus', 'study', 'notes'], cloud: ['goals', 'council'], me: ['agent', 'courses', 'recap', 'settings'] };
+  const placeOf = route => Object.keys(PLACES).find(place => PLACES[place].includes(route)) || '';
   const titles = { home: '司序 Marshal · 知所先后', ...Object.fromEntries(Object.entries(NAMES).map(([route, name]) => [route, `${name} · 司序`])) };
   const aliases = { review: 'items', plan: 'calendar', memo: 'notes', login: 'enter' };
   const routeOf = hash => {
@@ -110,13 +111,10 @@
   }
   window.SixuVeil = { intro: done => (veil && !calm.matches ? playIntro(done) : (done(), () => {})) };
 
-  // 起居 → 日历 is the one step that reads as the next page of a book, so only these two turn; every other page just appears.
-  const TURNING = ['time', 'calendar'];
   const WORKBENCH = Object.keys(NAMES).filter(route => route !== 'enter');
 
   // A link click fires both hashchange and popstate; the veil already on its way absorbs the second.
   let pending = null;
-  let turn = 0;
   // 谁把人送到 #/import 的：快捷指令带着 text，系统分享带着 shared，群里的链接带着 from=link。agent.js 用 takeInk() 取走。
   let caller = null;
   function summon(query = '') {
@@ -142,14 +140,6 @@
     } else if (ready && veil && !calm.matches && WORKBENCH.includes(from) && route === 'home') {
       pending = route;
       playRecede(() => { pending = null; show(route, options); });
-    } else if (ready && !calm.matches && from !== route && TURNING.includes(from) && TURNING.includes(route) && document.startViewTransition) {
-      // 下一页: the page leaves to the left and the next comes in from the right; 上一页 mirrors it.
-      // Only the latest turn may clear the direction, so a quick second turn keeps its own.
-      const ticket = ++turn;
-      root.dataset.dir = TURNING.indexOf(route) > TURNING.indexOf(from) ? 'next' : 'prev';
-      const transition = document.startViewTransition(() => show(route, options));
-      transition.ready.catch(() => { /* a skipped transition (a newer route won) is not an error */ });
-      transition.finished.finally(() => { if (ticket === turn) delete root.dataset.dir; });
     } else show(route, options);
     ready = true;
     landed();
@@ -169,17 +159,21 @@
   function show(route, { focus = false } = {}) {
     const changed = root.dataset.current !== route;
     root.dataset.current = route;
+    const place = placeOf(route);
+    if (place) root.dataset.place = place; else delete root.dataset.place;
     document.title = titles[route];
     for (const tab of document.querySelectorAll('[data-tab]')) {
-      // On phones the tab strip scrolls sideways; bring the current tab into it.
-      if (tab.dataset.tab === (UNDER[route] || route)) { tab.setAttribute('aria-current', 'page'); const strip = tab.closest('nav'); if (strip) strip.scrollLeft = Math.max(0, tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2); }
-      else tab.removeAttribute('aria-current');
+      if (tab.dataset.tab === route) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current');
+    }
+    for (const door of document.querySelectorAll('[data-place]')) {
+      if (door === root) continue;
+      if (door.dataset.place === place) door.setAttribute('aria-current', PLACES[place].length > 1 ? 'true' : 'page'); else door.removeAttribute('aria-current');
     }
     if (route !== 'calendar') root.classList.remove('cal-mobile-board');
     if (!changed) return;
     window.scrollTo(0, 0);
     if (focus) {
-      const heading = document.querySelector(`[data-page="${route}"] h1, [data-page="${route}"] h2`);
+      const heading = document.querySelector(`:is([data-page="${route}"], [data-face="${route}"]) :is(h1, h2)`);
       if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
     }
     document.dispatchEvent(new CustomEvent('sixu:route', { detail: route }));
@@ -194,6 +188,7 @@
       apply(normalized, { focus: true });
     },
     current: () => root.dataset.current,
+    placeOf, pagesOf: place => PLACES[place] || [],
     /** 研墨被地址唤出时，取走来人带的话；取过就没有了。 */
     takeInk() { const held = caller; caller = null; return held; },
   };
