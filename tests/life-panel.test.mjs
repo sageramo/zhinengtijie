@@ -29,7 +29,7 @@ async function mount(t, { page = 'today', initial = {}, session = null, full = n
   const panel = createLifePanel({
     storage, session: () => state.session, tell: text => told.push(text),
     request: async path => { requests.push(path); if (path.startsWith('/api/v3/papers')) return { papers: [paper] }; if (path.startsWith('/api/v3/life/vault')) return { exists: false }; throw new Error('没有这个接口'); },
-    calendar: async () => { throw new Error('服务没醒'); }, snapshot: () => snapshot, commitSnapshot() {}, xieyi: () => ({ goals: [], logs: [] }), commitXieyi() {}, useDefaultWindow() {}, openFocus() {}, openInk() {}, wakeClock: () => null,
+    calendar: async () => { throw new Error('服务没醒'); }, snapshot: () => snapshot, commitSnapshot() {}, xieyi: () => ({ goals: [], logs: [] }), commitXieyi() {}, useDefaultWindow() {}, openFocus() {}, openInk() {}, say: () => ({ entries: [], newcomers: [] }), wakeClock: () => null,
   }, { clock: () => NOW });
   await sleep(10);
   return { panel, data, storage, state, requests, told, find: selector => window.document.querySelector(selector) };

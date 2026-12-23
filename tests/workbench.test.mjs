@@ -170,25 +170,74 @@ test('the task starter uses only the supplied excerpt, never writes back, and cl
 test('nav: 日用 / 落笔 / 取舍 / 回看, 日历 sits second and is a page of its own; 拾遗 and 青云 are pages too', async t => {
   const app = await boot(t);
   assert.deepEqual(app.all('.page-tabs a').map(tab => [tab.dataset.tab, tab.querySelector('.tab-name').textContent, tab.querySelector('.tab-sub').textContent]),
-    [['today', '今日', '此刻与长卷'], ['calendar', '日历', '周 · 四时 · 月'], ['notes', '拾遗', '备忘与笔记'], ['import', '研墨', '通知与笔墨'], ['time', '铺纸', '底色与留白'], ['council', '六司', '学身心亲财志'], ['goals', '青云', '周月学期之志'], ['focus', '观澜', '专注与学休'], ['agent', '题跋', '复盘与提醒']]);
+    [['today', '今日', '此刻与长卷'], ['calendar', '日历', '周 · 四时 · 月'], ['notes', '拾遗', '备忘与笔记'], ['items', '笔墨', '全部事项'], ['time', '铺纸', '底色与留白'], ['council', '六司', '学身心亲财志'], ['goals', '青云', '周月学期之志'], ['focus', '观澜', '专注与学休'], ['agent', '题跋', '复盘与提醒']]);
   assert.deepEqual(app.all('.page-tabs .tab-group').map(group => [group.getAttribute('aria-label'), [...group.querySelectorAll('a')].map(a => a.dataset.tab)]),
-    [['日用', ['today', 'calendar', 'notes']], ['落笔', ['import', 'time']], ['取舍', ['council', 'goals']], ['回看', ['focus', 'agent']]]);
-  assert.deepEqual(app.all('.dock a').map(tab => tab.dataset.tab), ['today', 'calendar', 'import', 'notes', 'council'], 'phones keep 日历 one thumb away');
+    [['日用', ['today', 'calendar', 'notes']], ['落笔', ['items', 'time']], ['取舍', ['council', 'goals']], ['回看', ['focus', 'agent']]]);
+  assert.deepEqual(app.all('.dock > *').map(tab => tab.dataset.tab || (tab.hasAttribute('data-ink-open') && '研墨')), ['today', 'calendar', '研墨', 'notes', 'council'], 'phones keep 日历 one thumb away, 研墨 in the middle');
   for (const tab of app.all('.page-tabs a, .dock a')) assert.ok(app.find(`[data-page="${tab.dataset.tab}"]`), `${tab.dataset.tab} has a page`);
   assert.equal(app.find('[data-nav-scroll], .page-arrow, #zuohuaTab'), null, 'no folded scrolls, no page-turning arrows');
   assert.equal(app.find('#openCompanion'), null, '案头伴读 lives on 观澜, not in the header');
   assert.equal(app.find('.ink-suggest'), null, '试一试 suggestion list removed from 研墨');
   assert.equal(app.find('a[href="./algorithm.html"]'), null, '计算说明 removed from navigation');
-  assert.equal(app.find('#inkRail .rail-foot #inkItemsEntry').getAttribute('href'), '#/items');
-  assert.equal(app.find('[data-page="items"] .subpage-back').getAttribute('href'), '#/import');
+  assert.equal(app.find('[data-page="import"], .subpage-bar'), null, '研墨 is a panel over every page, and 笔墨 no longer hangs under it');
   assert.ok(app.find('[data-page="items"] [data-roll="work"]') && app.find('[data-page="items"] [data-roll="event"]'), '笔墨 renders double-scroll layout matching 铺纸');
   assert.ok(app.find('#addPersonal') && app.find('#addTask') && app.find('#addEvent') && app.find('#addAppointment'));
   assert.equal(app.find('.aux-nav'), null, '项目介绍 left the header; the brand mark still links to the landing');
   assert.equal(app.find('.brand-lockup').getAttribute('href'), '#/');
-  assert.deepEqual(app.all('.next-step').map(link => link.getAttribute('href')).sort(), ['#/calendar', '#/calendar', '#/time']);
+  assert.deepEqual(app.all('.next-step').map(link => link.getAttribute('href')).sort(), ['#/calendar', '#/calendar']);
   assert.deepEqual(app.all('.feature-card').map(card => card.getAttribute('href')), ['#/import', '#/calendar', '#/focus', '#/agent']);
   assert.equal(app.find('.hero-actions .cta').getAttribute('href'), '#/today');
   assert.equal(app.find('.hero-login').getAttribute('href'), '#/enter');
+});
+
+test('研墨 opens over whatever page is showing: from the pool, ⌘K or an old link, and keeps the draft when it closes', async t => {
+  const app = await boot(t);
+  const panel = app.find('#inkPanel');
+  const open = () => !panel.hidden && app.window.document.documentElement.classList.contains('ink-open');
+  const key = (target, name, extra = {}) => target.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...extra }));
+  assert.equal(panel.hidden, true);
+  app.click('#inkFab');
+  assert.ok(open());
+  assert.equal(app.window.document.activeElement.id, 'noticeText', 'ready to type');
+  assert.deepEqual(app.all('[data-ink-open]').map(node => node.getAttribute('aria-expanded')), app.all('[data-ink-open]').map(() => 'true'));
+  app.set('#noticeText', '写到一半', 'input');
+  key(app.find('#noticeText'), 'Escape');
+  assert.ok(!open());
+  key(app.window.document.body, 'k', { metaKey: true });
+  assert.ok(open());
+  assert.equal(app.find('#noticeText').value, '写到一半', 'closing is not throwing away');
+  app.click('#inkWide');
+  assert.ok(app.window.document.documentElement.classList.contains('ink-wide'));
+  app.click('#inkClose');
+  assert.ok(!open());
+  const link = app.window.document.createElement('a');
+  link.href = '#/import';
+  app.find('.workspace').append(link);
+  app.window.document.documentElement.dataset.current = 'calendar';
+  const before = app.window.location.href;
+  link.click();
+  assert.ok(open(), 'a link to the old address opens it on the spot');
+  assert.equal(app.window.location.href, before);
+});
+
+test('今日 and 研墨 share one line: a daily note stays quiet, a plan calls 研墨 in, and undoing in one place undoes both', async t => {
+  const app = await boot(t);
+  app.window.document.documentElement.dataset.current = 'today';
+  app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'today' }));
+  const say = text => { app.set('#todaySayInput', text, 'input'); app.submit('#todaySay'); };
+  app.set('#noticeText', '没发出去的草稿', 'input');
+  say('午饭 23');
+  assert.match(app.find('#todaySaid').textContent, /记下 1 条/);
+  assert.equal(app.find('#inkPanel').hidden, true, 'nothing to discuss, nothing pops up');
+  assert.match(app.find('#inkThread').textContent, /午饭 23/, 'but it is in the same conversation');
+  assert.equal(app.find('#noticeText').value, '没发出去的草稿');
+  app.click('#todaySaid [data-td="undo-said"]');
+  assert.match(app.find('#inkThread').textContent, /已经撤回/);
+  say('明天下午三点到四点开组会');
+  await settle(600);
+  assert.equal(app.find('#inkPanel').hidden, false);
+  assert.match(app.find('#inkThread').textContent, /组会/);
+  assert.equal(app.find('#noticeText').value, '没发出去的草稿', 'the draft comes back once the line is sent');
 });
 
 test('an old service without time layers is explained instead of failing silently', async t => {
@@ -331,7 +380,7 @@ test('1.26 calibration: a capacity question is checked against the personal reco
   app.click('#presetWindow');
   app.submit('#windowForm');
   await settle();
-  app.click('[data-tab="import"]');
+  app.click('#inkFab');
   app.set('#noticeText', '这周再接1个半小时社团工作，留半小时休息，时间够吗？', 'input');
   app.submit('#noticeForm');
   await settle(600);
@@ -985,7 +1034,7 @@ test('1.31 several activities in one question go to the planner, and a fitting p
   app.click('#presetWindow');
   app.submit('#windowForm');
   await settle();
-  app.click('[data-tab="import"]');
+  app.click('#inkFab');
   app.set('#noticeText', '这周末出去玩半天、写3小时作业，排得开吗', 'input');
   app.submit('#noticeForm');
   await settle(600);
@@ -1291,7 +1340,7 @@ test('日历 is one board: 案头 takes a 周志, 四时 takes a line for a part
   await settle(500);
   assert.ok(app.all('#calendarView .cal-all').some(cell => /学英语/.test(cell.textContent)));
 
-  // 学休 is written down on 观澜; the companion's drawer lists it
+  // 学休 is written down on 观澜; what 伴读 counts is only what it logged itself
   await visit(app, 'focus');
   for (const [kind, title, minutes] of [['study', '三维视觉阅读', '45'], ['leisure', '操场慢跑', '30']]) {
     const form = app.find('#focusView [data-xy-log-form]');
@@ -1303,10 +1352,9 @@ test('日历 is one board: 案头 takes a 周志, 四时 takes a line for a part
   }
   app.click('#focusView [data-open-companion]');
   await settle(60);
-  app.click('[data-cmp-ledger-toggle]');
-  await settle(60);
-  assert.match(app.find('.cmp-ledger-drawer').textContent, /三维视觉阅读/);
-  app.click('[data-cmp-close]');
+  app.click('[data-sm="drawer"][data-id="slips"]');
+  assert.match(app.find('#smDrawer').textContent, /每坐完一炷，她会抄一句旧诗文/);
+  app.click('[data-sm="close"]');
   await settle(40);
 
   // Vault bundle preserves both snapshot and xieyi state
@@ -1328,7 +1376,7 @@ test('日历 is one board: 案头 takes a 周志, 四时 takes a line for a part
   assert.deepEqual(restored.logs.map(l => [l.kind, l.minutes, l.title]).sort(), [['leisure', 30, '操场慢跑'], ['study', 45, '三维视觉阅读']]);
 });
 
-test('观澜 is its own page: 案头伴读 opens from it, needs >=60s to log, a preset sets the incense, and the ripples widen with each log', async t => {
+test('观澜 is its own page: 伴读 opens from it, needs a full minute to log, a preset sets the incense, and the ripples widen with each log', async t => {
   const app = await imported(t);
   app.window.document.dispatchEvent(new app.window.CustomEvent('sixu:route', { detail: 'focus' }));
   await settle(80);
@@ -1340,36 +1388,38 @@ test('观澜 is its own page: 案头伴读 opens from it, needs >=60s to log, a 
   await settle(60);
   const stage = app.find('#companionStage');
   assert.equal(stage.hidden, false);
-  assert.match(stage.textContent, /依隙定香/);
+  assert.match(stage.textContent, /坐多久/);
 
   const fsCalledOn = [];
   stage.requestFullscreen = async () => { fsCalledOn.push('stage'); };
-  app.click('[data-cmp-fullscreen]');
+  app.click('[data-sm="full"]');
   assert.deepEqual(fsCalledOn, ['stage'], 'fullscreen targets outer #companionStage so inner re-renders never detach fullscreen');
 
-  app.click('[data-cmp-scene="dusk"]');
-  assert.equal(app.find('.cmp-card').style.getPropertyValue('--dusk'), '1');
-  app.click('[data-cmp-scene="night"]');
-  assert.ok(app.find('.cmp-card.is-night'), 'switched cleanly to night scene');
+  app.click('[data-sm="drawer"][data-id="light"]');
+  app.click('[data-sm="light"][data-id="night"]');
+  assert.equal(app.find('.sm').dataset.light, 'night');
 
-  // After only 1 second, finish/log button MUST stay disabled and NOT add fake 1-minute entries
-  app.click('[data-cmp-toggle]');
+  // After only 1 second, wrapping up MUST NOT add a fake 1-minute entry
+  app.click('[data-sm="begin"]');
   await settle(1100);
-  assert.equal(app.find('[data-cmp-finish]').disabled, true, 'cannot early-log under 60s');
-  app.find('[data-cmp-finish]').click();
+  app.click('[data-sm="wrap"]');
   await settle(40);
-  assert.match(stage.textContent, /今日砚耕 0 分 · 今日闲暇 0 分/);
+  assert.equal((JSON.parse(app.window.localStorage.getItem('sixu.xieyi.v1') || '{}').logs || []).length, 0);
+  assert.equal(app.find('.sm').dataset.pose, 'write', 'still sitting');
 
-  app.click('[data-cmp-toggle]');
-  app.click('[data-cmp-reset]');
-  app.click('[data-cmp-close]');
+  app.click('[data-sm="leave"]');
+  app.click('[data-sm="close"]');
   assert.equal(stage.hidden, true);
+  assert.equal(app.find('#studyChip').hidden, true);
 
-  // A preset on 观澜 sets the incense length when the modal opens
+  // A preset on 观澜 sets the incense length when the stage opens
   app.click('#focusView [data-open-companion="25"]');
   await settle(60);
-  assert.match(app.find('#cmpClock').textContent, /25:00/);
-  app.click('[data-cmp-close]');
+  assert.equal(app.find('[data-sm="seat"][aria-pressed="true"]').dataset.id, 'light', '25 分 is 轻坐, with its own rest');
+  app.click('[data-sm="begin"]');
+  assert.match(app.find('#smTime').textContent, /25:00/);
+  app.click('[data-sm="leave"]');
+  app.click('[data-sm="close"]');
 
   // Logging on 观澜 widens the ripples and the foot of 四时 follows
   const logForm = app.find('#focusView [data-xy-log-form]');
@@ -1904,7 +1954,7 @@ test('笔墨 keeps 拾遗 out: 研墨 记一下 goes to 当日事; legacy undate
   assert.equal(app.find('#addEvent').textContent, '添加突发');
 });
 
-test('案头伴读 classifies 落笔 / 点墨 / 拾遗 in task select with zero duplicates (.138)', async t => {
+test('伴读 lists 今天 / 有截止的 / 拾遗 on the desk with zero duplicates, and ticking one there finishes the task', async t => {
   let snap = createTimeSnapshot({ referenceTime: '2026-11-30T09:00:00+08:00' });
   snap = addPersonalTask(snap, { title: '健身', day: '2026-12-01', slot: 'mu', estimate_minutes: null });
   snap = addPersonalTask(snap, { title: '学习信号与系统', day: '2026-12-02', slot: 'chen', estimate_minutes: 90 });
@@ -1914,12 +1964,15 @@ test('案头伴读 classifies 落笔 / 点墨 / 拾遗 in task select with zero 
   await settle(80);
   app.click('#focusView [data-open-companion]');
   await settle(40);
-  const options = [...app.find('#companionStage #cmpTaskSelect').querySelectorAll('option')].map(o => o.textContent);
-  assert.ok(options.includes('落笔 · 学习信号与系统（90分）'));
-  assert.ok(options.includes('点墨 · 健身（12月1日）'));
-  assert.ok(options.includes('拾遗 · 去买胶卷'));
-  assert.equal(options.filter(o => o.includes('健身')).length, 1, 'no duplicate todayNotes entry');
-  assert.equal(options.some(o => o.startsWith('手卷 ·')), false, 'no legacy 手卷 label');
+  app.click('[data-sm="drawer"][data-id="desk"]');
+  const groups = Object.fromEntries([...app.find('#smDrawer').querySelectorAll('section')].map(group => [group.querySelector('h3').textContent, [...group.querySelectorAll('.sm-pick span')].map(node => node.textContent)]));
+  assert.deepEqual(groups['拾遗'], ['去买胶卷']);
+  const shown = Object.values(groups).flat();
+  assert.equal(new Set(shown).size, shown.length, 'no task is listed twice');
+  app.click('#smDrawer section:last-of-type .sm-tick');
+  await settle(40);
+  assert.equal(app.stored().tasks.find(task => task.title === '去买胶卷').status, 'completed');
+  assert.doesNotMatch(app.find('#smDrawer').textContent, /去买胶卷/);
 });
 
 test('a click on 留白 in 日历 opens 落笔 at that time; an 约定 written there lands as an event (.139)', async t => {

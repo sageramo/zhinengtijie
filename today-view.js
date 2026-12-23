@@ -11,6 +11,8 @@ export const cnNumber = n => (n < 10 ? CN[n] : n === 10 ? '十' : n < 20 ? `十$
 export const cnDate = ms => { const d = new Date(ms + 8 * HOUR); return `${cnNumber(d.getUTCMonth() + 1)}月${cnNumber(d.getUTCDate())}日`; };
 export const weekdayText = ms => `周${'日一二三四五六'[new Date(ms + 8 * HOUR).getUTCDay()]}`;
 const arrow = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/** 墨池：研墨在每一处的入口都是这一枚（index.html 里右下角与底栏用的是同一幅）。 */
+export const INK_POOL = '<svg class="ink-pool" viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><path class="ink-pool-stain" d="M20 2.6c5.6.4 9.3 2 12.6 5.5 3.3 3.6 5 7.5 4.7 12.3-.3 5.2-2 9.1-5.6 12.4-3.5 3.1-7.3 4.8-12 4.6-5.2-.2-9-1.9-12.2-5.5C4.3 28.3 2.7 24.6 2.8 19.8c.1-5 1.9-8.8 5.3-12C11.5 4.4 15.2 2.3 20 2.6z"/><path class="ink-pool-swirl" d="M13.5 21.5c.6-5 6-8.3 10.7-5.9 4.1 2.1 3.9 8.2-.3 9.7-3.5 1.2-6.8-2-5.2-5 1-1.9 3.7-1.8 4.3 0" fill="none" stroke-linecap="round"/></svg>';
 export const seal = (office, className = '') => `<i class="lf-seal ${className}" style="--c:${office.color}" aria-hidden="true">${office.char}</i>`;
 
 /** 页面骨架只画一次：画布不能随数据重建。 */
@@ -28,9 +30,9 @@ export const todayShell = () => `
   </section>
   <div class="td-paper">
     <form class="td-say" id="todaySay" autocomplete="off">
-      <label class="sr-only" for="todaySayInput">说一句，替你记下</label>
-      <i class="td-say-seal" aria-hidden="true">记</i>
-      <input id="todaySayInput" name="line" maxlength="400" enterkeyhint="done" placeholder="说一句，替你记下">
+      <label class="sr-only" for="todaySayInput">说给研墨：记一笔、排一件事，或者问一句</label>
+      <button type="button" class="td-say-pool" data-ink-open aria-controls="inkPanel" aria-expanded="false" title="打开研墨：贴通知、识截图、接着聊" aria-label="打开研墨">${INK_POOL}</button>
+      <input id="todaySayInput" name="line" maxlength="400" enterkeyhint="send" placeholder="说一句">
       <button type="submit" class="lf-primary">落笔</button>
     </form>
     <div class="td-said" id="todaySaid" role="status" aria-live="polite"></div>
@@ -134,6 +136,6 @@ export function moneyLine(book) {
 export function bodyMarkup(model) {
   return `${model.banner || ''}${model.week || ''}<div class="td-grid"><div class="td-col">${nowMarkup(model.card, model)}${planMarkup(model)}</div><div class="td-col">${logMarkup(model)}</div></div>${officesMarkup(model.states)}${wendaoMarkup(model.wendao)}`;
 }
-export const saidMarkup = said => (said ? `${said.entries.length ? `<p><b>记下 ${said.entries.length} 条</b>${said.entries.map(entry => `<span>${esc(entryText(entry))}</span>`).join('')}<button type="button" class="lf-link" data-td="undo-said">撤回</button></p>` : ''}${said.newcomers?.length ? `<p>${said.newcomers.map(name => `<button type="button" class="lf-quiet" data-td="befriend" data-name="${esc(name)}">以后替你惦记${esc(name)}</button>`).join('')}</p>` : ''}${said.rest ? `<p>「${esc(said.rest)}」像是要安排的事。<button type="button" class="lf-link" data-td="to-ink">交给研墨${arrow}</button></p>` : ''}` : '');
-export const SAY_HINTS = ['午饭 23，和室友吃的', '昨晚一点睡，今早八点起', '跑了三公里', '给妈妈打了个电话', '心情 4 分', '看了一篇 VLA 综述，四十分钟', '打车 35'];
+export const saidMarkup = said => (said ? `${said.entries.length ? `<p><b>记下 ${said.entries.length} 条</b>${said.entries.map(entry => `<span>${esc(entryText(entry))}</span>`).join('')}<button type="button" class="lf-link" data-td="undo-said">撤回</button></p>` : ''}${said.newcomers?.length ? `<p>${said.newcomers.map(name => `<button type="button" class="lf-quiet" data-td="befriend" data-name="${esc(name)}">以后替你惦记${esc(name)}</button>`).join('')}</p>` : ''}` : '');
+export const SAY_HINTS = ['午饭 23，和室友吃的', '明天下午三点到四点开组会', '昨晚一点睡，今早八点起', '这周还能接多少事', '跑了三公里', '给妈妈打了个电话', '心情 4 分', '看了一篇 VLA 综述，四十分钟', '打车 35'];
 export const minuteOf = MINUTE;

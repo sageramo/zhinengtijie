@@ -20,7 +20,7 @@ function boot(hash) {
 
 test('every page in the nav has its own address, its own title and lights its own tab', () => {
   const app = boot('#/today');
-  for (const [route, name] of Object.entries({ calendar: '日历', notes: '拾遗', import: '研墨', time: '铺纸', council: '六司', goals: '青云', focus: '观澜', agent: '题跋' })) {
+  for (const [route, name] of Object.entries({ calendar: '日历', notes: '拾遗', items: '笔墨', time: '铺纸', council: '六司', goals: '青云', focus: '观澜', agent: '题跋' })) {
     app.window.SixuRouter.go(route);
     assert.equal(app.current(), route);
     assert.equal(app.window.location.hash, `#/${route}`);
@@ -32,7 +32,7 @@ test('every page in the nav has its own address, its own title and lights its ow
   assert.equal(app.find('.page-arrow'), null, 'no side arrows left to trip over');
 });
 
-test('← → turn weeks on 日历 and nothing anywhere else; #/items keeps 研墨 lit; old addresses still open', () => {
+test('← → turn weeks on 日历 and nothing anywhere else; old addresses still open', () => {
   const app = boot('#/time');
   const flipped = [];
   app.window.SixuCalendarFlip = { step: s => { flipped.push(s); return true; } };
@@ -46,17 +46,34 @@ test('← → turn weeks on 日历 and nothing anywhere else; #/items keeps 研�
   assert.deepEqual(flipped, [1, -1], 'not while typing, not with a modifier');
   assert.equal(app.current(), 'calendar');
 
-  app.window.SixuRouter.go('items');
-  assert.equal(app.current(), 'items');
-  assert.equal(app.find('[data-tab="import"]').getAttribute('aria-current'), 'page', 'items keeps 研墨 highlighted');
   for (const [old, now] of [['plan', 'calendar'], ['review', 'items'], ['memo', 'notes'], ['login', 'enter']]) assert.equal(boot(`#/${old}`).current(), now);
+});
+
+test('研墨 is not a page: #/import stays on the page at hand, hands over what it was sent with, and leaves no trace in the address', () => {
+  const app = boot('#/notes');
+  let rung = 0;
+  app.doc.addEventListener('sixu:ink', () => { rung += 1; });
+  app.window.history.replaceState(null, '', '#/import?from=link&text=%E7%8F%AD%E4%BC%9A');
+  app.window.dispatchEvent(new app.window.Event('hashchange'));
+  assert.equal(app.current(), 'notes', 'the reader is not carried off');
+  assert.equal(app.window.location.hash, '#/notes');
+  assert.equal(rung, 1);
+  assert.equal(new URLSearchParams(app.window.SixuRouter.takeInk().query).get('text'), '班会');
+  assert.equal(app.window.SixuRouter.takeInk(), null, 'handed over once');
+  const cold = boot('#/import?shared=1');
+  assert.equal(cold.current(), 'today', 'opened from the share sheet: 今日 underneath');
+  assert.equal(cold.window.location.hash, '#/today');
+  assert.equal(cold.window.SixuRouter.takeInk().query, 'shared=1');
+  cold.window.SixuRouter.go('import');
+  assert.equal(cold.current(), 'today');
+  assert.ok(cold.window.SixuRouter.takeInk());
 });
 
 test('the line of script in <head> knows every page the router knows, so opening one directly never flashes the landing', () => {
   const head = HTML.match(/<script>(\{ const h = location\.hash;[\s\S]*?)<\/script>/)[1];
   const names = ROUTER.match(/const NAMES = \{([^}]*)\}/)[1].match(/(\w+):/g).map(name => name.slice(0, -1));
   assert.ok(names.includes('calendar') && names.includes('enter'));
-  for (const [hash, expected] of [...names.map(name => [name, name]), ['plan', 'calendar'], ['review', 'items'], ['memo', 'notes'], ['login', 'enter'], ['nowhere', 'home']]) {
+  for (const [hash, expected] of [...names.map(name => [name, name]), ['plan', 'calendar'], ['review', 'items'], ['memo', 'notes'], ['login', 'enter'], ['import', 'today'], ['nowhere', 'home']]) {
     const { window } = new JSDOM('<!doctype html>', { url: `http://localhost:8873/#/${hash}`, runScripts: 'outside-only' });
     window.matchMedia = () => ({ matches: false });
     window.eval(head);

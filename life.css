@@ -109,7 +109,8 @@ html:is([data-current="today"], [data-current="council"]) .workspace > :is(.sett
 /* 纸上的部分 */
 .td-paper { position: relative; z-index: 3; width: min(1160px, 100% - clamp(32px, 7vw, 96px)); margin: -34px auto 0; padding-bottom: 96px; }
 .td-say { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border-radius: 8px; background: var(--slip); box-shadow: 0 1px 0 rgba(30, 42, 53, .08), 0 20px 44px -26px rgba(20, 40, 56, .55); }
-.td-say-seal { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 5px; background: var(--red); color: #fbf6ea; font: 400 1.15rem/1 var(--font-kai); }
+.page-today .td-say-pool { flex: none; min-height: 0; padding: 0; border: 0; background: none; cursor: pointer; transition: transform .3s cubic-bezier(.2, .8, .3, 1); }
+.page-today .td-say-pool:hover { transform: scale(1.06); }
 .page-today .td-say input:not([type="checkbox"]):not([type="range"]) { flex: 1; min-width: 0; min-height: 46px; padding: 0 4px; border: 0; background: none; font: 400 1.12rem/1.4 var(--font-serif); outline: none; text-overflow: ellipsis; }
 .td-say:focus-within { box-shadow: 0 0 0 2px var(--blue), 0 20px 44px -26px rgba(20, 40, 56, .55); }
 .td-said { display: grid; gap: 8px; padding: 0 16px; }
@@ -381,11 +382,8 @@ html:is([data-current="today"], [data-current="council"]) .workspace > :is(.sett
   .dock i { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 5px; font: 400 1.1rem/1 var(--font-kai); transition: background .2s ease, color .2s ease; }
   .dock a[aria-current="page"] { color: #a8372c; font-weight: 600; }
   .dock a[aria-current="page"] i { background: #a8372c; color: #fbf6ea; }
-  /* 手机上翻页交给底栏，箭头会压住研墨的发送键 */
   html:not([data-current="home"]) [data-app] .workspace { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   html:is([data-current="today"], [data-current="council"]) [data-app] .workspace { padding-bottom: 64px; }
-  .page-import .ink-chat { min-height: calc(100dvh - var(--hdr-h, 110px) - 78px - env(safe-area-inset-bottom)); }
-  html[data-current="import"] [data-app] .workspace { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
   .td-paper { padding-bottom: 60px; }
   .cn-body { padding-bottom: 60px; }
   .nb, .nb[data-folded="true"] { height: calc(var(--nb-vh, 100dvh) - var(--hdr-h, 58px) - 192px); }

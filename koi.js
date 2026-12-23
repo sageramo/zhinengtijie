@@ -1,10 +1,9 @@
 // 墨鱼入砚: entering the workbench from the landing.
 // The scroll painting comes up clear over everything and the view drifts in towards the lake. Behind it
-// 研墨 is switched in and measured, so the fish has a real destination: the inkstone above the greeting
-// (or, mid-conversation, the composer — the 砚池). Rings spread on the water, an ink fish leaps out and
-// swims an S towards it, leaving a trail, and dives in: the stone splashes, ink blooms out of the pool,
-// and the painting fades into the faint copy of itself that 研墨 keeps as its background, while 研墨's
-// parts come up in turn (stone, greeting, suggestions, composer, rail, header). Played on every entry
+// the page is switched in and measured, so the fish has a real destination: the 研墨 entrance in sight
+// ([data-ink-open]: the pool beside 今日's line, the phone dock's, or the one in the corner). Rings spread
+// on the water, an ink fish leaps out and swims an S towards it, leaving a trail, and dives in: the pool
+// splashes, ink blooms, and the painting fades into the page while its parts come up. Played on every entry
 // from the landing; a click or key skips to the end; reduced motion and browsers without CSS motion
 // paths switch at once.
 (() => {
@@ -35,7 +34,7 @@
     </g></svg>`;
 
   let current = null;
-  function cross(show) {
+  function cross(show, landed = () => {}) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const timers = [];
@@ -74,6 +73,7 @@
       root.classList.remove('koi-run', 'koi-arriving', 'koi-landed');
       layer.remove();
       current = null;
+      landed();
     };
     // A click or a key: straight to the workbench, everything in place.
     const skip = () => { switchIn(); layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }); window.setTimeout(finish, 230); };
@@ -85,18 +85,16 @@
     paint.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
     paint.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }], { duration: 3400, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'forwards' });
 
-    // 2. Behind it, 研墨 is switched in and measured: the fish swims to its inkstone (or its composer).
+    // 2. Behind it, the page is switched in and measured: the fish swims to the 研墨 entrance.
     later(320, () => {
       switchIn();
-      // 研墨 opens at its top: measure only once the page has scrolled there and laid out.
+      // A page opens at its top: measure only once it has scrolled there and laid out.
       window.scrollTo(0, 0);
       window.requestAnimationFrame(() => window.requestAnimationFrame(aim));
     });
     function aim() {
       if (done) return;
-      const stone = document.querySelector('.page-import .ink-hello .inkstone');
-      const well = document.querySelector('.page-import .inkwell');
-      const box = [stone, well].map(element => element?.getBoundingClientRect()).find(rect => rect && rect.width > 0 && rect.bottom > 0 && rect.top < vh);
+      const box = [...document.querySelectorAll('[data-ink-open]')].map(element => element.getBoundingClientRect()).find(rect => rect && rect.width > 0 && rect.bottom > 0 && rect.top < vh);
       const end = box ? [box.left + box.width / 2, box.top + box.height / 2] : [vw / 2, vh * 0.3];
       const c1 = [start[0] + vw * 0.1, start[1] - vh * 0.24];
       const c2 = [end[0] + vw * 0.2, end[1] + vh * 0.16];
@@ -121,8 +119,8 @@
       layer.querySelector('.koi-tail').animate([{ transform: 'rotate(-16deg)' }, { transform: 'rotate(16deg)' }], { duration: 240, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
       layer.querySelectorAll('.koi-fin').forEach(fin => fin.animate([{ transform: 'rotate(-8deg)' }, { transform: 'rotate(8deg)' }], { duration: 420, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));
       trail.animate([{ strokeDashoffset: length, opacity: .9 }, { strokeDashoffset: 0, opacity: .6 }], { duration: SWIM, delay: 120, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'both' });
-      // 3. It dives into the stone: the pool splashes, ink blooms, the painting fades into 研墨's own,
-      //    and 研墨's parts come up in turn (CSS, html.koi-landed).
+      // 3. It dives in: the pool splashes, ink blooms, the painting fades into the page, and the page's
+      //    parts come up (CSS, html.koi-landed).
       later(120 + SWIM - 80, () => {
         fish.animate([{ opacity: 1, scale: 1.15 }, { opacity: 0, scale: .25 }], { duration: 300, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
         layer.querySelectorAll('.koi-splash').forEach((ring, index) => ring.animate(
@@ -142,6 +140,6 @@
   window.SixuKoi = {
     supported,
     /** Plays the crossing; show() switches the route (called once, under the painting). */
-    cross: show => { current?.skip(); cross(show); },
+    cross: (show, landed) => { current?.skip(); cross(show, landed); },
   };
 })();

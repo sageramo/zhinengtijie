@@ -67,7 +67,7 @@ html.has-side-nav .workspace { padding-top: 18px; }
 .site-header .page-tabs a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 11px; border-radius: 6px; color: var(--bd-ink-2); font: 500 .94rem/1 var(--font-serif); text-decoration: none; white-space: nowrap; }
 .site-header .page-tabs a[aria-current="page"] { color: var(--bd-red); font-weight: 700; }
 @media (max-width: 1099px) {
-  .site-header .page-tabs :is([data-tab="today"], [data-tab="calendar"], [data-tab="import"], [data-tab="notes"], [data-tab="council"]) { display: none; }
+  .site-header .page-tabs :is([data-tab="today"], [data-tab="calendar"], [data-tab="notes"], [data-tab="council"]) { display: none; }
 }
 /* ---- 三个页面的底子 ---- */
 html[data-current="calendar"] [data-page="calendar"], html[data-current="notes"] [data-page="notes"], html[data-current="goals"] [data-page="goals"] { display: block; }

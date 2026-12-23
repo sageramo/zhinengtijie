@@ -2,7 +2,7 @@
  * 今日与六司的控制器（v4）：持有六司的数据，画两页，处理点按；和旧模块只通过 host 这一组函数来往。
  *
  * host: { storage, session(), request(path, body), calendar(from, to), snapshot(), commitSnapshot(next), xieyi(), commitXieyi(next),
- *         tell(text, type), useDefaultWindow(), openFocus(task), openInk(text), wakeClock() }
+ *         tell(text, type), useDefaultWindow(), openFocus(task), openInk(text), say(text), wakeClock() }
  */
 import { DAY, HOUR, KINDS, MINUTE, absorb, beijingDay, beijingHour, cleanRecord, countEntries, createLifeStore, dayStart, dropRecord, emptyLife, entriesOf, isoBeijing, lifeScope, minutesText, officeOf, parseLife as readLife, putRecord, recordsOf, restoreRecord, serializeLife, setSetting, settingsOf, weekStartOf } from './life-core.js';
 import { entryText, parseLife as parseLine } from './life-parse.js';
@@ -164,6 +164,7 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     paint($('todayHead'), headMarkup({ now, lunar: lunarDate(now), term, nine: nines(now), sky: weather && { ...weather, text: skyLine(weather, now) }, skyWord: wx?.word || '', city: view.city, line: dayLine({ items, now, curve, term }) }) + (popover === 'city' ? cityMarkup(CITIES, view.city) : ''));
     const legendOpen = $('todayLegend').querySelector('details')?.open; paint($('todayLegend'), legendMarkup({ curve, done: doneToday(now) })); if (legendOpen) $('todayLegend').querySelector('details').open = true;
     paintScene(view, items, wx);
+    if (said?.gone) said = null; // 在研墨里撤掉的，这里也不再写着
     paint($('todaySaid'), saidMarkup(said));
     const body = $('todayBody'); if (typing(body)) return;
     const wake = curve.wake; const first = tomorrow[0] || null;
@@ -334,7 +335,6 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     else if (td === 'drop') { const before = life.records[id]; save(dropRecord(life, id, now)); undoable(`删了「${entryText(before)}」`, () => save(restoreRecord(life, id, before, clock()))); }
     else if (td === 'undo-said') { said?.undo?.(); said = null; renderToday(); $('todaySayInput').focus(); }
     else if (td === 'befriend') { put('person', { name, cadence: 14 }); said.newcomers = said.newcomers.filter(item => item !== name); renderToday(); host.tell(`两周没联系${name}，司亲会提醒你。频率可以在六司里改。`); }
-    else if (td === 'to-ink') { const text = said.rest; said = null; host.openInk(text); }
     else if (td === 'done') complete(id);
     else if (td === 'focus') host.openFocus();
     else if (td === 'scroll-log') $('tdLog')?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
@@ -356,9 +356,7 @@ export function createLifePanel(host, { doc = document, clock = Date.now } = {})
     event.preventDefault(); const form = event.target; const now = clock();
     if (form.id === 'todaySay') {
       const text = form.elements.line.value.trim(); if (!text) return;
-      const result = capture(text);
-      if (!result.entries.length) { said = { entries: [], rest: text, newcomers: [], undo: null }; renderToday(); return; }
-      said = result; form.reset(); renderToday(); return;
+      form.reset(); const caught = host.say(text); said = caught.entries.length ? caught : null; renderToday(); return;
     }
     const data = fields(form); const kind = form.dataset.tdForm;
     if (kind === 'sleep') { const day = dayStart(now); const time = value => { const [h, m] = value.split(':').map(Number); return h * HOUR + m * MINUTE; }; const to = day + time(data.to); let from = day + time(data.from); if (from >= to) from -= DAY; const minutes = (to - from) / MINUTE; if (minutes < 20 || minutes > 1200) { host.tell('这两个时间对不上，再看一眼。', 'warning'); return; } form.querySelector('button').focus(); doc.activeElement?.blur?.(); put('sleep', { minutes, from, to }, Math.min(to, now)); host.tell(`昨晚睡了 ${minutesText(minutes)}，今天的山形重画了。`); }

@@ -139,7 +139,7 @@ test('当日事: which day, which part of the day, and never the ones without a 
   assert.match(side, /xy-log-fold/);
 
   // 观澜: the week's 砚耕 as ripples on calm water, 闲暇 as warm light, last week as dashed rings, four weeks as an ink grid
-  const gl = guanlanMarkup({ state, now: MONDAY + DAY, weekStart: MONDAY, scene: 'dusk', sceneSrc: './assets/study-desk-dusk.webp', snapshot: fixture.snapshot });
+  const gl = guanlanMarkup({ state, now: MONDAY + DAY, weekStart: MONDAY, scene: 'dusk', sceneSrc: './assets/mate-write-day.webp', snapshot: fixture.snapshot });
   const water = JSON.parse(gl.match(/data-lake="([^"]*)"/)[1].replace(/&quot;/g, '"'));
   const rings = (Array.isArray(water) ? water : water.days).map(day => day.ring > 0);
   assert.deepEqual(rings, [false, false, true, false, false, false, false], 'one ring, on the day with 砚耕');

@@ -34,10 +34,11 @@ async function boot(t) {
 
 test('收香：账先记好，笔记存不了也不影响；入口只在学习时有，点开不落空笔记', async t => {
   const app = await boot(t); await app.start();
-  await app.click('[data-cmp-toggle]'); const tick = app.ticks.at(-1); for (let second = 0; second < 61; second += 1) tick();
-  await app.click('[data-cmp-finish]');
+  await app.click('[data-sm="custom"]'); await app.click('[data-key="loops"][data-by="-1"]'); // 只坐一轮，收了就是坐满
+  await app.click('[data-sm="begin"]'); const real = Date.now; t.after(() => { Date.now = real; }); Date.now = () => real() + 61000;
+  await app.click('[data-sm="wrap"]'); Date.now = real;
   assert.equal(app.logs().length, 1); assert.equal(app.logs()[0].minutes, 1);
-  await app.click('[data-cmp-note]');
+  await app.click('[data-sm="note"]');
   assert.equal(app.find('#companionStage').hidden, true); assert.equal(app.find('#notebookView').hidden, false);
   assert.match(app.find('.nb-source').textContent, /专注 1 分钟/);
   const area = app.find('.nb-text'); area.value = 'SIXU_PRIVATE_72A'; area.dispatchEvent(new app.window.Event('input', { bubbles: true })); await wait(1000);

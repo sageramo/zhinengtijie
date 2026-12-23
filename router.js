@@ -1,16 +1,17 @@
-// One page per function, addressed by hash. 日用：#/today 今日、#/calendar 日历、#/notes 拾遗；落笔：#/import 研墨（与 #/items 笔墨）、#/time 铺纸；
+// One page per function, addressed by hash. 日用：#/today 今日、#/calendar 日历、#/notes 拾遗；落笔：#/items 笔墨、#/time 铺纸；
 // 取舍：#/council 六司、#/goals 青云；回看：#/focus 观澜、#/agent 题跋。#/ 是首页，#/enter 是登录。
+// 研墨不是一页而是抽屉（ink-panel.js）：#/import 仍然有效，落在手边这一页上，再把研墨唤出来。
 // Old links #/review and #/plan open their unified replacements.
 // The current page is html[data-current]; CSS shows only that page, so back/forward and reload all work.
 (() => {
   const root = document.documentElement;
-  const NAMES = { today: '今日', calendar: '日历', notes: '拾遗', import: '研墨', items: '笔墨', time: '铺纸', council: '六司', goals: '青云', focus: '观澜', agent: '题跋', enter: '登录' };
+  const NAMES = { today: '今日', calendar: '日历', notes: '拾遗', items: '笔墨', time: '铺纸', council: '六司', goals: '青云', focus: '观澜', agent: '题跋', enter: '登录' };
   const titles = { home: '司序 Marshal · 知所先后', ...Object.fromEntries(Object.entries(NAMES).map(([route, name]) => [route, `${name} · 司序`])) };
   const aliases = { review: 'items', plan: 'calendar', memo: 'notes', login: 'enter' };
   const routeOf = hash => {
     if (!hash.startsWith('#/')) return hash && root.dataset.current ? root.dataset.current : 'home';
-    // #/import?text=… (from an iPhone shortcut) and #/import?shared=1 (from the share sheet) open 研墨.
     const raw = hash.slice(2).split('?')[0];
+    if (raw === 'import') return 'import';
     const name = aliases[raw] || raw;
     return Object.hasOwn(titles, name) && name ? name : 'home';
   };
@@ -107,22 +108,35 @@
   }
   window.SixuVeil = { intro: done => (veil && !calm.matches ? playIntro(done) : (done(), () => {})) };
 
-  // 研墨 → 铺纸 → 日历 is the one path that reads as pages of a book, so only these three turn; every other page just appears.
-  const TURNING = ['import', 'time', 'calendar'];
+  // 铺纸 → 日历 is the one step that reads as the next page of a book, so only these two turn; every other page just appears.
+  const TURNING = ['time', 'calendar'];
   const WORKBENCH = Object.keys(NAMES).filter(route => route !== 'enter');
 
   // A link click fires both hashchange and popstate; the veil already on its way absorbs the second.
   let pending = null;
   let turn = 0;
+  // 谁把人送到 #/import 的：快捷指令带着 text，系统分享带着 shared，群里的链接带着 from=link。agent.js 用 takeInk() 取走。
+  let caller = null;
+  function summon(query = '') {
+    const under = WORKBENCH.includes(root.dataset.current) ? root.dataset.current : 'today';
+    caller = { query };
+    history.replaceState(null, '', `${location.pathname}${location.search}#/${under}`);
+    apply(under, { landed: () => document.dispatchEvent(new CustomEvent('sixu:ink')) });
+  }
+  function arrive(options) { const route = routeOf(location.hash); if (route === 'import') summon(location.hash.split('?')[1]); else apply(route, options); }
+
   function apply(route, options = {}) {
     if (pending === route) return;
+    const landed = options.landed || (() => {});
     const from = root.dataset.current;
     if (ready && veil && !calm.matches && from === 'home' && route !== 'home' && route !== 'enter') { // 登录页自己有落墨的开场
       pending = route;
       const enter = () => { pending = null; show(route, options); };
-      // 墨鱼入砚 (koi.js): the painting fades into 研墨's background as the fish dives into its inkstone.
-      if (window.SixuKoi?.supported()) window.SixuKoi.cross(enter);
-      else playVeil(enter);
+      // 墨鱼入砚 (koi.js): the painting fades into the page as the fish dives into whichever 研墨 entrance is in sight.
+      if (window.SixuKoi?.supported()) window.SixuKoi.cross(enter, landed);
+      else playVeil(() => { enter(); landed(); });
+      ready = true;
+      return;
     } else if (ready && veil && !calm.matches && WORKBENCH.includes(from) && route === 'home') {
       pending = route;
       playRecede(() => { pending = null; show(route, options); });
@@ -136,6 +150,7 @@
       transition.finished.finally(() => { if (ticket === turn) delete root.dataset.dir; });
     } else show(route, options);
     ready = true;
+    landed();
   }
 
   // 日历上，← → 换周（或换月）。别的页面不再用方向键翻页：那会把正在读的人带走。
@@ -155,7 +170,7 @@
     document.title = titles[route];
     for (const tab of document.querySelectorAll('[data-tab]')) {
       // On phones the tab strip scrolls sideways; bring the current tab into it.
-      if (tab.dataset.tab === route || (route === 'items' && tab.dataset.tab === 'import')) { tab.setAttribute('aria-current', 'page'); const strip = tab.closest('nav'); if (strip) strip.scrollLeft = Math.max(0, tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2); }
+      if (tab.dataset.tab === route) { tab.setAttribute('aria-current', 'page'); const strip = tab.closest('nav'); if (strip) strip.scrollLeft = Math.max(0, tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2); }
       else tab.removeAttribute('aria-current');
     }
     if (route !== 'calendar') root.classList.remove('cal-mobile-board');
@@ -171,13 +186,16 @@
   window.SixuRouter = {
     go(route) {
       const normalized = aliases[route] || route;
+      if (normalized === 'import') { summon(); return; }
       const hashTarget = normalized === 'home' ? '#/' : `#/${normalized}`;
       if (location.hash !== hashTarget) history.pushState(null, '', hashTarget);
       apply(normalized, { focus: true });
     },
     current: () => root.dataset.current,
+    /** 研墨被地址唤出时，取走来人带的话；取过就没有了。 */
+    takeInk() { const held = caller; caller = null; return held; },
   };
-  window.addEventListener('hashchange', () => apply(routeOf(location.hash), { focus: true }));
-  window.addEventListener('popstate', () => apply(routeOf(location.hash), { focus: true }));
-  apply(routeOf(location.hash));
+  window.addEventListener('hashchange', () => arrive({ focus: true }));
+  window.addEventListener('popstate', () => arrive({ focus: true }));
+  arrive({});
 })();

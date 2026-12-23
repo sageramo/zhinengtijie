@@ -225,7 +225,6 @@ th { color: var(--muted); font-weight: 550; }
 [data-page], [data-app] { display: none; }
 html[data-current="home"] #home { display: block; }
 html:not([data-current="home"]) [data-app] { display: block; }
-html[data-current="import"] [data-page="import"] { display: grid; }
 html[data-current="items"] [data-page="items"], html[data-current="time"] [data-page="time"], html[data-current="focus"] [data-page="focus"], html[data-current="agent"] [data-page="agent"] { display: block; }
 html[data-current="home"], html[data-current="home"] body { background: #eef6fd; }
 /* Landing (Marshal · Know What Comes First): a sunny hand-painted afternoon. The scene is one 9:8 plate
@@ -335,8 +334,6 @@ html[data-current="home"], html[data-current="home"] body { background: #eef6fd;
 .workspace > .settings { max-width: 960px; margin: 48px auto 0; padding: 12px 4px 0; }
 @keyframes card-flash { 0%, 45% { box-shadow: 0 0 0 3px var(--gold-soft), 0 0 32px rgba(192, 122, 44, .4); } 100% { box-shadow: none; } }
 .page { max-width: 960px; margin: 0 auto; }
-.import-side { min-width: 0; }
-.import-side .source-section { padding-top: 6px; }
 .next-step { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 20px; font-size: .9375rem; font-weight: 600; text-decoration: none; }
 /* Landing → workbench: a night circle grows from the click, the needle settles on north, then the
    night wipes upward to reveal the page (router.js). Skipped for direct links and reduced motion. */
@@ -484,7 +481,7 @@ html:not([data-current="home"]) body::after { content: ""; position: fixed; righ
   --cap: linear-gradient(180deg, #f6d48e, #d9a24c 55%, #b07a2e);
 }
 /* ---- Messages float under the header and fade; they take no room on the page. */
-[data-app] .message.toast { position: fixed; top: 84px; left: 50%; z-index: 40; width: max-content; max-width: min(640px, calc(100vw - 32px)); margin: 0; box-shadow: 0 16px 40px rgba(29, 42, 56, .18); cursor: pointer; transform: translateX(-50%); animation: toast-in .35s cubic-bezier(.22, 1, .36, 1); }
+[data-app] .message.toast { position: fixed; top: 84px; left: 50%; z-index: 65; width: max-content; max-width: min(640px, calc(100vw - 32px)); margin: 0; box-shadow: 0 16px 40px rgba(29, 42, 56, .18); cursor: pointer; transform: translateX(-50%); animation: toast-in .35s cubic-bezier(.22, 1, .36, 1); }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -10px); } }
 /* ---- List status and actions live in the header now; the page starts right below it. */
 [data-app] .site-header .save-state { max-width: 11em; overflow: hidden; color: var(--muted); font-size: .75rem; white-space: nowrap; text-overflow: ellipsis; }
@@ -659,23 +656,9 @@ html:not([data-current="home"]) body::after { content: ""; position: fixed; righ
 .hero-frame { background: #4a6076; }
 /* ---- 研墨: one wide column. The notice is ground in a pale blue-stone inkwell; while importing, ink
    swirls in the well. The kept originals sit below as a row of cards. */
-html[data-current="import"] [data-page="import"] { display: block; }
-.import-side { margin-top: 22px; }
-.import-side .source-section { padding: 0; }
-#sourceList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
-#sourceList details { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
-#sourceList details[open] { grid-column: 1 / -1; }
-#sourceList .empty-note { margin: 0; }
 .inkstone { flex: none; width: 108px; height: auto; filter: drop-shadow(0 8px 14px rgba(29, 79, 148, .18)); }
 .inkstone-stick { transform-box: view-box; transform-origin: 60px 50px; }
 .inkstone-swirl { transform-box: view-box; transform-origin: 60px 50px; }
-.inkwell { position: relative; margin-top: 16px; padding: 14px 16px 18px; border-radius: 28px; background: radial-gradient(120% 90% at 50% 0%, #eef3f9, #d6e0ec 70%, #c7d4e4); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .9), inset 0 -6px 14px rgba(29, 79, 148, .12), 0 14px 30px rgba(29, 79, 148, .1); overflow: hidden; }
-.inkwell label { margin-left: 6px; color: #3c5778; }
-.inkwell textarea { position: relative; z-index: 1; margin-top: 8px; border: 1px solid rgba(29, 79, 148, .18); border-radius: 18px; background: rgba(255, 255, 255, .88); box-shadow: inset 0 3px 10px rgba(29, 79, 148, .08); }
-.inkwell textarea:focus { border-color: var(--accent); background: #fff; }
-.inkwell-ripple { position: absolute; left: 50%; top: 58%; z-index: 2; width: 70%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; opacity: 0; transform: translate(-50%, -50%) scale(.2); background: conic-gradient(from 0deg, rgba(47, 74, 95, 0), rgba(47, 74, 95, .55), rgba(159, 205, 245, .2), rgba(29, 79, 148, .6), rgba(47, 74, 95, 0)); filter: blur(18px); mix-blend-mode: multiply; }
-.inkwell.is-grinding .inkwell-ripple { animation: ink-grind 2.4s linear infinite, ink-grind-in .6s ease both; }
-.inkwell.is-grinding textarea { color: transparent; text-shadow: 0 0 6px rgba(29, 79, 148, .45); transition: color .4s ease, text-shadow .4s ease; }
 @keyframes ink-grind { from { transform: translate(-50%, -50%) scale(1) rotate(0); } to { transform: translate(-50%, -50%) scale(1) rotate(360deg); } }
 @keyframes ink-grind-in { from { opacity: 0; } to { opacity: .9; } }
 #parseNotice { margin-top: 16px; letter-spacing: .3em; font-size: 1rem; }
@@ -685,7 +668,7 @@ html[data-current="import"] [data-page="import"] { display: block; }
   .inkstone { width: 72px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .inkwell.is-grinding .inkwell-ripple, .ink-swirl { animation: none; opacity: .6; }
+  .ink-swirl { animation: none; opacity: .6; }
 }
 .cta-ghost { background: rgba(255, 255, 255, .16); text-shadow: 0 1px 6px rgba(20, 50, 100, .3); }
 .cta-ghost:hover { background: rgba(255, 255, 255, .26); }
@@ -818,7 +801,6 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
    stacks its gloss under the name; the English kicker stays on one line. */
 @media (max-width: 760px) {
   html:not([data-current="home"]) .workspace { padding-bottom: 76px; }
-  .inkwell { padding: 10px 10px 14px; border-radius: 20px; }
   .hero-kicker { gap: 10px; font-size: .625rem; letter-spacing: .14em; white-space: nowrap; }
   .hero-kicker::before { width: 20px; }
 }
@@ -914,12 +896,6 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
 @keyframes week-appear { from { opacity: 0; filter: blur(6px); transform: translateY(6px); } to { opacity: 1; filter: none; transform: none; } }
 /* ---- 叠墨：两层墨相叠，而不是一道红框 ---- */
 /* ---- 研墨：对话与通知输入 ---- */
-.page-import { max-width: 1120px; }
-.ink-chat { padding: 32px clamp(20px, 3.2vw, 44px) 26px; }
-.ink-hello { display: grid; justify-items: center; gap: 8px; margin: 0 0 26px; text-align: center; }
-.ink-hello .inkstone { width: 72px; }
-.ink-hello h2 { margin: 0; font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; font-size: clamp(1.5rem, 1.05rem + 1.1vw, 2rem); font-weight: 600; line-height: 1.3; letter-spacing: 0; }
-.ink-hello .section-note { max-width: 560px; margin: 0; line-height: 1.7; }
 .ink-thread { display: grid; gap: 16px; margin: 0 0 18px; }
 .ink-thread:not(:has(.turn-user)) { margin-bottom: 0; }
 .turn-user { justify-self: end; max-width: min(82%, 44rem); max-height: 11.5em; overflow: hidden; padding: 10px 15px; border-radius: 18px 18px 4px 18px; background: #eaf1f9; color: var(--text); font-size: .875rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -935,14 +911,6 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
 .turn-items strong { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .turn-when { flex: none; color: var(--muted); font-size: .75rem; white-space: nowrap; }
 .ink-thread .import-summary .end-ask { border-top-color: var(--line); }
-.ink-composer .inkwell { margin: 0; padding: 10px 12px 8px 16px; overflow: visible; border-radius: 24px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgba(29, 42, 56, .08); transition: box-shadow .2s ease; }
-.ink-composer .inkwell:focus-within { box-shadow: 0 0 0 1.5px var(--accent), 0 12px 34px rgba(47, 74, 95, .14); }
-.ink-composer .inkwell textarea { min-height: 76px; max-height: 45vh; margin: 0; padding: 8px 4px; border: 0; border-radius: 0; background: transparent; box-shadow: none; resize: none; font-size: .9375rem; line-height: 1.7; }
-.ink-composer .inkwell textarea:focus { outline: none; background: transparent; }
-.composer-bar { display: flex; align-items: center; gap: 8px; padding-top: 4px; }
-.composer-tools { display: flex; flex: 1; align-items: center; gap: 2px; min-width: 0; }
-.ink-composer .tool { display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
-.ink-composer .tool:hover { background: var(--panel-soft); color: var(--text); }
 .tool-select select { width: auto; height: 32px; min-height: 0; margin-left: 4px; padding: 2px 28px 2px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: .75rem; cursor: pointer; -webkit-appearance: none; appearance: none;
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23586577' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center / 10px 10px;
 }
@@ -951,22 +919,16 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
 .tool-more summary::-webkit-details-marker { display: none; }
 .tool-more[open] summary, .tool-more summary:hover { background: var(--panel-soft); color: var(--text); }
 .tool-pop { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 5; width: 240px; padding: 12px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 12px 30px rgba(29, 42, 56, .14); font-size: .8125rem; }
-.composer-hint { color: var(--muted); font-size: .6875rem; white-space: nowrap; }
 #parseNotice.send { display: grid; place-items: center; flex: none; width: 40px; height: 40px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #fff; letter-spacing: 0; box-shadow: 0 6px 16px rgba(47, 74, 95, .3); }
 #parseNotice.send:hover { background: var(--accent-deep); }
 #parseNotice.send:disabled { opacity: .75; }
 #parseNotice.send.is-busy svg { animation: send-spin 1.1s linear infinite; }
 @keyframes send-spin { to { transform: rotate(360deg); } }
-.ink-composer .parse-progress { margin-top: 12px; }
 .ink-extras { margin-top: 20px; padding-top: 14px; border-top: 1px dashed var(--line); }
 .ink-extras .share-link-row { margin-top: 0; }
-.page-import .import-side { margin-top: 18px; }
 @media (max-width: 760px) {
-  .ink-chat { padding: 22px 14px 18px; }
-  .ink-hello { margin-bottom: 18px; }
   .turn-user { max-width: 90%; }
   .ink-thread .import-summary { padding-left: 38px; }
-  .composer-hint { display: none; }
   .tool-more { position: static; }
   .tool-pop { inset: auto 12px 54px auto; max-width: calc(100% - 24px); }
   .turn-items li { flex-wrap: wrap; }
@@ -978,9 +940,6 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
 .ink-thread .import-summary ul.turn-items { padding-left: 0; }
 .turn-user { max-height: 12em; overflow-y: auto; }
 .ink-thread .import-summary.is-past { opacity: 1; }
-.ink-chat:has(.turn-user) .ink-hello .inkstone { display: none; }
-.ink-chat:has(.turn-user) .ink-hello { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-.ink-chat:has(.turn-user) .ink-hello h2 { font-size: 1.25rem; }
 /* ---- 路演打磨：研墨结果分组、画卷图层条、叠墨标出位置与变化 ---- */
 .turn-result { display: grid; gap: 12px; margin: 0 0 10px; }
 .turn-group h4 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 6px; font-size: .875rem; font-weight: 700; color: var(--text); }
@@ -1124,46 +1083,14 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
   .item-list > .item-card > .evidence, .item-list > .item-card > .item-edit { margin-top: 4px; }
 }
 /* ---- 研墨：墨韵页头、浮在墨上的砚池、试一试 ---- */
-.ink-chat { --pad: clamp(20px, 3.2vw, 44px); position: relative; padding: 0 var(--pad) 26px; }
-.ink-chat > .ink-hello { position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; gap: 8px 26px; margin: 0 calc(-1 * var(--pad)); padding: 40px var(--pad) 70px; overflow: hidden; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; color: #fff; text-align: left;
-  background:
-    radial-gradient(55% 95% at 90% 0%, rgba(159, 205, 245, .5), rgba(159, 205, 245, 0) 62%),
-    radial-gradient(42% 80% at 68% 115%, rgba(63, 134, 214, .65), rgba(63, 134, 214, 0) 70%),
-    radial-gradient(30% 60% at 4% -8%, rgba(217, 178, 92, .28), rgba(217, 178, 92, 0) 70%),
-    linear-gradient(155deg, #0f2343 0%, #163a6e 42%, #1e2a35 74%, #2b6cc0 100%);
-}
-.ink-chat > .ink-hello::before, .ink-chat > .ink-hello::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; filter: blur(28px); pointer-events: none; }
-.ink-chat > .ink-hello::before { width: 46%; height: 160%; right: 6%; top: -30%; background: radial-gradient(closest-side, rgba(10, 26, 52, .55), rgba(10, 26, 52, 0)); }
-.ink-chat > .ink-hello::after { width: 30%; height: 120%; left: 30%; bottom: -70%; background: radial-gradient(closest-side, rgba(159, 205, 245, .35), rgba(159, 205, 245, 0)); }
-@media (prefers-reduced-motion: no-preference) {
-  .ink-chat > .ink-hello::before { animation: ink-drift 14s ease-in-out infinite alternate; }
-  .ink-chat > .ink-hello::after { animation: ink-drift 18s ease-in-out infinite alternate-reverse; }
-}
 @keyframes ink-drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(-6%, 4%) scale(1.12); } }
-.ink-chat > .ink-hello .inkstone { width: 104px; filter: drop-shadow(0 10px 18px rgba(4, 14, 32, .45)); }
-.ink-hello-text { min-width: 0; }
-.ink-eyebrow { margin: 0 0 6px; color: #e8c98b; font-size: .8125rem; font-weight: 600; letter-spacing: .24em; }
-.ink-chat > .ink-hello h2 { color: #fff; font-family: var(--font-serif); font-size: clamp(1.75rem, 1.1rem + 1.6vw, 2.5rem); font-weight: 700; letter-spacing: .02em; text-shadow: 0 2px 18px rgba(4, 14, 32, .35); }
-.ink-chat > .ink-hello .section-note { max-width: 40rem; margin-top: 6px; color: #cfe1f5; font-size: .9375rem; }
-.ink-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; margin: 16px 0 0; padding: 0; list-style: none; color: #e6eff9; font-size: .8125rem; }
-.ink-steps li { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 8px; border-radius: 999px; background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); backdrop-filter: blur(4px); }
-.ink-steps li + li::before { content: ""; width: 6px; height: 6px; margin: 0 6px 0 -12px; border-top: 1.5px solid rgba(232, 201, 139, .9); border-right: 1.5px solid rgba(232, 201, 139, .9); transform: translateX(-10px) rotate(45deg); }
 .step-glyph { flex: none; width: 14px; height: 16px; border-radius: 3px; }
 .step-glyph.is-paste { border: 1.5px solid #fff; border-radius: 4px; background: rgba(255, 255, 255, .15); }
 .step-glyph.is-temporary { background: #0a1730; box-shadow: inset 3px 0 0 #e8c98b, 0 0 0 1px rgba(255, 255, 255, .5); }
 .step-glyph.is-deadline { width: 4px; border-radius: 2px; background: repeating-linear-gradient(180deg, #f2b85b 0 4px, transparent 4px 7px); }
 .step-glyph.is-scroll { width: 18px; height: 12px; border-radius: 2px; background: #f4ead2; box-shadow: -3px 0 0 -1px #d9b25c, 3px 0 0 -1px #d9b25c; }
 /* 砚池 floats over the wash until a conversation starts. */
-.ink-chat:not(:has(.turn-user)) .ink-composer { position: relative; z-index: 2; margin-top: -40px; }
-.ink-composer .inkwell { position: relative; }
-.ink-composer .inkwell::before { content: "砚池"; position: absolute; top: -11px; left: 20px; z-index: 3; padding: 2px 11px; border-radius: 999px; background: #13284a; color: #e8c98b; font-family: var(--font-serif); font-size: .75rem; letter-spacing: .22em; box-shadow: 0 4px 10px rgba(19, 40, 74, .2); }
-.ink-chat:not(:has(.turn-user)) .ink-composer .inkwell { box-shadow: 0 0 0 1px rgba(19, 40, 74, .1), 0 22px 46px rgba(15, 35, 67, .2); }
-.ink-chat:not(:has(.turn-user)) .ink-composer .inkwell:focus-within { box-shadow: 0 0 0 2px var(--accent), 0 24px 50px rgba(47, 74, 95, .25); }
 /* In a conversation the wash becomes a slim band and the steps step aside. */
-.ink-chat:has(.turn-user) > .ink-hello { padding-top: 18px; padding-bottom: 18px; margin-bottom: 20px; border-bottom: 0; }
-.ink-chat:has(.turn-user) > .ink-hello h2 { font-size: 1.25rem; }
-.ink-chat:has(.turn-user) .ink-steps, .ink-chat:has(.turn-user) > .ink-hello .section-note { display: none; }
-.ink-chat:has(.turn-user) > .ink-hello .ink-eyebrow { margin-bottom: 2px; }
 /* 试一试 */
 .suggest.is-personal { --tile: #d18f55; }
 .suggest.is-capacity { --tile: #4a6076; }
@@ -1173,12 +1100,6 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
 .suggest.is-week { --tile: #6f8dab; }
 .suggest.is-week i { background: repeating-linear-gradient(90deg, #6f8dab 0 3px, #cfdbe8 3px 5px); }
 .suggest.is-case i { background: linear-gradient(160deg, #d9b25c, #b08a3e); }
-@media (max-width: 760px) {
-  .ink-chat > .ink-hello { grid-template-columns: minmax(0, 1fr); padding: 26px var(--pad) 62px; }
-  .ink-chat > .ink-hello .inkstone { display: none; }
-  .ink-steps { gap: 6px; }
-  .ink-steps li + li::before { display: none; }
-}
 /* 链接与手机小卡片；隐私说明退为脚注 */
 .ink-extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .ink-extras .extra-card { margin: 0; padding: 12px 14px; border-radius: 14px; background: #f4f8fc; box-shadow: inset 0 0 0 1px var(--line); }
@@ -1193,9 +1114,6 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
   .ink-extras { grid-template-columns: minmax(0, 1fr); }
 }
 /* 原文记录 */
-.import-side .source-section > .section-top h2 { font-family: var(--font-serif); }
-.ink-steps { column-gap: 20px; }
-.ink-steps li + li::before { margin: 0 9px 0 -21px; transform: rotate(45deg); }
 /* ---- 展开的卷轴铺满左右；落笔三组左右手风琴 ---- */
 .page:has(> .rolls[data-open]) { max-width: none; }
 .rolls[data-open] { max-width: none; margin-inline: clamp(0px, 1.5vw, 24px); }
@@ -1415,92 +1333,9 @@ html[data-dir="prev"]::view-transition-new(sixu-page) { animation-name: page-in-
   [data-app] .workspace { padding-top: calc(var(--hdr-h, 110px) + 14px); }
 }
 /* ---- 研墨: page background in the 画卷 palette (paper, pale blue ink, far mountains). */
-html[data-current="import"] [data-app] {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 360' preserveAspectRatio='none'%3E%3Cpath d='M0 250 C120 200 210 150 330 190 S520 120 640 170 S850 230 980 160 S1220 110 1340 175 S1520 210 1600 180 V360 H0Z' fill='%23c9d6e6' opacity='.45'/%3E%3Cpath d='M0 300 C160 250 260 230 400 262 S640 220 780 250 S1010 290 1160 240 S1420 230 1600 268 V360 H0Z' fill='%23a9bcd3' opacity='.4'/%3E%3Cpath d='M0 340 C200 310 380 300 560 322 S900 330 1100 312 S1420 318 1600 330 V360 H0Z' fill='%238ea6c2' opacity='.32'/%3E%3C/svg%3E") left bottom / 100% 32vh no-repeat fixed,
-    radial-gradient(120% 70% at 85% 0%, rgba(205, 222, 240, .7), rgba(205, 222, 240, 0) 60%),
-    linear-gradient(180deg, #f4f7fb 0%, #fbf8f1 55%, #f6f1e6 100%);
-}
-html[data-current="import"] [data-page="import"] {
-  display: grid; grid-template-columns: 284px minmax(0, 1fr); gap: 28px; align-items: start;
-  max-width: 1360px; margin: 0 auto;
-}
-.page-import .ink-chat {
-  display: flex; flex-direction: column; min-height: calc(100dvh - var(--hdr-h, 70px) - 46px);
-  max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible;
-}
-.page-import .ink-scroll { flex: 1; width: 100%; max-width: 800px; margin: 0 auto; padding-bottom: 18px; }
-.page-import .ink-chat > .ink-scroll > .ink-hello {
-  display: grid; grid-template-columns: 1fr; justify-items: center; gap: 10px; margin: clamp(16px, 9vh, 96px) 0 26px; padding: 0;
-  overflow: visible; border-radius: 0; background: none; color: var(--text); text-align: center;
-}
-.page-import .ink-chat > .ink-scroll > .ink-hello::before, .page-import .ink-chat > .ink-scroll > .ink-hello::after { display: none; }
-.page-import .ink-hello .inkstone { width: 84px; filter: drop-shadow(0 8px 14px rgba(19, 40, 74, .18)); }
-.page-import .ink-hello .ink-eyebrow { color: var(--accent-deep); }
-.page-import .ink-hello h2 { margin: 0; color: var(--text); font-family: var(--font-serif); font-size: clamp(1.75rem, 1.2rem + 1.5vw, 2.5rem); font-weight: 700; text-shadow: none; }
-.page-import .ink-hello .section-note { max-width: 36rem; margin: 2px auto 0; color: var(--muted); }
-.page-import .ink-hello .ink-steps { justify-content: center; }
-.page-import .ink-hello .ink-steps li { border-color: rgba(43, 38, 32, .12); background: rgba(255, 255, 255, .6); color: var(--muted); }
 /* Once the conversation starts, the greeting and suggestions give the room to the thread. */
-.page-import .ink-chat:has(.turn-user) > .ink-scroll > .ink-hello { display: none; }
-.page-import .ink-chat:has(.turn-user) .ink-thread { padding-top: 8px; }
-.page-import .ink-thread { margin: 0; }
-.page-import .ink-thread .turn-user { scroll-margin-top: calc(var(--hdr-h, 70px) + 26px); }
 /* The composer stays at the bottom of the window while the thread scrolls behind it. */
-.page-import .ink-composer {
-  position: sticky; bottom: 0; z-index: 6; width: 100%; max-width: 800px; margin: 0 auto; padding: 14px 0 16px;
-  background: linear-gradient(180deg, rgba(250, 247, 240, 0), rgba(250, 247, 240, .92) 30%, rgba(250, 247, 240, .98));
-}
-.page-import .ink-chat:not(:has(.turn-user)) .ink-composer { margin-top: 0; }
-.page-import .ink-composer .inkwell { background: rgba(255, 255, 255, .94); }
-.page-import .ink-composer .parse-progress { margin-top: 8px; }
 /* The rail: what has come into the 砚池, and the tools that used to sit under it. */
-.ink-rail {
-  position: sticky; top: calc(var(--hdr-h, 70px) + 26px); display: grid; align-content: start; gap: 16px;
-  max-height: calc(100dvh - var(--hdr-h, 70px) - 46px); overflow: auto; padding: 14px 14px 16px;
-  border: 1px solid rgba(255, 255, 255, .75); border-radius: 18px; background: rgba(255, 255, 255, .55);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 10px 30px -20px rgba(29, 42, 56, .4);
-  scrollbar-width: thin;
-}
-.rail-head { display: flex; align-items: center; gap: 8px; }
-.rail-new { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 6px; min-height: 38px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--text); font-size: .875rem; }
-.rail-new:hover { border-color: var(--accent); color: var(--accent); }
-.rail-items-entry {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
-  padding: 11px 12px; border-radius: 14px; text-decoration: none; color: #1e2a35;
-  background: linear-gradient(155deg, #fbf7ee 0%, #f3ecdf 100%);
-  border: 1px solid rgba(168, 55, 44, .22); box-shadow: 0 6px 16px -14px rgba(30, 42, 53, .45);
-  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
-}
-.rail-items-entry:hover { transform: translateY(-1px); border-color: rgba(168, 55, 44, .48); box-shadow: 0 10px 20px -14px rgba(168, 55, 44, .35); }
-.rail-items-seal {
-  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;
-  background: #1e2a35; color: #f6efe2; font-family: var(--font-editorial); font-size: .95rem; font-weight: 600;
-}
-.rail-items-copy { display: grid; gap: 2px; min-width: 0; }
-.rail-items-copy strong { font-family: var(--font-editorial); font-size: .9rem; color: #1e2a35; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rail-items-copy small { font-family: var(--font-ui); font-size: .72rem; color: #6a6358; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rail-items-entry svg { color: #7b848e; }
-.ink-top-bar { display: none; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.ink-items-pill {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px;
-  border: 1px solid rgba(168, 55, 44, .28); border-radius: 999px; background: rgba(251, 246, 236, .92);
-  color: #8c2d23; font-family: var(--font-ui); font-size: .78rem; font-weight: 600; text-decoration: none;
-}
-.ink-items-pill-count:empty { display: none; }
-.subpage-bar {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-  margin-bottom: 14px; padding: 10px 14px; border-radius: 12px;
-  background: rgba(251, 248, 241, .9); border: 1px solid rgba(30, 42, 53, .12);
-}
-.subpage-back {
-  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
-  background: #1e2a35; color: #f8f4ec; font-family: var(--font-ui); font-size: .8rem; font-weight: 600; text-decoration: none;
-}
-.subpage-back:hover { background: #2c3e50; color: #fff; }
-.subpage-crumb { font-family: var(--font-ui); font-size: .82rem; color: #6a6358; }
-.subpage-crumb strong { color: #1e2a35; font-family: var(--font-editorial); }
-.rail-close, .rail-open { display: none; }
 .rail-block h3 { margin: 0 0 6px; color: var(--muted); font-size: .6875rem; font-weight: 600; letter-spacing: .16em; }
 .rail-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .rail-list li { font-size: .8125rem; }
@@ -1521,34 +1356,11 @@ html[data-current="import"] [data-page="import"] {
 .rail-tools .extra-card summary { font-size: .8125rem; }
 .rail-tools .group-row { flex-wrap: wrap; }
 .rail-tools .group-row input { min-width: 0; flex: 1 1 100%; }
-.rail-tools .next-step { display: flex; margin: 10px 0 0; font-size: .8125rem; }
-@media (max-width: 900px) {
-  html[data-current="import"] [data-page="import"] { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .ink-top-bar { display: flex; }
-  .rail-open { display: inline-flex; align-self: flex-start; align-items: center; min-height: 32px; margin: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, .7); color: var(--muted); font-size: .75rem; }
-  .rail-close { display: inline-flex; min-height: 34px; }
-  .ink-rail {
-    position: fixed; top: 0; bottom: 0; left: 0; z-index: 45; width: min(86vw, 340px); max-height: none; border-radius: 0 18px 18px 0;
-    background: rgba(255, 255, 255, .94); transform: translateX(-105%); transition: transform .3s ease; visibility: hidden;
-  }
-  .page-import.is-rail-open .ink-rail { transform: none; visibility: visible; box-shadow: 0 0 0 100vmax rgba(19, 28, 40, .28); }
-  .page-import .ink-chat > .ink-scroll > .ink-hello { margin-top: 12px; }
-  .page-import .ink-hello .ink-steps { display: none; }
-  .page-import .ink-composer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-}
 /* The rail replaces the old 原文记录 list; settings and the footer stay on the other pages, so the
    研墨 column ends at the composer and the composer can stay at the bottom of the window. */
-.page-import > .import-side { display: none; }
-html[data-current="import"] .workspace > :is(.settings, .page-footer) { display: none; }
-html[data-current="import"] [data-app] .workspace { padding-bottom: 0; }
-.page-import .ink-chat { min-height: calc(100dvh - var(--hdr-h, 70px) - 26px); }
 .rail-tools .ink-extras { grid-template-columns: minmax(0, 1fr); gap: 0; }
 /* The background covers the whole window, not only the app box. */
-html[data-current="import"] body { background: #f6f1e6; }
-html[data-current="import"] [data-app] { min-height: 100dvh; }
 /* Nothing opaque behind the composer: a short fade above it, then the page shows through. */
-.page-import .ink-composer { background: none; }
-.page-import .ink-composer::before { content: ""; position: absolute; left: 0; right: 0; top: -28px; height: 44px; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(248, 245, 238, 0), rgba(248, 245, 238, .95)); }
 /* Notes that used to sit at the top of the page float under the header instead of pushing pages down. */
 /* On wide screens the note sits at the top right, clear of 返回 buttons and the middle of the page. */
 /* Anything scrolled into view (focus, 定位到这一项, links) stops below the floating header, not under it. */
@@ -1564,19 +1376,6 @@ html[data-current="time"] [data-app] .workspace:has(> [data-page="time"] > .roll
 /* Where the floating note goes: bottom right on most pages (their controls sit at the top),
    top right on 研墨 (its composer sits at the bottom). */
 /* The empty state had the composer "relative" (to overlap the old blue banner); it stays sticky in every state. */
-.page-import .ink-chat .ink-composer { position: sticky; bottom: 0; }
-@media (max-width: 760px) {
-  .page-import .ink-chat { min-height: calc(100dvh - var(--hdr-h, 110px) - 12px); }
-  /* On a phone's 研墨 the note sits just above the composer, clear of 记录与工具 at the top. */
-}
-/* The phone drawer opens below the floating header, so its 收起 button is never under the header. */
-@media (max-width: 900px) {
-  .ink-rail { top: var(--hdr-h, 110px); border-radius: 0 18px 0 0; }
-}
-/* Narrow screens put the page arrows at the bottom; on 研墨 that is the composer, so they sit above it. */
-@media (max-width: 900px) {
-  .ink-rail { background: #fffdf8; backdrop-filter: none; -webkit-backdrop-filter: none; }
-}
 @media (max-width: 760px) {
   /* Stacked entrances are short on a phone; their titles must not sit under the header. */
   html[data-current="time"] [data-app] .workspace:has(> [data-page="time"] > .rolls:not([data-open])), html[data-current="items"] [data-app] .workspace:has(> [data-page="items"] > .rolls:not([data-open])) { padding-top: var(--hdr-h, 110px); }
@@ -1586,30 +1385,10 @@ html[data-current="time"] [data-app] .workspace:has(> [data-page="time"] > .roll
 /* ==== UI .55 — 研墨 as calm as a chat harness =====================================================
    Only the conversation and the composer carry weight: flat paper, one-line greeting, plain-text
    suggestions above the composer, a list-like rail, small muted chrome. */
-html[data-current="import"] [data-app] { background: linear-gradient(180deg, #faf8f3 0%, #f7f4ec 100%); }
-html[data-current="import"] body { background: #f7f4ec; }
-.page-import .ink-chat > .ink-scroll > .ink-hello { gap: 6px; margin: clamp(24px, 14vh, 150px) 0 22px; }
-.page-import .ink-hello .inkstone { width: 46px; filter: none; opacity: .9; }
-.page-import .ink-hello .ink-eyebrow, .page-import .ink-hello .ink-steps { display: none; }
-.page-import .ink-hello h2 { font-size: clamp(1.6rem, 1.2rem + 1.1vw, 2.15rem); font-weight: 600; letter-spacing: .01em; }
-.page-import .ink-hello .section-note { font-size: .9375rem; color: var(--muted); }
 /* Suggestions: a few quiet lines, like the prompts above a Codex / Antigravity composer. */
 /* Composer: no badge, lower, a hairline border instead of a heavy shadow. */
-.page-import .ink-composer .inkwell::before { display: none; }
-.page-import .ink-chat .ink-composer .inkwell, .page-import .ink-chat:not(:has(.turn-user)) .ink-composer .inkwell {
-  padding: 8px 10px 6px 16px; border-radius: 20px; background: #fff;
-  box-shadow: 0 0 0 1px rgba(43, 38, 32, .12), 0 6px 20px -12px rgba(29, 42, 56, .28);
-}
-.page-import .ink-chat .ink-composer .inkwell:focus-within { box-shadow: 0 0 0 1.5px rgba(47, 74, 95, .55), 0 8px 24px -12px rgba(47, 74, 95, .3); }
-.page-import .ink-composer .inkwell textarea { min-height: 52px; font-size: .9375rem; }
-.page-import .ink-composer .composer-hint { opacity: .6; }
 /* Thread: plain assistant text, a soft grey bubble for the user. */
-.page-import .ink-thread .turn-user { background: rgba(43, 38, 32, .06); color: var(--text); box-shadow: none; }
-.page-import .ink-thread .import-summary::before { width: 24px; height: 24px; box-shadow: none; }
-.page-import .ink-thread .import-summary { padding-left: 36px; }
 /* Rail: a list, not a stack of cards. */
-.ink-rail { background: rgba(255, 255, 255, .5); border-color: rgba(43, 38, 32, .07); box-shadow: none; }
-.rail-new { border-color: rgba(43, 38, 32, .12); background: rgba(255, 255, 255, .8); }
 .rail-tools .extra-card { margin: 0; padding: 7px 8px; border: 0; border-radius: 10px; background: transparent; box-shadow: none; }
 .rail-tools .extra-card:hover { background: rgba(43, 38, 32, .05); }
 .rail-tools .extra-glyph { display: none; }
@@ -1744,19 +1523,7 @@ html.intro .route-veil { background: #f7f4ec; }
   background: radial-gradient(circle, rgba(15, 24, 34, .7) 0%, rgba(34, 52, 74, .4) 38%, rgba(76, 99, 128, 0) 70%); filter: blur(6px);
 }
 /* 研墨 keeps the scroll painting as a faint background: what the crossing fades into. */
-html[data-current="import"] [data-app] { position: relative; isolation: isolate; }
-html[data-current="import"] [data-app]::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: url("./assets/hero-scroll.webp") 50% 60% / cover no-repeat; opacity: .17; filter: saturate(.55);
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, .95) 0%, rgba(0, 0, 0, .3) 38%, rgba(0, 0, 0, .3) 62%, rgba(0, 0, 0, .85) 100%);
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, .95) 0%, rgba(0, 0, 0, .3) 38%, rgba(0, 0, 0, .3) 62%, rgba(0, 0, 0, .85) 100%);
-}
 /* Arrival: 研墨's parts wait while the fish swims, then come up in turn as it dives in. */
-html.koi-landed .page-import .ink-hello .inkstone { animation: koi-stone 760ms cubic-bezier(.3, 1.4, .5, 1) both; }
-html.koi-landed .page-import .ink-hello > :not(svg) { animation: koi-rise 620ms ease 260ms both; }
-html.koi-landed .page-import .ink-thread { animation: koi-rise 620ms ease 380ms both; }
-html.koi-landed .page-import .ink-composer { animation: koi-up 700ms cubic-bezier(.2, .8, .2, 1) 460ms both; }
-html.koi-landed .ink-rail { animation: koi-slide 700ms cubic-bezier(.2, .8, .2, 1) 560ms both; }
 html.koi-landed .site-header { animation: koi-fade 600ms ease 640ms both; }
 @keyframes koi-stone { 0% { opacity: 0; transform: scale(.55); } 60% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes koi-rise { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
@@ -2086,9 +1853,7 @@ html:not([data-current="home"]) body::after { display: none; }
 /* ==== 研墨在想（.65）================================================================================
    No more spinning ink blob over the composer, and no ring: what you wrote stays legible (only quieter),
    and the status line shows three ink dots dropping in turn with a brush stroke running under the words. */
-.inkwell-ripple, .inkwell.is-grinding .inkwell-ripple { display: none; animation: none; }
-.inkwell.is-grinding textarea { color: rgba(30, 42, 53, .45); text-shadow: none; }
-.page-import .ink-composer .parse-progress, .parse-progress {
+.parse-progress {
   position: relative; gap: 12px; padding: 10px 16px 12px; overflow: hidden;
   border: 0; border-radius: 10px; background: rgba(255, 254, 250, .78); color: #34424f;
   box-shadow: inset 0 0 0 1px rgba(74, 96, 118, .14);
@@ -2196,138 +1961,6 @@ html:not([data-current="home"]) body::after { display: none; }
 .xy-col { width: 5px; min-height: 2px; border-radius: 2px 2px 0 0; }
 .xy-col.is-study { background: #2b4a5e; }
 .xy-col.is-leisure { background: #c07f4f; }
-.cmp-bind select {
-  -webkit-appearance: none; appearance: none; padding-right: 28px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23465360' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 9px center; background-size: 10px 10px;
-}
-/* ==== 案头伴读（.90 极简动态）=======================================================================
-   整幅书房景致铺满卡片，随真实天色在昼、暮、夜之间连续过渡（--night / --dusk 由 sceneMix 计算），
-   画面缓慢推近、灯火呼吸、夜里落雨；界面只在左下角留一枚细字计时与一道香线，专注时其余控件自动隐去。 */
-.cmp-overlay[hidden] { display: none; }
-.cmp-overlay {
-  position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: clamp(8px, 2vw, 24px);
-  background: rgba(10, 14, 20, .78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-}
-.cmp-card {
-  --night: 0; --dusk: 0; --ink: #1f2a30; --ink-soft: rgba(31, 42, 48, .62);
-  position: relative; width: min(1320px, 100%); aspect-ratio: 16 / 9; max-height: 94vh; min-height: 420px;
-  border-radius: 14px; overflow: hidden; isolation: isolate; color: var(--ink); font-family: var(--font-ui);
-  background: #e9e2d4; box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .7);
-}
-.cmp-card.is-night { --ink: #f3ede2; --ink-soft: rgba(243, 237, 226, .66); background: #121a24; }
-.cmp-overlay:fullscreen { padding: 0; background: #0d1218; }
-.cmp-overlay:fullscreen .cmp-card, .cmp-card:fullscreen { width: 100vw; max-height: none; height: 100vh; aspect-ratio: auto; border-radius: 0; }
-/* 画面层 */
-.cmp-backdrop { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.cmp-scene { position: absolute; inset: -2%; }
-.cmp-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 72% center; }
-.cmp-art-day { opacity: 1; }
-.cmp-art-night { opacity: var(--night); transition: opacity 4s ease; }
-.cmp-light { position: absolute; inset: -20%; opacity: calc(.55 * (1 - var(--night)));
-  background: linear-gradient(105deg, transparent 38%, rgba(255, 248, 228, .38) 48%, transparent 58%);
-}
-.cmp-vignette { position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(240, 233, 220, calc(.78 - .78 * var(--night))) 0%, rgba(240, 233, 220, 0) 46%),
-              linear-gradient(90deg, rgba(8, 12, 18, calc(.62 * var(--night))) 0%, rgba(8, 12, 18, 0) 50%),
-              linear-gradient(0deg, rgba(0, 0, 0, calc(.18 + .2 * var(--night))) 0%, rgba(0, 0, 0, 0) 32%);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .cmp-scene { animation: cmp-breathe 48s ease-in-out infinite alternate; }
-  .cmp-light { animation: cmp-sweep 22s ease-in-out infinite; }
-  .cmp-card.is-running .cmp-incense-track i::after { animation: cmp-ember 1.8s ease-in-out infinite; }
-}
-@keyframes cmp-breathe { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.06) translate(-1.2%, -.6%); } }
-@keyframes cmp-sweep { 0% { transform: translateX(-30%); } 55%, 100% { transform: translateX(30%); } }
-@keyframes cmp-ember { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
-/* 顶部细条：只在需要时出现 */
-.cmp-top { position: absolute; z-index: 3; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center;
-  gap: 10px; padding: 16px 20px; transition: opacity .6s ease;
-}
-.cmp-top-right { display: flex; align-items: center; gap: 6px; }
-.cmp-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(255, 255, 255, .28);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-}
-.cmp-card.is-night .cmp-seg { background: rgba(0, 0, 0, .25); }
-.cmp-seg button, .cmp-icon { min-height: 28px; padding: 3px 12px; border: 0; border-radius: 999px; background: transparent;
-  color: var(--ink); font-size: .76rem; letter-spacing: .08em; opacity: .7; cursor: pointer;
-}
-.cmp-seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .78); color: #1f2a30; opacity: 1; }
-.cmp-card.is-night .cmp-seg button[aria-pressed="true"] { background: rgba(243, 237, 226, .9); }
-.cmp-icon:hover, .cmp-seg button:hover { opacity: 1; background: rgba(255, 255, 255, .22); }
-.cmp-icon[aria-expanded="true"] { opacity: 1; background: rgba(255, 255, 255, .3); }
-/* 左下角：时间就是全部 */
-.cmp-hud { position: absolute; z-index: 2; left: clamp(24px, 4.2vw, 64px); bottom: clamp(56px, 8vh, 84px); width: min(440px, 44%);
-  display: grid; gap: 10px;
-}
-.cmp-phase { margin: 0; font-size: .74rem; letter-spacing: .32em; color: var(--ink-soft); }
-.cmp-clock { font-family: "Helvetica Neue", "PingFang SC", system-ui, sans-serif; font-weight: 200; font-size: clamp(3.4rem, 8vw, 6.4rem);
-  line-height: .95; letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--ink);
-}
-.cmp-incense-track { position: relative; width: 100%; height: 2px; background: color-mix(in srgb, var(--ink) 18%, transparent); }
-.cmp-incense-track i { position: relative; display: block; height: 100%; background: var(--ink); transition: width 1s linear; }
-.cmp-incense-track i::after { content: ""; position: absolute; right: -3px; top: -2px; width: 6px; height: 6px; border-radius: 50%;
-  background: #e2683f; box-shadow: 0 0 10px 2px rgba(226, 104, 63, .7);
-}
-.cmp-whisper { margin: 2px 0 0; max-width: 30em; font-family: var(--font-editorial); font-size: .9rem; line-height: 1.7; color: var(--ink-soft); }
-.cmp-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 6px; transition: opacity .6s ease; }
-.cmp-primary { min-height: 34px; padding: 0 20px; border: 1px solid var(--ink); border-radius: 999px; background: var(--ink);
-  color: var(--cmp-on-ink, #f4efe5); font-size: .82rem; letter-spacing: .18em; cursor: pointer;
-}
-.cmp-card.is-night .cmp-primary { --cmp-on-ink: #141c25; }
-.cmp-link { min-height: 30px; padding: 0; border: 0; background: none; color: var(--ink-soft); font-size: .8rem; letter-spacing: .06em; cursor: pointer; }
-.cmp-link:hover { color: var(--ink); background: none; }
-.cmp-link:disabled { opacity: .35; cursor: default; }
-.cmp-presets { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; color: var(--ink-soft); font-size: .76rem; }
-.cmp-presets button { min-width: 30px; min-height: 26px; padding: 0 6px; border: 0; border-radius: 999px; background: none;
-  color: var(--ink-soft); font-size: .78rem; font-variant-numeric: tabular-nums; cursor: pointer;
-}
-.cmp-presets button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -1px 0 var(--ink); border-radius: 0; }
-.cmp-presets em { font-style: normal; margin-left: 2px; }
-.cmp-settlement { display: grid; gap: 4px; padding-left: 12px; border-left: 2px solid #e2683f; font-size: .8rem; color: var(--ink-soft); }
-.cmp-settlement strong { color: var(--ink); font-weight: 600; letter-spacing: .1em; }
-.cmp-settle-actions { display: flex; gap: 14px; }
-/* 右上抽屉：事项、依隙定香与声景 */
-.cmp-drawer { position: absolute; z-index: 4; top: 60px; right: 20px; width: min(340px, 40%); display: grid; gap: 12px; padding: 16px;
-  border-radius: 12px; background: rgba(250, 247, 240, .88); color: #1f2a30; box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .45);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  opacity: 0; transform: translateY(-6px); visibility: hidden; transition: opacity .25s ease, transform .25s ease, visibility .25s;
-}
-.cmp-drawer.is-open { opacity: 1; transform: none; visibility: visible; }
-.cmp-gap { display: grid; gap: 4px; margin: 0; font-size: .78rem; line-height: 1.6; color: #4b565c; }
-.cmp-gap-badge { font-family: var(--font-editorial); font-weight: 700; letter-spacing: .14em; color: #a8372c; }
-.cmp-gap .cmp-link { justify-self: start; color: #1f2a30; text-decoration: underline; text-underline-offset: 3px; }
-.cmp-bind { display: grid; gap: 8px; }
-.cmp-bind select, .cmp-bind input { width: 100%; min-width: 0; height: 34px; min-height: 34px; padding: 4px 10px; font-size: .8rem;
-  font-family: var(--font-ui); color: #1f2a30; background-color: #fff; border: 1px solid rgba(31, 42, 48, .14); border-radius: 8px;
-}
-.cmp-bind select { padding-right: 28px; }
-.cmp-sliders { display: grid; gap: 8px; }
-.cmp-sliders label { display: grid; grid-template-columns: 3em 1fr; align-items: center; gap: 8px; margin: 0; font-size: .78rem; color: #4b565c; }
-.cmp-sliders input[type="range"] { min-height: 0; height: 18px; padding: 0; border: 0; background: none; accent-color: #1f2a30; }
-.cmp-chime-opt { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: .78rem; color: #4b565c; cursor: pointer; }
-.cmp-chime-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
-.cmp-chime-opt i { position: relative; width: 28px; height: 16px; border-radius: 999px; background: rgba(31, 42, 48, .2); transition: background .2s; }
-.cmp-chime-opt i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform .2s; }
-.cmp-chime-opt input:checked + i { background: #1f2a30; }
-.cmp-chime-opt input:checked + i::after { transform: translateX(12px); }
-.cmp-muted { margin: 0; font-size: .76rem; color: #6b7378; }
-.cmp-foot { position: absolute; z-index: 2; left: clamp(24px, 4.2vw, 64px); right: 20px; bottom: 18px; display: flex; justify-content: space-between;
-  align-items: center; gap: 10px; font-size: .74rem; letter-spacing: .06em; color: var(--ink-soft); transition: opacity .6s ease;
-}
-.cmp-foot b { color: var(--ink); font-weight: 600; }
-.cmp-ledger-drawer { position: absolute; z-index: 4; right: 20px; bottom: 52px; width: min(360px, 42%); max-height: 70%; overflow: auto; border-radius: 12px; }
-/* 专注中：只剩画面、时间和香线 */
-.cmp-card.is-running:not(:hover) :is(.cmp-top, .cmp-controls, .cmp-foot) { opacity: 0; }
-.cmp-card.is-running:not(:hover) .cmp-whisper { opacity: .75; }
-@media (max-width: 900px) {
-  .cmp-card { aspect-ratio: auto; height: 92vh; }
-  .cmp-art { object-position: 78% center; }
-  .cmp-hud { width: calc(100% - 48px); bottom: 64px; }
-  .cmp-drawer, .cmp-ledger-drawer { width: calc(100% - 40px); }
-  .cmp-top { flex-wrap: wrap; padding: 12px; }
-}
 /* ==== 写意四时手卷：减噪重排（.90）================================================================ */
 /* ==== 顶栏极简单行收窄 + 细节修整（.88）=============================================================== */
 select::picker-icon { display: none; }
@@ -2335,10 +1968,6 @@ select::picker-icon { display: none; }
   display: inline-flex; align-items: center; height: 36px; min-height: 36px; max-width: 100%;
   padding: 5px 32px 5px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-html[data-current="items"] .subpage-bar {
-  position: relative; z-index: 5; max-width: 1120px; margin: calc(var(--hdr-h, 58px) + 12px) auto 12px;
-}
-html[data-current="items"]:has(.rolls[data-open]) .subpage-bar { margin-top: 0; }
 @media (min-width: 761px) {
   [data-app] .site-header {
     top: 6px; padding: 5px 14px; gap: 10px; row-gap: 0; flex-wrap: nowrap; border-radius: 14px;
@@ -2349,30 +1978,11 @@ html[data-current="items"]:has(.rolls[data-open]) .subpage-bar { margin-top: 0; 
   [data-app] .site-header .mk-en { font-size: .88rem; letter-spacing: .16em; }
   [data-app] .site-header .mk-cn { font-size: .62rem; letter-spacing: .16em; }
   [data-app] .workspace { padding-top: calc(var(--hdr-h, 54px) + 14px); }
-  .ink-rail { top: calc(var(--hdr-h, 54px) + 14px); max-height: calc(100dvh - var(--hdr-h, 54px) - 28px); }
 }
 @media (min-width: 761px) and (max-width: 1580px) {
   [data-app] .site-header .save-state { display: none; }
 }
 /* ==== 2026.11.22.92 极简研墨（左下笔墨入口 + 独立全宽笔墨页）· 卡片零重叠 · 西湖案头伴读对比度 ==== */
-html[data-current="import"] [data-page="import"] {
-  display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; align-items: start;
-  max-width: 1320px; margin: 0 auto;
-}
-.ink-rail {
-  display: flex; flex-direction: column;
-  min-height: calc(100dvh - var(--hdr-h, 54px) - 28px);
-}
-.rail-foot {
-  margin-top: auto; padding-top: 12px; border-top: 1px dashed rgba(43, 38, 32, .14);
-  display: grid; gap: 10px;
-}
-.rail-foot .next-step { margin: 0; font-size: .8125rem; }
-@media (max-width: 900px) {
-  html[data-current="import"] [data-page="import"] { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .ink-top-bar { display: flex; }
-  .ink-rail { min-height: 0; }
-}
 .item-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; }
 .item-meta-row .item-meta { margin: 0; }
 .pool-tier-badge {
@@ -2383,30 +1993,6 @@ html[data-current="import"] [data-page="import"] {
 .pool-tier-badge.is-day { background: rgba(68, 108, 82, .12); color: #365943; }
 .pool-tier-badge.is-pending { background: rgba(30, 42, 53, .08); color: #6a6358; }
 /* 西湖三时景致案头伴读（象牙微透字体 + 渐进暗角保证昼/暮/夜与窄屏高对比） */
-.cmp-card { --ink: #f6f1e6; --ink-soft: rgba(246, 241, 230, .82); --cmp-on-ink: #161d25; background: #141a21; }
-.cmp-card.is-night { --ink: #f6f1e6; --ink-soft: rgba(246, 241, 230, .8); background: #10161d; }
-.cmp-art { object-position: 62% center; }
-.cmp-art-dusk { opacity: var(--dusk, 0); transition: opacity 4s ease; }
-.cmp-art-night { opacity: var(--night, 0); transition: opacity 4s ease; }
-.cmp-vignette {
-  background:
-    linear-gradient(90deg, rgba(16, 19, 24, calc(.46 + .26 * var(--night))) 0%, rgba(16, 19, 24, .18) 46%, rgba(16, 19, 24, 0) 68%),
-    linear-gradient(0deg, rgba(10, 12, 16, .66) 0%, rgba(10, 12, 16, .22) 38%, rgba(10, 12, 16, 0) 60%);
-}
-.cmp-hud { text-shadow: 0 2px 18px rgba(10, 12, 16, .52); }
-.cmp-seg { background: rgba(16, 20, 26, .48); }
-.cmp-seg button[aria-pressed="true"] { background: rgba(246, 241, 230, .94); color: #161d25; }
-.cmp-top-right .cmp-icon {
-  background: rgba(16, 20, 26, .46); opacity: .92;
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-}
-.cmp-top-right .cmp-icon:hover { background: rgba(16, 20, 26, .72); opacity: 1; }
-@media (max-width: 900px) {
-  .cmp-art { object-position: 72% center; }
-  .cmp-vignette {
-    background: linear-gradient(0deg, rgba(10, 12, 16, .78) 0%, rgba(10, 12, 16, .42) 52%, rgba(10, 12, 16, .16) 100%);
-  }
-}
 /* ==== UI .99 · 青绿重塑 ===============================================================================
    取《千里江山图》的石青、石绿、赭石与朱砂作一套色：石青为专注与主色，石绿为生长，赭石为闲暇，朱砂只用于印与今天。
    观澜独立成页；手札卷添七日烟波与远山志山形；翻页书签、封面题签与案头活景随之统一。 */
@@ -2437,16 +2023,6 @@ html[data-current="import"] [data-page="import"] {
 .gl-preset:hover { background: rgba(246, 241, 230, .18); }
 .gl-desk-today { margin: 14px 0 0; font-size: .82rem; color: rgba(246, 241, 230, .72); letter-spacing: .06em; }
 /* ---- 案头活景 */
-.cmp-live { position: absolute; inset: 0; pointer-events: none; }
-.cmp-live canvas, .cmp-live-video { position: absolute; inset: 0; width: 100%; height: 100%; }
-.cmp-live-video { object-fit: cover; object-position: inherit; }
-.cmp-card .cmp-live-video { object-position: 62% center; }
-@media (max-width: 900px) {
-  .cmp-card .cmp-live-video { object-position: 72% center; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .cmp-scene { animation: cmp-breathe 60s ease-in-out infinite alternate; }
-}
 /* 远山志封面与卷面山景 */
 .xingyun { display: block; width: 100%; height: 100%; }
 .yun-cloud.is-term { opacity: .86; }
@@ -2897,16 +2473,6 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .wy-handy a { font-size: .84rem; color: #4b3f66; }
 /* ==== UI .123 · 卧游封面：每条心愿挂成一纸竖写题签，挂在画面右侧留白的一根丝绳上 ================================= */
 @keyframes wy-sway { from { transform: translateX(-50%) rotate(calc(var(--tilt, 0deg) - 1.2deg)); } to { transform: translateX(-50%) rotate(calc(var(--tilt, 0deg) + 1.2deg)); } }
-/* ==== UI .123 · 研墨的左栏贴紧侧栏：像 Claude 的第二栏那样，紧挨侧栏、通高、一道细线分界，不再是浮在中间的卡片 ===== */
-@media (min-width: 1100px) {
-  html.has-side-nav[data-current="import"] [data-page="import"] { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: none; padding-left: 272px; }
-  html.has-side-nav[data-current="import"] .ink-rail {
-    position: fixed; left: var(--side-w); top: 0; bottom: 0; z-index: 30; width: 272px; min-height: 0; max-height: none; box-sizing: border-box;
-    margin: 0; padding: 14px 14px 16px; border: 0; border-right: 1px solid rgba(29, 42, 53, .08); border-radius: 0;
-    background: #f8f4ec; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; transition: left .22s ease;
-  }
-  html.has-side-nav[data-current="import"] .page-import .ink-chat { max-width: 920px; margin: 0 auto; }
-}
 /* ==== UI .123 · 题跋改版：要紧的在上——页首一行标题与四个数，主栏先「消息」再「复盘」，校准有数据才占主栏，没数据时缩成侧栏小卡 ==== */
 .sc-head-lite { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 28px; padding: 4px 4px 16px; border-bottom: 1px solid rgba(29, 70, 96, .12); }
 .sc-head-lite h2 { margin: 0; font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw, 2.1rem); font-weight: 700; letter-spacing: .04em; color: var(--mo); }
@@ -3094,11 +2660,11 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 /* ==== UI .139 · 观澜：七日之澜在上；「此刻 · 焚香」以书房实景作底（同焚香台的三时画，按卡片比例截窗、湖与案头） ==== */
 .gx .gl-now { background:
     linear-gradient(90deg, rgba(14, 28, 38, .9) 0%, rgba(14, 28, 38, .78) 34%, rgba(14, 28, 38, .32) 62%, rgba(14, 28, 38, .05) 100%),
-    var(--gl-art, none) 50% 62% / cover no-repeat, #1d3442;
+    var(--gl-art, none) 50% 18% / cover no-repeat, #1d3442;
 }
 .gx .gl-now.is-day { background:
     linear-gradient(90deg, rgba(14, 28, 38, .86) 0%, rgba(14, 28, 38, .7) 34%, rgba(14, 28, 38, .22) 62%, rgba(14, 28, 38, 0) 100%),
-    var(--gl-art, none) 50% 62% / cover no-repeat, #1d3442;
+    var(--gl-art, none) 50% 18% / cover no-repeat, #1d3442;
 }
 .gx .gl-now .gl-censer svg { display: none; }
 .gx .gl-now .gl-censer { align-self: end; justify-self: end; }
@@ -3153,7 +2719,7 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .gov-carried { margin-top: 10px; }
 .gov-carried > summary { cursor: pointer; color: var(--muted); font-size: .8125rem; }
 /* ==== UI .155 · 学业规划：铺纸「方案」整理数据，青云之志看进度 ============================================== */
-.roll[data-roll="plan"] { --layer-art: url("./assets/layer-entrances/plan.webp?v=2026.12.22.3"); }
+.roll[data-roll="plan"] { --layer-art: url("./assets/layer-entrances/plan.webp?v=2026.12.23.2"); }
 @media (min-width: 761px) {
   [data-page="time"] > .rolls:not([data-open]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   [data-page="time"] .roll-face { padding-inline: clamp(24px, 4.4vw, 84px); }
@@ -3284,7 +2850,6 @@ html[data-current="agent"] [data-app]::before { background-image: url("./assets/
 .nb-restore li + li { border-top: 1px solid rgba(29, 70, 96, .1); }
 .nb-restore strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nb-restore small { flex: none; color: #56666f; }
-.cmp-settle-actions:has([data-cmp-note]) { flex-wrap: wrap; }
 @media (max-width: 760px) {
   .nb, .nb[data-folded="true"] { grid-template-columns: minmax(0, 1fr); height: calc(var(--nb-vh, 100dvh) - var(--hdr-h, 110px) - 92px); min-height: 300px; }
   .nb[data-folded="true"] .nb-dir { display: grid; }

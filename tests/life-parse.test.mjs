@@ -103,5 +103,7 @@ test('a trailing duration belongs to the clause before it', () => {
 
 test('every hint shown in the input box is understood', async () => {
   const { SAY_HINTS } = await import('../today-view.js');
-  for (const hint of SAY_HINTS) { const { entries, rest } = read(hint); assert.ok(entries.length && !rest, `${hint} → ${rest}`); }
+  const forInk = ['明天下午三点到四点开组会', '这周还能接多少事']; // 要安排、要问的，由研墨接
+  for (const hint of forInk) assert.ok(SAY_HINTS.includes(hint) && !read(hint).entries.length, hint);
+  for (const hint of SAY_HINTS.filter(hint => !forInk.includes(hint))) { const { entries, rest } = read(hint); assert.ok(entries.length && !rest, `${hint} → ${rest}`); }
 });

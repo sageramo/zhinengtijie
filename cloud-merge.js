@@ -1,6 +1,11 @@
 /**
- * 云端冲突合并（.113）：本机与云端各自改过同一份工作区时（409），不再卡死等刷新，而是按条目合并后再推上去。
- * 规则只有一条，宁可多留不可丢：凡是带 id 的列表（任务、来源、目标、手札、砚耕记录……）取并集，
+ * 云端合并。两种情形：
+ *
+ * 一、这台设备记得上次与云端一致时的样子（基线）：mergeWithBase 三方对照。只有一边动过的照那边，删除也算动过；
+ *    两边都动过的逐个字段看，同一字段以本机为准；一边删、另一边改，留下改过的。平时走的都是这条（2026-12-23）。
+ *    在这之前没有基线，只能两边取并集：在一台设备上删掉、勾掉的，会被另一台没更新的页面放回来。
+ *
+ * 二、没有基线（刚登录、旧版本留下的数据）：mergeWorkspaces 取并集。规则只有一条，宁可多留不可丢：凡是带 id 的列表（任务、来源、目标、手札、砚耕记录……）取并集，
  * 同一 id 两边都有时以本机为准（用户正在这台设备上编辑）；只在云端有的条目（来自另一台设备）补进来。
  * 代价是一边删掉、另一边没删的条目会回来——比静默丢数据好。纯函数，不碰 DOM 与存储，可单测。
  * 例外只有从学校同步来的条目：学校改了截止、考试或上课安排、而用户在本机没改过这一处时，以云端为准，
@@ -116,4 +121,127 @@ export function isBlankWorkspace(snapshot, xieyi) {
   const snapEmpty = !snapshot || (list(snapshot.tasks) + list(snapshot.sources) + list(snapshot.availability) + list(snapshot.events) + list(snapshot.routines)) === 0;
   const xieyiEmpty = !xieyi || (list(xieyi.goals) + list(xieyi.notes) + list(xieyi.logs) + list(xieyi.wishes)) === 0;
   return snapEmpty && xieyiEmpty;
+}
+
+// ---- 三方对照 --------------------------------------------------------------------------------------------------
+const STAMPS = new Set(['created_at', 'updated_at', 'first_seen_at']); // 后端存的时候会补上，不算改动
+const OWN = new Set(['mode', 'goalTab', 'version', 'schema_version', 'revision', 'reference_time']); // 各台设备自己的，不跟着走
+const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isEmpty = value => value === undefined || value === null;
+
+/** 与键的先后、空字段、后端补的时间戳无关的写法，只用来比较。 */
+function canon(value, skip = STAMPS) {
+  if (isEmpty(value)) return 'null';
+  if (Array.isArray(value)) return `[${value.map(item => canon(item)).join(',')}]`;
+  if (typeof value !== 'object') return JSON.stringify(value);
+  return `{${Object.keys(value).filter(key => !skip.has(key) && !isEmpty(value[key])).sort().map(key => `${JSON.stringify(key)}:${canon(value[key])}`).join(',')}}`;
+}
+const same = (a, b) => canon(a) === canon(b);
+const PARTS = ['snapshot', 'xieyi', 'focus', 'calibration', 'memory'];
+const partCanon = part => (isRecord(part) ? canon(part, new Set([...STAMPS, ...OWN])) : canon(part));
+/** 两份工作区的内容是否一样。空的一节（云端没存过）写作 {} 或 null 都算一样。 */
+export const sameWorkspace = (a, b) => PARTS.every(part => {
+  const [x, y] = [partCanon(a?.[part]), partCanon(b?.[part])].map(text => (text === '{}' || text === '[]' ? 'null' : text));
+  return x === y;
+});
+
+const keyOf = list => (list.every(item => isRecord(item) && typeof item.id === 'string') ? 'id'
+  : list.every(item => isRecord(item) && typeof item.field === 'string') ? 'field' : null);
+// 这些字段成对才有意义：两边各改了其中一个时整对照本机，免得拼出结束早于开始。
+const PAIRS = [['start_at', 'end_at'], ['start', 'end'], ['from', 'until'], ['weekdays', 'week_interval'], ['estimate_minutes', 'min_block_minutes', 'splittable'], ['status', 'linkId']];
+
+function mergeValue(base, local, server) {
+  if (same(local, server)) return local;
+  if (same(local, base)) return server;
+  if (same(server, base)) return local;
+  if (isEmpty(local)) return server; // 一边删、另一边改：留下改过的
+  if (isEmpty(server)) return local;
+  if (Array.isArray(local) && Array.isArray(server)) return mergeList(Array.isArray(base) ? base : [], local, server);
+  if (isRecord(local) && isRecord(server)) return mergeFields(isRecord(base) ? base : {}, local, server);
+  return local;
+}
+
+function mergeFields(base, local, server) {
+  const out = {};
+  for (const key of new Set([...Object.keys(local), ...Object.keys(server)])) {
+    const value = mergeValue(base[key], local[key], server[key]);
+    if (value !== undefined) out[key] = value;
+  }
+  for (const pair of PAIRS) {
+    const moved = side => pair.some(key => !same(side[key], base[key]));
+    if (!pair.some(key => key in local) || !moved(local) || !moved(server)) continue;
+    for (const key of pair) if (key in local) out[key] = local[key]; else delete out[key];
+    if (Array.isArray(out.evidence) && Array.isArray(local.evidence)) out.evidence = [...out.evidence.filter(entry => !pair.includes(entry?.field)), ...local.evidence.filter(entry => pair.includes(entry?.field))];
+  }
+  // 学校把截止提前到了自己排的开始之前：截止是硬的，开始时间照云端那份重来。
+  if (out.earliest_start_at && out.deadline_at && Date.parse(out.earliest_start_at) >= Date.parse(out.deadline_at)) {
+    out.earliest_start_at = server.earliest_start_at ?? null;
+    out.deadline_at = server.deadline_at ?? null;
+  }
+  return out;
+}
+
+function mergeList(base, local, server) {
+  const key = keyOf([...base, ...local, ...server]);
+  if (!key) {
+    if (![...base, ...local, ...server].every(item => typeof item === 'string')) return local;
+    const [had, mine, theirs] = [base, local, server].map(list => new Set(list));
+    const out = [...local.filter(item => theirs.has(item) || !had.has(item)), ...server.filter(item => !mine.has(item) && !had.has(item))];
+    const sorted = list => list.every((item, i) => !i || list[i - 1] <= item);
+    return sorted(local) && sorted(server) ? out.sort() : out;
+  }
+  const [had, mine, theirs] = [base, local, server].map(list => new Map(list.map(item => [item[key], item])));
+  const order = list => list.map(item => item[key]).filter(id => had.has(id) && mine.has(id) && theirs.has(id)).join('\n');
+  const [first, second] = order(local) === order(base) ? [server, local] : [local, server]; // 本机没重排过就照云端的顺序
+  const out = [];
+  for (const id of new Set([...first, ...second].map(item => item[key]))) {
+    // 依据按字段整条取舍，不把两边的原文拼在一起
+    const value = key === 'field' && mine.has(id) && theirs.has(id) && !same(mine.get(id), had.get(id)) ? mine.get(id) : mergeValue(had.get(id), mine.get(id), theirs.get(id));
+    if (!isEmpty(value)) out.push(value);
+  }
+  return out;
+}
+
+const ITEM_LISTS = { snapshot: ['tasks', 'events', 'routines', 'availability', 'free_adjustments'], xieyi: ['goals', 'notes', 'logs', 'wishes'] };
+const itemsOf = (workspace, parts = ['snapshot', 'xieyi']) => parts.flatMap(part => ITEM_LISTS[part].flatMap(name => (Array.isArray(workspace?.[part]?.[name]) ? workspace[part][name] : [])
+  .filter(item => item?.id).map(item => [`${name}/${item.id}`, item])));
+
+/** 从一份到另一份，多了、少了、变了哪些条目（只看有标题的那几类，来源与排序不算）。 */
+export function workspaceChanges(from, to) {
+  const [before, after] = [new Map(itemsOf(from)), new Map(itemsOf(to))];
+  return {
+    added: [...after].filter(([id]) => !before.has(id)).map(([, item]) => item),
+    removed: [...before].filter(([id]) => !after.has(id)).map(([, item]) => item),
+    changed: [...after].filter(([id, item]) => before.has(id) && !same(before.get(id), item)).map(([, item]) => item),
+  };
+}
+
+/** 基线里明明有一批，本机这一节却整个空了：是浏览器丢了数据，不是用户一条条删的，整节照云端取回。 */
+const vanished = (part, base, local) => !itemsOf(local, [part]).length && itemsOf(base, [part]).length >= 3;
+
+/** 三方对照。base 是上次与云端一致时的工作区；返回合并后的五节。 */
+export function mergeWithBase(base, local, server) {
+  const out = {};
+  for (const part of PARTS) {
+    const [b, l, s] = [base?.[part], local?.[part], server?.[part]];
+    // 除了估时记录，每一节都有固定骨架；云端是个空壳，说明没存过，不是清空了
+    if (isEmpty(s) || (part !== 'memory' && isRecord(s) && !Object.keys(s).length)) { out[part] = l; continue; }
+    if (isEmpty(l) || (ITEM_LISTS[part] && vanished(part, base, local))) { out[part] = s; continue; }
+    out[part] = mergeValue(b, l, s);
+    if (!isRecord(out[part])) continue;
+    out[part] = { ...out[part] };
+    for (const key of OWN) if (key in l) out[part][key] = l[key];
+  }
+  const { snapshot, xieyi } = out;
+  if (isRecord(xieyi)) xieyi.itemMeta = mergeItemMeta(local?.xieyi?.itemMeta, server?.xieyi?.itemMeta);
+  if (isRecord(snapshot)) {
+    const revisions = [local?.snapshot?.revision, server?.snapshot?.revision].map(Number).filter(Number.isFinite);
+    if (revisions.length) snapshot.revision = Math.max(...revisions);
+    // 一边删了来源、另一边的条目还指着它：把来源留住，否则整份清单通不过校验
+    const kept = new Set((snapshot.sources || []).map(source => source.id));
+    const wanted = new Set(['tasks', 'events', 'routines'].flatMap(name => (snapshot[name] || []).map(item => item.source_id)).filter(id => id && !kept.has(id)));
+    const spare = [local, server, base].flatMap(side => side?.snapshot?.sources || []).filter(source => wanted.has(source.id) && wanted.delete(source.id));
+    if (spare.length) snapshot.sources = [...(snapshot.sources || []), ...spare];
+  }
+  return out;
 }

@@ -1,5 +1,6 @@
 import { createAcademicPanel } from './academic-panel.js';
 import { createLifePanel } from './life-panel.js';
+import { createInkPanel } from './ink-panel.js';
 import { entryText } from './life-parse.js';
 import { academicScope } from './academic-store.js';
 import { createNotebookPanel } from './notebook-panel.js';
@@ -27,13 +28,14 @@ import { createBellToggle } from './bell-toggle.js';
 import { readMemory, writeMemory, recordActual, suggestEstimate, readCalibration, writeCalibration, recordCalibration, calibrationFor } from './estimate-memory.js';
 import { createRecognizer, imageProblem } from './screenshot-ocr.js';
 import { parseChatAction, findTask, starterReply, nextChips, planCardMarkup, proposalCardMarkup, PROPOSAL_KIND_LABEL } from './chat-actions.js';
-import { readFocus, writeFocus, pruneStates, setMark, setCommonWindows, addStates, removeState, parseStateSentence, draftLabel, previewRequest, confirmRequest, replanRange, lockedRests, bandMarkup, ribbonMarkup, bandUsed, daySegments, bandLegend, todayStateMarkup, replanMarkup, spanText, dayLabel, isoAt, effectiveRhythm } from './focus.js';
+import { normalizeFocus, readFocus, writeFocus, pruneStates, setMark, setCommonWindows, addStates, removeState, parseStateSentence, draftLabel, previewRequest, confirmRequest, replanRange, lockedRests, bandMarkup, ribbonMarkup, bandUsed, daySegments, bandLegend, todayStateMarkup, replanMarkup, spanText, dayLabel, isoAt, effectiveRhythm } from './focus.js';
 import { parseJwTimetable, termStartFrom } from './jw-timetable.js';
 import { applyPortalDeadlineUpdates, dedupePortalImport, parsePortalTasksText } from './portal-tasks.js';
 import { checkPersistentStorage, isVaultCode, openVault, requestPersistentStorage, sealVault, supportsLocalFileSync, writeLocalBackupFile } from './vault.js';
-import { addGoal, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, ledgerMarkup, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, writeXieyi, weeklyLedgerStats, xingyunBoardMarkup } from './xieyi-scroll.js';
-import { companionMarkup, companionWhisper, createLiveScene, createSoundscape, formatClock, resolveScene, sceneMix, suggestGapSession } from './companion.js';
-import { isBlankWorkspace, mergeWorkspaces } from './cloud-merge.js';
+import { addGoal, addTimeLog, guanlanMarkup, inferSlotFromText, itemTier, migrateLegacyNotes, normalizeXieyiState, periodKeyFor, readXieyi, removeGoal, removeNote, removeTaskSlot, removeTimeLog, setTaskSlot, slotFromTimestamp, SLOT_NAMES, toggleGoal, toggleNote, weekDayItems, writeXieyi, weeklyLedgerStats, XIEYI_STORAGE_KEY, xingyunBoardMarkup } from './xieyi-scroll.js';
+import { resolveScene, suggestGapSession } from './companion.js';
+import { createStudyMate } from './study-mate.js';
+import { isBlankWorkspace, mergeWithBase, mergeWorkspaces, sameWorkspace, workspaceChanges } from './cloud-merge.js';
 import { addWish, orderWoyouItems, relatedTurnMarkup, removeWish, reorderWishes, updateWish, woyouBoardMarkup, woyouTabs, woyouSceneMarkup } from './woyou.js';
 import { SICE_LOCAL_STORAGE_KEY, accountMenuMarkup, isStaleAlert, computeLocalFeedback, liangliMarkup, reachCardMarkup, localDecomposeGoal, localSimulateScenarios, localWeeklyReport, normalizeProfile, readAuth, readProfile, sicePageMarkup, writeAuth, writeProfile } from './sice-agent.js';
 import { computeLocalInterruptionCost, detectDroppedThreads, droppedThreadsCardMarkup, governanceSideCardMarkup, normalizeGovernance, recordTrustOutcome, setTrustLevelLocal, unionThreads } from './governance.js';
@@ -85,6 +87,7 @@ let apiBase = window.CAMPUS_AGENT_API || 'http://127.0.0.1:8765';
 try { apiBase = storage?.getItem('sixu.api-base') || apiBase; } catch { /* Data can still be edited in memory. */ }
 
 let lifePanel = null; // 今日与六司（life-panel.js），在文件末尾接线
+let inkPanel = { open() {}, close() {}, knock() {}, isOpen: () => false }; // 研墨抽屉（ink-panel.js），同样在末尾接线
 let calendarResult = null;
 const drawnWeeks = new Map(); // 每周上一次算好的结果：重算、翻回来的一瞬间拿它垫着，画面不闪
 let calendarError = '';
@@ -332,6 +335,18 @@ function readLocalSice() {
   return { serverRevision: 0, inbox: [], subscriptions: [], report: null };
 }
 const cachedSice = readLocalSice();
+// 上次与云端一致时的样子（按账号与服务地址认）。有了它才分得清“这条我删了”和“这条对方还没有”。
+const CLOUD_BASE_KEY = 'sixu.cloud-base.v1';
+function readCloudBase() {
+  try {
+    const kept = JSON.parse(storage?.getItem(CLOUD_BASE_KEY) || 'null');
+    return kept && authSession?.user?.id && kept.user === authSession.user.id && kept.api === apiBase && Number.isInteger(kept.revision) && kept.snapshot ? kept : null;
+  } catch { return null; }
+}
+let cloudBase = readCloudBase();
+let cloudBaseUnsaved = false;
+let syncedBefore = !cloudBase && Boolean(authSession?.token) && cachedSice.serverRevision > 0; // 旧版本同步过，但没留下基线
+let cloudChoice = null; // 没有基线、两边又对不上：等用户说照哪边来，这期间不推也不并
 const siceState = {
   authBusy: false,
   reach: null,
@@ -342,7 +357,7 @@ const siceState = {
   pwPanelOpen: false,
   pwBusy: false,
   syncStatus: authSession ? '云端已连接' : '',
-  serverRevision: cachedSice.serverRevision,
+  serverRevision: cloudBase?.revision ?? 0,
   inbox: cachedSice.inbox,
   subscriptions: cachedSice.subscriptions,
   governanceGate: null,
@@ -357,7 +372,7 @@ function writeLocalSice() {
   if (!storage) return;
   try {
     storage.setItem(SICE_LOCAL_STORAGE_KEY, JSON.stringify({
-      serverRevision: siceState.serverRevision,
+      serverRevision: siceState.serverRevision || (syncedBefore ? cachedSice.serverRevision : 0),
       inbox: siceState.inbox.slice(0, 60),
       subscriptions: siceState.subscriptions,
       report: siceState.report,
@@ -388,7 +403,7 @@ function commitXieyi(next) {
 }
 
 // ---- 观澜 · 专注与学休（.99）: its own page, with the 案头伴读 entrance ------------------------
-const SCENE_ART = { day: './assets/study-desk-day.webp', dusk: './assets/study-desk-dusk.webp', night: './assets/study-desk-night.webp' };
+const SCENE_ART = { day: './assets/mate-write-day.webp', dusk: './assets/mate-write-day.webp', night: './assets/mate-write-night.webp' }; // 和伴读同一间书斋
 // Light to-dos (a 晨/午/晡/暮 slot, no real deadline): their deadline line is hidden from 时序卷, and with it any 金星
 // on the ridge and any 已过截止 叠墨. One set, used by the render and by the header badge.
 function lightDeadlineIds() {
@@ -416,15 +431,14 @@ function renderInkRhythmBar() {
   box.hidden = false;
   box.innerHTML = `<em class="ink-rhythm-tag">记住的作息</em><div class="ink-rhythm-items">${parts.join('')}</div>`;
 }
+var study; // 伴读（var：观澜首次渲染早于它建好）
 var lake; // 观澜的水面只有一块画布，页面重画时挪过去（var：首次渲染早于这一行）
 function renderFocusPage() {
   const view = $('focusView');
   if (!view) return;
   const nowMs = Date.now();
   const rhythm = currentRhythm(nowMs);
-  let pref = 'auto';
-  try { pref = companion.scenePref || 'auto'; } catch { /* 伴读尚未初始化：随天时 */ }
-  const scene = resolveScene(pref, nowMs);
+  const scene = resolveScene('auto', nowMs);
   const version = document.querySelector('meta[name="sixu-ui-version"]')?.content || '';
   // 此刻：按今天的日程给出时长与事项；下拉里先放建议的那件，再放今天手札里的事与三天内要截止的事
   const suggestion = suggestGapSession(calendarResult, nowMs, rhythm);
@@ -436,11 +450,9 @@ function renderFocusPage() {
   if (suggestion.taskId) push(snapshot.tasks.find(t => t.id === suggestion.taskId), '此刻排着');
   for (const t of snapshot.tasks) if (personalDay(t) === localDate(nowMs)) push(t, itemTier(t, 'task') === 'day' ? '今天的当日事' : '今日落笔');
   for (const t of snapshot.tasks) { const d = Date.parse(t.deadline_at || ''); if (Number.isFinite(d) && d > nowMs && d < nowMs + 3 * DAY) push(t, `截止 ${readable(t.deadline_at)}`); }
-  let selectedTask = '';
-  try { // 伴读状态在文件后段才声明：首次渲染时可能还没就绪
-    if (!companion.selectedTaskId && suggestion.taskId) companion.selectedTaskId = `task:${suggestion.taskId}`;
-    selectedTask = companion.selectedTaskId;
-  } catch { /* 伴读尚未初始化 */ }
+  const pickedId = study?.picked() || suggestion.taskId;
+  if (pickedId) push(snapshot.tasks.find(t => t.id === pickedId));
+  const selectedTask = pickedId ? `task:${pickedId}` : '';
   view.innerHTML = guanlanMarkup({ state: xieyiState, now: nowMs, weekStart: weekStart(nowMs), scene, sceneSrc: `${SCENE_ART[scene] || SCENE_ART.day}?v=${version}`, snapshot,
     suggestion, dayItems, taskChoices: choices.slice(0, 10), selectedTask, rhythm });
   const water = view.querySelector('.gw-water');
@@ -475,6 +487,7 @@ async function save() {
     $('saveState').title = saved.error;
     return false;
   }
+  storeCloudBase();
   scheduleCloudSync();
   if (!persistRequestedOnce && (snapshot.tasks.length + snapshot.events.length + snapshot.routines.length > 0)) {
     persistRequestedOnce = true;
@@ -511,6 +524,7 @@ function commit(next, { render = 'all', unlock = false, origin = 'created' } = {
   if (unlock) {
     workspaceSync.reset(); discardCalendar();
     storageLocked = false; externalConflict = false; $('storageConflict').hidden = true;
+    cloudBaseUnsaved = Boolean(cloudBase); // 另一个标签页可能换过基线，和这份清单配不上：存好清单后重写
     try { snapshotStore.adoptRaw(storage?.getItem(TIME_STORAGE_KEY) ?? null); } catch { snapshotStore.invalidate(); }
   }
   calendarResult = null;
@@ -610,17 +624,19 @@ const workspaceSync = createWorkspaceSync({
   timers: window, request,
   session: () => ({ token: authSession?.token, base: apiBase }),
   payload: () => ({
-    base_revision: siceState.serverRevision, snapshot, xieyi: xieyiState,
-    focus: focusSettings, calibration: readCalibration(storage), memory: readMemory(storage),
+    base_revision: siceState.serverRevision, ...localWorkspace(),
   }),
-  merge(server, silent) {
-    siceState.serverRevision = server.revision;
-    const added = absorbServerWorkspace(server);
-    if (added && !silent) tell(`另一台设备上有 ${added} 条新内容，已合并进来。`);
+  clean: () => Boolean(cloudBase) && sameWorkspace(cloudBase, localWorkspace()),
+  held: () => Boolean(cloudChoice),
+  settled(silent) {
+    siceState.syncStatus = '云端已同步';
+    renderSicePage();
+    if (!silent) tell('已和云端一致。');
   },
-  saved(res, silent) {
+  merge(server) { absorbServerWorkspace(server); },
+  saved(res, silent, sent) {
     if (Number(res.revision) < siceState.serverRevision) return;
-    siceState.serverRevision = Number(res.revision) || siceState.serverRevision;
+    keepCloudBase({ ...sent, revision: Number(res.revision) || siceState.serverRevision });
     if (res.feedback) siceState.feedback = res.feedback;
     siceState.syncStatus = '云端已同步';
     writeLocalSice();
@@ -640,12 +656,42 @@ const workspaceSync = createWorkspaceSync({
     if (!silent) tell(siceState.syncStatus, 'error');
   },
 });
-function syncWorkspaceToCloud(options) { return workspaceSync.sync(options); }
+function syncWorkspaceToCloud(options) {
+  if (cloudChoice && !options?.silent) { showCloudChoice(); tell('先在页面上方选一下照哪边来，选完就同步。', 'warning'); }
+  return workspaceSync.sync(options);
+}
+function localWorkspace() {
+  return { snapshot, xieyi: xieyiState, focus: focusSettings, calibration: readCalibration(storage), memory: readMemory(storage) };
+}
+function keepCloudBase(workspace) {
+  const { revision, snapshot: list, xieyi, focus, calibration, memory } = workspace;
+  cloudBase = { user: authSession?.user?.id, api: apiBase, revision: Number(revision) || 0, snapshot: list, xieyi, focus, calibration, memory };
+  siceState.serverRevision = cloudBase.revision;
+  syncedBefore = false;
+  cloudBaseUnsaved = true;
+  storeCloudBase();
+}
+/**
+ * 基线只在清单与心愿都确实存进浏览器之后才写。旧基线配新清单没有关系（多对照一次而已）；反过来，清单还是旧的、
+ * 基线却新了，下次打开就会把“没存下的”当成“用户删的”。所以没存好就先不写，等下一次保存成功再写。
+ */
+function storeCloudBase() {
+  if (!cloudBaseUnsaved || !cloudBase || externalConflict || storageLocked) return;
+  try {
+    if (storage.getItem(TIME_STORAGE_KEY) === null) { void save(); return; } // 只用过拾遗、清单从没存过：先存下，存好会再回到这里
+    if (storage.getItem(TIME_STORAGE_KEY) !== serializeTimeSnapshot(snapshot) || storage.getItem(XIEYI_STORAGE_KEY) !== JSON.stringify(normalizeXieyiState(xieyiState))) return;
+    storage.setItem(CLOUD_BASE_KEY, JSON.stringify(cloudBase));
+    cloudBaseUnsaved = false;
+  } catch { /* 存不下：留着旧的那份，照样配得上 */ }
+}
 function changeSession(next) {
   workspaceSync.reset();
   authSession = next;
   writeAuth(storage, next);
-  siceState.serverRevision = 0;
+  cloudBase = readCloudBase(); // 同一个账号重新登录，接着用上次的基线
+  siceState.serverRevision = cloudBase?.revision ?? 0;
+  syncedBefore = false;
+  cloudChoice = null; showCloudChoice();
   discardCalendar();
   scheduleCalendar();
   renderAcademic();
@@ -960,8 +1006,6 @@ function renderBadges() {
   const count = undefinedCount();
   const itemsCountEl = $('itemsCount');
   if (itemsCountEl) itemsCountEl.textContent = count ? String(count) : '';
-  const pillCountEl = $('itemsPillCount');
-  if (pillCountEl) pillCountEl.textContent = count ? ` · ${count}待书` : '';
   const summaryNote = $('itemsSummaryNote');
   if (summaryNote) {
     // 与笔墨两卷同一口径：落笔 = 定了时间的（约定、突发、截止之事、填了用时的个人任务）；点墨 = 没填用时的个人待办 + 未成的目标。
@@ -1226,13 +1270,17 @@ function importSummary(imported) {
   return `${importResult(imported)}
     ${warnings ? `<ul>${warnings}</ul>` : ''}<p class="inline-links"><a href="#/items">去笔墨补充</a><a href="#/calendar">看日历</a></p>`;
 }
-function showTurn(text, html) {
+// 抽屉里还压着没发出去的字，这时从别处送来一句：先发那一句，压着的字发完再放回来。
+let heldDraft = '';
+function showTurn(text, html, { quiet = false } = {}) {
+  if (!quiet) inkPanel.knock();
   archiveTurn();
   pushUserTurn(text);
   $('importSummary').dataset.turn = '1';
   $('importSummary').innerHTML = html;
   $('importSummary').hidden = false;
-  $('noticeText').value = '';
+  $('noticeText').value = heldDraft;
+  heldDraft = '';
   $('noticeText').style.height = '';
   $('noticeDate').value = '';
   clearOcrPreview();
@@ -1308,12 +1356,42 @@ $('importSummary').addEventListener('click', event => {
   }
 });
 let lifeTurn = null;
-const lifeTurnMarkup = caught => `<div class="life-turn"><p>记下了 ${caught.entries.length} 条日常。</p><ul>${caught.entries.map(entry => `<li>${escapeHTML(entryText(entry))}</li>`).join('')}</ul><p class="inline-links"><button type="button" class="text-button" data-life-undo>撤回</button><a href="#/today">看今日</a><a href="#/council">看六司</a></p></div>`;
+const lifeTurnMarkup = caught => `<div class="life-turn" data-life-turn="${caught.turn}"><p>记下了 ${caught.entries.length} 条日常。</p><ul>${caught.entries.map(entry => `<li>${escapeHTML(entryText(entry))}</li>`).join('')}</ul><p class="inline-links"><button type="button" class="text-button" data-life-undo>撤回</button><a href="#/today">看今日</a><a href="#/council">看六司</a></p></div>`;
 $('importSummary').addEventListener('click', event => {
   if (!event.target.closest('[data-life-undo]') || !lifeTurn) return;
   lifeTurn.undo(); lifeTurn = null;
-  event.target.closest('.life-turn').innerHTML = '<p>已经撤回，没有留下记录。</p>';
 });
+/** 一句话里已经发生的部分记进六司。soft：「有点累」既是一条精神记录，也是要重排的信号，记下之后还得接着重排。 */
+function catchLife(text) {
+  const caught = lifePanel.capture(text);
+  const undo = caught.undo;
+  caught.undo = () => {
+    if (caught.gone) return;
+    caught.gone = true; // 今日和研墨两处都写着这一条，撤一处，两处都算撤了
+    undo();
+    for (const node of document.querySelectorAll(`[data-life-turn="${caught.turn}"]`)) node.innerHTML = '<p>已经撤回，没有留下记录。</p>';
+  };
+  const soft = Boolean(caught.entries.length && caught.entries.every(entry => ['energy', 'mood'].includes(entry.kind)) && parseStateSentence(text, Date.now()));
+  return { caught, soft };
+}
+let lifeSeen = '';
+/** 别的页面把一句话交给研墨：唤出抽屉、放进砚池；send 时直接发出去。 */
+function openInk(text, send = true) {
+  inkPanel.open();
+  const box = $('noticeText');
+  if (!send || $('parseNotice').disabled) { if (box.value.trim() !== text) appendNotice(text); return; }
+  if (box.value.trim() && box.value.trim() !== text) heldDraft = box.value;
+  box.value = text;
+  $('noticeForm').requestSubmit?.();
+}
+/** 今日的落笔框。纯日常就地记下、不打扰；要安排的、要问的，才把研墨请出来接着说。两处是同一段对话。 */
+function sayFromToday(text) {
+  const { caught, soft } = catchLife(text);
+  if (caught.entries.length) { lifeTurn = caught; const draft = $('noticeText').value; showTurn(text, lifeTurnMarkup(caught), { quiet: true }); $('noticeText').value = draft; }
+  const rest = soft ? text : caught.entries.length ? caught.rest : text;
+  if (rest) { if (soft) lifeSeen = text; openInk(rest); }
+  return caught;
+}
 $('noticeForm').addEventListener('submit', async event => {
   event.preventDefault();
   if ($('parseNotice').disabled) return;
@@ -1335,10 +1413,10 @@ $('noticeForm').addEventListener('submit', async event => {
   try {
     const inputSnapshot = snapshot;
     // 日常流水（花销、睡眠、运动、心情、来往……）先由六司接住；剩下的半句照旧往下走。模型对话模式不拦。
-    if (mode !== 'chat' && lifePanel) {
-      const caught = lifePanel.capture(text);
-      // 「有点累」既是一条精神记录，也是要重排的信号：记下之后继续走原来的重排
-      const soft = caught.entries.length && caught.entries.every(entry => ['energy', 'mood'].includes(entry.kind)) && parseStateSentence(text, Date.now());
+    const seen = lifeSeen === text; // 今日的落笔框已经记过这一句，这里只接着排
+    lifeSeen = '';
+    if (mode !== 'chat' && lifePanel && !seen) {
+      const { caught, soft } = catchLife(text);
       if (caught.entries.length && !soft) {
         lifeTurn = caught;
         showTurn(text, lifeTurnMarkup(caught));
@@ -1682,15 +1760,15 @@ $('newThread')?.addEventListener('click', () => {
   chatHistory.splice(0); lastTaskId = null; pendingDiff = null;
   clearOcrPreview();
   setRail(false);
-  window.scrollTo({ top: 0, behavior: scrollBehavior() });
+  $('inkScroll').scrollTop = 0;
   $('noticeText').focus({ preventScroll: true });
-  tell('已开始新对话。清单不变，之前导入的通知仍在左边。');
+  tell('已开始新对话。清单不变，导入过的通知仍在「记录与工具」里。');
 });
 function setRail(open) {
-  $('noticeSection').closest('.page-import')?.classList.toggle('is-rail-open', open);
+  $('inkPanel').classList.toggle('is-rail-open', open);
   $('railOpen')?.setAttribute('aria-expanded', String(open));
 }
-$('railOpen')?.addEventListener('click', () => setRail(true));
+$('railOpen')?.addEventListener('click', () => setRail($('railOpen').getAttribute('aria-expanded') !== 'true'));
 $('railClose')?.addEventListener('click', () => setRail(false));
 
 const growNotice = () => { const box = $('noticeText'); box.style.height = 'auto'; box.style.height = `${Math.min(box.scrollHeight + 2, window.innerHeight * 0.45)}px`; };
@@ -2511,7 +2589,7 @@ createCalendarDrag({
 });
 
 onBoards('click', event => {
-  if (event.target.closest('[data-open-companion]')) { openCompanionModal(); return; }
+  if (event.target.closest('[data-open-companion]')) { study.show(); return; }
   const modeBtn = event.target.closest('[data-cal-mode]');
   if (modeBtn) { setCalView(modeBtn.dataset.calMode); return; }
   if (event.target.closest('[data-cal-desk]')) {
@@ -2729,7 +2807,6 @@ function handleXieyiLogSubmit(logForm) {
     } else {
       tell(`已记入${kind === 'study' ? '砚耕' : '闲暇'} ${minutes} 分钟。`);
     }
-    if ($('companionStage') && !$('companionStage').hidden) renderCompanion();
   } catch (error) { tell(error.message, 'warning'); }
 }
 
@@ -3940,6 +4017,7 @@ $('apiForm').addEventListener('submit', async event => {
     const nextBase = normalizeApiBase($('apiBase').value.trim());
     if (nextBase !== apiBase) { workspaceSync.reset(); discardCalendar(); }
     apiBase = nextBase;
+    cloudBase = readCloudBase(); siceState.serverRevision = cloudBase?.revision ?? 0; cloudChoice = null; showCloudChoice(); // 换了服务，基线各归各的
     serviceClient.resetHealth();
     try { storage?.setItem('sixu.api-base', apiBase); } catch { /* Current session can still connect. */ }
     renderAcademic();
@@ -4023,6 +4101,8 @@ $('reloadLatest').addEventListener('click', () => {
   if (!window.confirm('载入另一个标签页保存的清单？当前未保存修改将被替换，请先导出需要保留的内容。')) return;
   workspaceSync.reset(); discardCalendar();
   snapshot = latest.snapshot;
+  xieyiState = readXieyi(storage);
+  cloudBase = readCloudBase(); siceState.serverRevision = cloudBase?.revision ?? 0;
   snapshotStore.adoptRaw(latest.raw);
   externalConflict = false; storageLocked = false;
   $('storageConflict').hidden = true;
@@ -4032,8 +4112,32 @@ $('reloadLatest').addEventListener('click', () => {
   notebook.tasksChanged({ completed: true });
 });
 window.addEventListener('storage', event => {
+  // 同一个浏览器的另一个窗口改了：这边没有没存的东西就直接跟上。写入顺序是心愿、清单、基线，照顺序收就始终配得上。
+  if (event.key === XIEYI_STORAGE_KEY && event.newValue && !externalConflict) {
+    const next = readXieyi(storage);
+    if (JSON.stringify(next) !== JSON.stringify(xieyiState)) { xieyiState = next; renderDianmo(); renderBoards(); renderFocusPage(); renderSicePage(); lifePanel?.render(); }
+    return;
+  }
+  if (event.key === CLOUD_BASE_KEY && event.newValue && !externalConflict) {
+    const next = readCloudBase();
+    if (next && next.revision >= siceState.serverRevision) { cloudBase = next; siceState.serverRevision = next.revision; if (cloudChoice) { cloudChoice = null; showCloudChoice(); } }
+    return;
+  }
   if (event.key !== TIME_STORAGE_KEY) return;
-  try { if (event.newValue === serializeTimeSnapshot(snapshot)) return; } catch { /* Oversized memory state must not overwrite stored data. */ }
+  let mine = null;
+  try { mine = serializeTimeSnapshot(snapshot); } catch { /* Oversized memory state must not overwrite stored data. */ }
+  if (mine !== null && event.newValue === mine) return;
+  if (mine !== null && event.newValue && event.oldValue === mine && !externalConflict && !storageLocked) {
+    try {
+      const next = parseTimeSnapshot(event.newValue);
+      snapshotStore.adoptRaw(event.newValue);
+      snapshot = next;
+      calendarResult = null;
+      renderAll(); scheduleCalendar();
+      notebook.tasksChanged({ completed: true });
+      return;
+    } catch { /* 读不懂就按冲突处理 */ }
+  }
   externalConflict = true;
   snapshotStore.invalidate();
   $('storageConflict').hidden = false;
@@ -4279,14 +4383,14 @@ function downloadCalendar() {
 window.setInterval(remindTick, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') remindTick(); });
 
-// ---- 外面送进来的通知：快捷指令（#/import?text=…）与系统分享（sw.js 暂存） ----
+// ---- 外面送进来的通知：快捷指令（#/import?text=…）、群里的司序链接与系统分享（sw.js 暂存）。路由把人留在手边这一页，话由这里接 ----
 $('shortcutUrl').textContent = `${location.origin}${location.pathname}#/import?text=`;
-function takeHashText() {
-  const [route, query] = location.hash.slice(2).split('?');
-  if (route !== 'import' || !query) return;
-  const params = new URLSearchParams(query);
+function answerCaller() {
+  const caller = window.SixuRouter?.takeInk?.();
+  if (!caller) return;
+  inkPanel.open();
+  const params = new URLSearchParams(caller.query || '');
   const text = params.get('text');
-  history.replaceState(null, '', `${location.pathname}${location.search}#/import`);
   if (text && text.trim()) {
     appendNotice(text.trim().slice(0, 100000));
     tell(params.get('from') === 'link' ? '已从司序链接收到一条通知，核对后点“导入”。' : '已收到快捷指令送来的通知，核对后点“导入”。');
@@ -4311,13 +4415,12 @@ async function takeShared() {
     else if (text) tell('已收到分享来的文字，核对后点“导入”。');
   } catch { tell('没能读取分享来的内容，请再分享一次或直接粘贴。', 'warning'); }
 }
-window.addEventListener('hashchange', takeHashText);
+document.addEventListener('sixu:ink', answerCaller);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
   navigator.serviceWorker.register('./sw.js').then(registration => { swRegistration = registration; }).catch(() => { /* reminders still use the toast */ });
 }
 
 renderAcademic(); renderAll();
-takeHashText();
 remindTick();
 checkBackup();
 refreshPersistLabel();
@@ -4328,218 +4431,48 @@ $('timetableText').value ||= '';
 $('periodText').value = DEFAULT_PERIODS;
 scheduleCalendar();
 
-// ---- 案头伴读 · 焚香专注台（.86）----------------------------------------
-const soundscape = createSoundscape(window);
-const companion = {
-  mode: 'study',
-  scenePref: 'auto',
-  durationMinutes: 45,
-  remainingSeconds: 45 * 60,
-  elapsedSeconds: 0,
-  running: false,
-  finished: false,
-  selectedTaskId: '',
-  customTitle: '',
-  suggestion: null,
-  audioLevels: { rain: 0, wind: 0, hearth: 0 },
-  chimeOn: true,
-  settlement: null,
-  ledgerOpen: false,
-  settingsOpen: false,
-  round: 1,
-};
-let companionTimer = null;
-
-function todayStudyLeisureStats() {
-  const todayYmd = localDate(Date.now());
-  let study = 0;
-  let leisure = 0;
-  for (const log of xieyiState.logs || []) {
-    if (log.date !== todayYmd) continue;
-    if (log.kind === 'study') study += log.minutes;
-    else leisure += log.minutes;
+// ---- 伴读（v4.2）：画面、计时、声音都在 study-mate.js，这里只交代它要碰的家当 --------------------
+function studyTasks() {
+  const today = localDate(Date.now()); const active = (snapshot.tasks || []).filter(task => task.status === 'active' && !inMemo(task));
+  const own = active.filter(task => isPersonal(task) && personalDay(task) === today); const mine = new Set(own.map(task => task.id));
+  const due = active.filter(task => !mine.has(task.id) && Number.isFinite(Date.parse(task.deadline_at || ''))).sort((a, b) => Date.parse(a.deadline_at) - Date.parse(b.deadline_at)).slice(0, 8);
+  const length = task => (task.estimate_minutes ? `${task.estimate_minutes} 分` : '');
+  return [
+    { name: '今天', tasks: own.map(task => ({ id: task.id, title: task.title, note: length(task) })) },
+    { name: '有截止的', tasks: due.map(task => ({ id: task.id, title: task.title, note: Date.parse(task.deadline_at) < Date.now() ? '已过截止' : `${readable(task.deadline_at)} 截止` })) },
+    { name: '拾遗', tasks: (snapshot.tasks || []).filter(task => task.status === 'active' && inMemo(task)).slice(0, 6).map(task => ({ id: task.id, title: task.title, note: length(task) })) },
+  ];
+}
+/** 一坐收了：记进学休账；关联着事项的，顺手把「估多久」也校准一次。 */
+function logStudy({ kind, title, minutes, taskId }) {
+  const linked = taskId ? snapshot.tasks.find(task => task.id === taskId) : null;
+  const next = addTimeLog(xieyiState, { kind, title, minutes, date: localDate(Date.now()), taskId: linked?.id || null, source: 'focus' });
+  if (kind === 'study' && linked) {
+    estimateMemory = recordActual(estimateMemory, linked.title, minutes); writeMemory(storage, estimateMemory);
+    if (linked.estimate_minutes) writeCalibration(storage, recordCalibration(readCalibration(storage), linked.title, linked.estimate_minutes, minutes));
   }
-  return { study, leisure };
+  commitXieyi(next);
+  if (kind === 'study') notebookSource = { logId: next.logs.at(-1).id, taskId: linked?.id || null }; // 账已结清；写不写笔记都不影响它
 }
-
-function stopCompanionTick() {
-  if (companionTimer) { window.clearInterval(companionTimer); companionTimer = null; }
-  companion.running = false;
-}
-
-function renderCompanion() {
-  const stage = $('companionStage');
-  if (!stage || stage.hidden) return;
-  const active = (snapshot.tasks || []).filter(t => t.status === 'active');
-  const luobiTasks = active.filter(t => !inMemo(t) && (!isPersonal(t) || t.estimate_minutes !== null));
-  const dianmoTasks = active
-    .filter(t => !inMemo(t) && isPersonal(t) && t.estimate_minutes === null)
-    .sort((a, b) => personalDay(a).localeCompare(personalDay(b)));
-  const memoTasks = active.filter(t => inMemo(t));
-  stage.innerHTML = companionMarkup({
-    mode: companion.mode,
-    scenePref: companion.scenePref,
-    resolvedScene: resolveScene(companion.scenePref, Date.now()),
-    mix: sceneMix(companion.scenePref, Date.now()),
-    round: companion.round,
-    settingsOpen: companion.settingsOpen,
-    durationMinutes: companion.durationMinutes,
-    remainingSeconds: companion.remainingSeconds,
-    running: companion.running,
-    finished: companion.finished,
-    elapsedSeconds: companion.elapsedSeconds,
-    selectedTaskId: companion.selectedTaskId,
-    customTitle: companion.customTitle,
-    suggestion: companion.suggestion,
-    activeTasks: luobiTasks,
-    dianmoTasks,
-    memoTasks,
-    todayNotes: [],
-    todayStats: todayStudyLeisureStats(),
-    audioLevels: companion.audioLevels,
-    chimeOn: companion.chimeOn,
-    soundSupported: soundscape.isSupported(),
-    settlement: companion.settlement,
-    ledgerOpen: companion.ledgerOpen,
-    ledgerHtml: companion.ledgerOpen ? ledgerMarkup({ state: xieyiState, result: calendarResult, start: shownWeek(), now: Date.now(), snapshot, compact: true }) : '',
-  });
-  mountLiveScene(stage);
-  syncCompanionFsLabel();
-}
-// 案头活景 (companion.js createLiveScene): one canvas (and video, if provided) that survives every
-// re-render of the card, so the smoke and mist never restart when a button is pressed.
-let liveScene = null;
-function mountLiveScene(stage) {
-  const slot = stage.querySelector('[data-cmp-live]');
-  if (!slot) return;
-  liveScene ||= createLiveScene(window);
-  if (!liveScene) return;
-  slot.replaceWith(liveScene.element);
-  liveScene.setScene(resolveScene(companion.scenePref, Date.now()), sceneMix(companion.scenePref, Date.now()));
-  liveScene.start();
-}
-function syncCompanionFsLabel() {
-  const btn = $('companionStage')?.querySelector('[data-cmp-fullscreen]');
-  if (btn) btn.textContent = document.fullscreenElement ? '退出全屏' : '全屏';
-}
-
-function resolveCompanionTitleAndTask() {
-  let linkedTask = null;
-  let linkedNote = null;
-  if (companion.selectedTaskId.startsWith('task:')) {
-    linkedTask = snapshot.tasks.find(t => t.id === companion.selectedTaskId.slice(5)) || null;
-  } else if (companion.selectedTaskId.startsWith('note:')) {
-    const nid = companion.selectedTaskId.slice(5);
-    linkedTask = snapshot.tasks.find(t => t.id === nid) || null;
-    if (!linkedTask) linkedNote = xieyiState.notes.find(n => n.id === nid) || null;
-  }
-  const title = companion.customTitle.trim() || linkedTask?.title || linkedNote?.title || (companion.mode === 'study' ? '案头砚耕' : '听雨休歇');
-  return { title, linkedTask };
-}
-
-function completeCompanionSession({ early = false } = {}) {
-  stopCompanionTick();
-  if (companion.finished) return;
-  if (early && companion.elapsedSeconds < 60) {
-    tell('满 1 分钟才计入账卷，再专注一会儿吧。', 'warning');
-    return;
-  }
-  const loggedMinutes = early ? Math.floor(companion.elapsedSeconds / 60) : companion.durationMinutes;
-  const { title, linkedTask } = resolveCompanionTitleAndTask();
-  const date = localDate(Date.now());
-  let nextXieyi = addTimeLog(xieyiState, {
-    kind: companion.mode,
-    title,
-    minutes: loggedMinutes,
-    date,
-    taskId: linkedTask?.id || null,
-    source: 'focus',
-  });
-  let calibrationNote = '';
-  if (companion.mode === 'study' && linkedTask) {
-    estimateMemory = recordActual(estimateMemory, linkedTask.title, loggedMinutes);
-    writeMemory(storage, estimateMemory);
-    if (linkedTask.estimate_minutes) {
-      writeCalibration(storage, recordCalibration(readCalibration(storage), linkedTask.title, linkedTask.estimate_minutes, loggedMinutes));
-      calibrationNote = '，并同步校准耗时记忆';
-    }
-  }
-  commitXieyi(nextXieyi);
-  notebookSource = { logId: nextXieyi.logs.at(-1).id, taskId: linkedTask?.id || null }; // 账已结清；写不写笔记都不影响它
-
-  companion.elapsedSeconds = 0;
-  companion.remainingSeconds = companion.durationMinutes * 60;
-  companion.finished = true;
-  if (companion.mode === 'study') companion.round += 1;
-  companion.settlement = {
-    mode: companion.mode,
-    minutes: loggedMinutes,
-    canNote: companion.mode === 'study',
-    summary: `已将「${title}」${loggedMinutes} 分钟记入${companion.mode === 'study' ? '砚耕' : '闲暇'}账卷${calibrationNote}。`,
-  };
-  if (companion.chimeOn) soundscape.playChime();
-  renderCompanion();
-}
-
-function startCompanionTick() {
-  stopCompanionTick();
-  companion.running = true;
-  companion.settingsOpen = false;
-  companion.finished = false;
-  companion.settlement = null;
-  companionTimer = window.setInterval(() => {
-    companion.elapsedSeconds += 1;
-    companion.remainingSeconds = Math.max(0, companion.remainingSeconds - 1);
-    const totalSec = Math.max(60, companion.durationMinutes * 60);
-    const progress = Math.max(0, Math.min(1, 1 - companion.remainingSeconds / totalSec));
-    const clockEl = $('cmpClock');
-    const fillEl = $('cmpIncenseFill');
-    const whisperEl = $('cmpWhisper');
-    const finishBtn = $('companionStage')?.querySelector('[data-cmp-finish]');
-    if (clockEl) clockEl.textContent = formatClock(companion.remainingSeconds);
-    if (fillEl) fillEl.style.width = `${Math.max(0, Math.min(100, (1 - progress) * 100)).toFixed(2)}%`;
-    if (whisperEl) whisperEl.textContent = companionWhisper({ mode: companion.mode, progress, running: true, finished: false });
-    if (finishBtn) finishBtn.disabled = companion.elapsedSeconds < 60;
-    if (companion.elapsedSeconds % 30 === 0) {
-      const card = $('companionStage')?.querySelector('.cmp-card');
-      const mixNow = sceneMix(companion.scenePref, Date.now());
-      card?.style.setProperty('--night', mixNow.night);
-      card?.style.setProperty('--dusk', mixNow.dusk);
-    }
-    if (companion.remainingSeconds <= 0) completeCompanionSession({ early: false });
-  }, 1000);
-  renderCompanion();
-}
-
-function openCompanionModal() {
-  const stage = $('companionStage');
-  if (!stage) return;
-  companion.suggestion = suggestGapSession(calendarResult, Date.now(), currentRhythm());
-  if (!companion.running && companion.elapsedSeconds === 0 && !companion.finished && !companion.presetChosen) {
-    companion.durationMinutes = companion.suggestion.minutes || 45;
-    companion.remainingSeconds = companion.durationMinutes * 60;
-    if (companion.suggestion.taskId && !companion.selectedTaskId) {
-      companion.selectedTaskId = `task:${companion.suggestion.taskId}`;
-    }
-  }
-  companion.presetChosen = false;
-  stage.hidden = false;
-  renderCompanion();
-  stage.querySelector('[data-cmp-toggle]')?.focus();
-}
-
-function closeCompanionModal() {
-  stopCompanionTick();
-  soundscape.stopAll();
-  companion.audioLevels = { rain: 0, wind: 0, hearth: 0 };
-  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-  liveScene?.stop();
-  const stage = $('companionStage');
-  if (stage) { stage.hidden = true; stage.innerHTML = ''; }
-}
+study = createStudyMate({
+  stage: $('companionStage'),
+  host: {
+    storage, tell, tasks: studyTasks, log: logStudy,
+    logs: () => xieyiState.logs || [], today: () => localDate(Date.now()),
+    finishTask: id => commit(updateTask(snapshot, id, { status: 'completed' })),
+    jot: title => commitXieyi(addWish(xieyiState, { title })),
+    suggestion: () => suggestGapSession(calendarResult, Date.now(), currentRhythm()),
+    next() {
+      const now = Date.now(); const item = calendarResult ? calendarItems(calendarResult).filter(entry => ['routine', 'temporary', 'appointment'].includes(entry.type) && entry.start > now && localDate(entry.start) === localDate(now)).sort((a, b) => a.start - b.start)[0] : null;
+      return item ? { title: item.title, clock: new Date(item.start + OFFSET).toISOString().slice(11, 16) } : null;
+    },
+    note() { const source = notebookSource; openNotebook(); if (source) void notebook.fromFocus(source); },
+    notify(title, body) { try { if (window.Notification?.permission === 'granted') new window.Notification(title, { body, tag: 'sixu-study' }); } catch { /* 发不出就只响一声磬 */ } },
+  },
+});
 
 $('focusView')?.addEventListener('change', event => {
-  if (event.target.matches?.('[data-gl-task]')) companion.selectedTaskId = event.target.value;
+  if (event.target.matches?.('[data-gl-task]')) study.pick(event.target.value.replace(/^task:/, ''));
 });
 $('focusView')?.addEventListener('click', event => {
   const adoptRhythmBtn = event.target.closest('[data-gl-adopt-rhythm]');
@@ -4557,15 +4490,7 @@ $('focusView')?.addEventListener('click', event => {
   }
   const open = event.target.closest('[data-open-companion]');
   if (open) {
-    const minutes = Number(open.dataset.openCompanion);
-    if (minutes && !companion.running && (companion.elapsedSeconds === 0 || companion.finished)) {
-      companion.finished = false;
-      companion.elapsedSeconds = 0;
-      companion.durationMinutes = minutes;
-      companion.remainingSeconds = minutes * 60;
-      companion.presetChosen = true;
-    }
-    openCompanionModal();
+    study.show({ minutes: Number(open.dataset.openCompanion) || 0 });
     return;
   }
   const presetBtn = event.target.closest('[data-xy-log-preset]');
@@ -4873,15 +4798,94 @@ async function saveReach(patch, busy, okText) {
   }
 }
 
-// 把云端版本并进本机（并集、本机优先），返回补进来的条目数；补进来的会照常写盘、重绘。
-function absorbServerWorkspace(server) {
-  if (!server || typeof server !== 'object') return 0;
-  const merged = mergeWorkspaces({ snapshot, xieyi: xieyiState }, server);
-  if (!merged.added) return 0;
-  if (merged.xieyi) commitXieyi(merged.xieyi); // 先带上另一台设备记下的创建时间，再并入它的事项
-  if (merged.snapshot) commit(merged.snapshot, { origin: 'seen' });
-  return merged.added;
+/** 换上一份工作区：只动真的变了的几节，照常写盘、重绘。 */
+function adoptWorkspace(next) {
+  const mine = localWorkspace();
+  const moved = part => next[part] && !sameWorkspace({ [part]: next[part] }, { [part]: mine[part] });
+  if (moved('memory')) writeMemory(storage, next.memory);
+  if (moved('calibration')) writeCalibration(storage, next.calibration);
+  if (moved('focus')) saveFocus(normalizeFocus(next.focus));
+  if (moved('xieyi')) commitXieyi(next.xieyi); // 先带上另一台设备记下的创建时间，再并入它的事项
+  if (moved('snapshot')) commit(next.snapshot, { origin: 'seen' });
 }
+const readsBack = list => { try { parseTimeSnapshot(serializeTimeSnapshot(list)); return true; } catch { return false; } };
+const hasContent = value => (Array.isArray(value) ? value.length > 0 : Boolean(value) && Object.keys(value).length > 0);
+/** 整份照云端来；云端没存过的那几节留着本机的。 */
+const takeCloud = (mine, server) => Object.fromEntries(Object.keys(mine).map(part => [part, hasContent(server[part]) ? server[part] : mine[part]]));
+const titles = (items, most = 12) => items.slice(0, most).map(item => `「${item.title || '未命名'}」`).join('') + (items.length > most ? `等 ${items.length} 条` : '');
+
+/** 云端有更新：并进本机。推送、打开页面、回到页面，走的都是这里。 */
+function absorbServerWorkspace(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.snapshot) return;
+  const server = { ...raw, xieyi: raw.xieyi && Object.keys(raw.xieyi).length ? normalizeXieyiState(raw.xieyi) : null };
+  const local = localWorkspace();
+  if (isBlankWorkspace(snapshot, xieyiState)) {
+    // 清过浏览记录或换了设备：本机是一张白纸，云端整份取回。
+    adoptWorkspace(takeCloud(local, server));
+    keepCloudBase(server);
+    if (!isBlankWorkspace(server.snapshot, server.xieyi)) tell('已从云端取回你的清单、日历与专注记录。');
+    return;
+  }
+  let next;
+  if (cloudBase) {
+    next = mergeWithBase(cloudBase, local, server);
+    if (!readsBack(next.snapshot)) next = { ...next, snapshot: mergeWorkspaces(local, server).snapshot }; // 逐字段拼出的清单不成立，退回按条目取并集
+  } else if (syncedBefore) {
+    // 旧版本留下的数据：同步过，却说不清只在这里有的是没传上去，还是别处删掉的。不猜，问一次。
+    const diff = workspaceChanges(server, local);
+    if (diff.added.length || diff.changed.length) { cloudChoice = { server, diff }; showCloudChoice(); return; }
+    next = takeCloud(local, server);
+  } else next = { ...local, ...mergeWorkspaces(local, server) };
+  const { added, removed, changed } = workspaceChanges(local, next);
+  adoptWorkspace(next);
+  keepCloudBase(server);
+  const parts = [added.length && `新增 ${added.length} 条`, removed.length && `删去 ${removed.length} 条`, changed.length && `改了 ${changed.length} 条`].filter(Boolean);
+  if (parts.length) tell(`已跟上你在别处的改动：${parts.join('，')}。`);
+}
+
+function showCloudChoice() {
+  const box = $('cloudChoice');
+  if (!box) return;
+  box.hidden = !cloudChoice;
+  if (!cloudChoice) return;
+  const { added, changed } = cloudChoice.diff;
+  $('cloudChoiceText').textContent = [
+    '这台设备和云端的清单对不上，先选一次照哪边来，之后各处的增删改会自动跟上。',
+    added.length ? `只有这里还有：${titles(added)}。` : '',
+    changed.length ? `两边写得不一样：${titles(changed)}（选「两边都留着」时以这台为准）。` : '',
+  ].filter(Boolean).join('');
+}
+function settleCloudChoice(keepMine) {
+  if (!cloudChoice) return;
+  const { server } = cloudChoice;
+  const before = localWorkspace();
+  cloudChoice = null; showCloudChoice();
+  const keepBoth = () => { adoptWorkspace({ ...before, ...mergeWorkspaces(before, server) }); workspaceSync.schedule(); tell('两边的都留下了，云端也会补上。'); };
+  keepCloudBase(server);
+  if (keepMine) return keepBoth();
+  adoptWorkspace(takeCloud(before, server));
+  workspaceSync.schedule();
+  tell('已照云端的来。', '', { label: '还是都留着', run: keepBoth });
+}
+$('cloudChoiceCloud')?.addEventListener('click', () => settleCloudChoice(false));
+$('cloudChoiceMine')?.addEventListener('click', () => settleCloudChoice(true));
+
+// 回到页面就看一眼云端：手机、另一个浏览器、学校同步刚改过的，不用刷新就跟上。正在打字时先不动，写完再看。
+const PULL_GAP = 4000;
+let lastPull = 0;
+let pullTimer;
+const typing = () => { const at = document.activeElement; return Boolean(at?.matches?.('textarea, input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="range"])') ? at.value : at?.isContentEditable); };
+function pullCloud() {
+  if (!authSession?.token || document.visibilityState === 'hidden') return;
+  window.clearTimeout(pullTimer);
+  const wait = lastPull + PULL_GAP - Date.now();
+  if (wait > 0 || typing()) { pullTimer = window.setTimeout(pullCloud, Math.max(wait, 2000)); return; }
+  lastPull = Date.now();
+  void workspaceSync.pull();
+}
+window.addEventListener('focus', pullCloud);
+window.addEventListener('online', pullCloud);
+document.addEventListener('visibilitychange', pullCloud);
 
 async function refreshCloudAgentState() {
   if (!authSession?.token) return;
@@ -4917,21 +4921,10 @@ async function refreshCloudAgentState() {
   }
   if (wsRes.status === 'fulfilled' && wsRes.value && Number(wsRes.value.revision) >= siceState.serverRevision) {
     const ws = wsRes.value;
-    const prevRevision = siceState.serverRevision;
-    siceState.serverRevision = Number(ws.revision) || siceState.serverRevision;
-    if (isBlankWorkspace(snapshot, xieyiState) && ws.snapshot) {
-      // 清过浏览记录或换了设备：本机是一张白纸，云端整份取回。
-      commit(ws.snapshot, { origin: 'seen' });
-      if (ws.xieyi) commitXieyi(ws.xieyi);
-      if (ws.focus) saveFocus(ws.focus);
-      if (Array.isArray(ws.calibration)) writeCalibration(storage, ws.calibration);
-      if (ws.memory && typeof ws.memory === 'object') writeMemory(storage, ws.memory);
-      tell('已从云端取回你的清单、日历与专注记录。');
-    } else if (Number(ws.revision) > prevRevision && ws.snapshot) {
-      const added = absorbServerWorkspace(ws);
-      if (added) tell(`另一台设备上有 ${added} 条新内容，已合并进来。`);
-    }
-    siceState.syncStatus = '云端已连接';
+    lastPull = Date.now();
+    if (Number(ws.revision) > siceState.serverRevision || isBlankWorkspace(snapshot, xieyiState)) absorbServerWorkspace(ws);
+    siceState.syncStatus = cloudChoice ? '等你选照哪边来' : '云端已连接';
+    workspaceSync.schedule(); // 离线时改的、还没传上去的，补传
   }
   if (govRes?.status === 'fulfilled' && govRes.value) {
     if (govRes.value.governance) {
@@ -5505,7 +5498,7 @@ $('siceView')?.addEventListener('click', async event => {
         $('noticeText').value = catchText(item);
         $('noticeText').dispatchEvent(new ($('noticeText').ownerDocument.defaultView?.Event || Event)('input', { bubbles: true }));
       }
-      window.SixuRouter?.go('import');
+      inkPanel.open();
       tell('已收到研墨输入区，核对后点「导入」即可排期。');
       return;
     }
@@ -5656,173 +5649,6 @@ document.addEventListener('sixu:route', event => {
 });
 if (document.documentElement.dataset.current === 'agent') renderSicePage();
 if (authSession) refreshCloudAgentState();
-// 伴读画面随真实天色缓缓流转：打开期间每分钟刷新一次昼夜混合比例。
-window.setInterval(() => {
-  const card = $('companionStage') && !$('companionStage').hidden ? $('companionStage').querySelector('.cmp-card') : null;
-  if (!card) return;
-  const mixNow = sceneMix(companion.scenePref, Date.now());
-  card.style.setProperty('--night', mixNow.night);
-  card.style.setProperty('--dusk', mixNow.dusk);
-}, 60000);
-document.addEventListener('fullscreenchange', syncCompanionFsLabel);
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !document.fullscreenElement && $('companionStage') && !$('companionStage').hidden) closeCompanionModal();
-});
-$('companionStage')?.addEventListener('click', event => {
-  if (event.target === $('companionStage') || event.target.closest('[data-cmp-close]')) { closeCompanionModal(); return; }
-  if (event.target.closest('[data-cmp-note]')) {
-    const source = notebookSource;
-    closeCompanionModal();
-    openNotebook();
-    if (source) void notebook.fromFocus(source);
-    return;
-  }
-  if (event.target.closest('[data-cmp-fullscreen]')) {
-    const stage = $('companionStage');
-    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-    else stage?.requestFullscreen?.().catch(() => {});
-    return;
-  }
-  const modeBtn = event.target.closest('button[data-cmp-mode]');
-  if (modeBtn) {
-    stopCompanionTick();
-    companion.mode = modeBtn.dataset.cmpMode === 'leisure' ? 'leisure' : 'study';
-    companion.durationMinutes = companion.mode === 'leisure' ? 20 : (companion.suggestion?.minutes || 45);
-    companion.remainingSeconds = companion.durationMinutes * 60;
-    companion.elapsedSeconds = 0;
-    companion.finished = false;
-    companion.settlement = null;
-    renderCompanion();
-    return;
-  }
-  const sceneBtn = event.target.closest('[data-cmp-scene]');
-  if (sceneBtn) {
-    companion.scenePref = sceneBtn.dataset.cmpScene;
-    renderCompanion();
-    return;
-  }
-  const gapBtn = event.target.closest('[data-cmp-adopt-gap]');
-  if (gapBtn) {
-    stopCompanionTick();
-    companion.durationMinutes = Number(gapBtn.dataset.cmpAdoptGap) || 45;
-    companion.remainingSeconds = companion.durationMinutes * 60;
-    companion.elapsedSeconds = 0;
-    companion.finished = false;
-    companion.settlement = null;
-    renderCompanion();
-    return;
-  }
-  const minBtn = event.target.closest('[data-cmp-minutes]');
-  if (minBtn) {
-    stopCompanionTick();
-    companion.durationMinutes = Number(minBtn.dataset.cmpMinutes) || 45;
-    companion.remainingSeconds = companion.durationMinutes * 60;
-    companion.elapsedSeconds = 0;
-    companion.finished = false;
-    companion.settlement = null;
-    renderCompanion();
-    return;
-  }
-  if (event.target.closest('[data-cmp-toggle]')) {
-    if (companion.running) { stopCompanionTick(); renderCompanion(); }
-    else {
-      if (companion.finished) {
-        companion.remainingSeconds = companion.durationMinutes * 60;
-        companion.elapsedSeconds = 0;
-      }
-      startCompanionTick();
-    }
-    return;
-  }
-  if (event.target.closest('[data-cmp-finish]')) {
-    if (!companion.finished && companion.elapsedSeconds >= 60) completeCompanionSession({ early: true });
-    return;
-  }
-  if (event.target.closest('[data-cmp-reset]')) {
-    stopCompanionTick();
-    companion.remainingSeconds = companion.durationMinutes * 60;
-    companion.elapsedSeconds = 0;
-    companion.finished = false;
-    companion.settlement = null;
-    renderCompanion();
-    return;
-  }
-  const switchRest = event.target.closest('[data-cmp-switch-rest]');
-  if (switchRest) {
-    stopCompanionTick();
-    companion.mode = 'leisure';
-    companion.durationMinutes = Number(switchRest.dataset.cmpSwitchRest) || 10;
-    companion.remainingSeconds = companion.durationMinutes * 60;
-    companion.elapsedSeconds = 0;
-    companion.finished = false;
-    companion.settlement = null;
-    startCompanionTick();
-    return;
-  }
-  const switchStudy = event.target.closest('[data-cmp-switch-study]');
-  if (switchStudy) {
-    stopCompanionTick();
-    companion.mode = 'study';
-    companion.durationMinutes = companion.suggestion?.minutes || Number(switchStudy.dataset.cmpSwitchStudy) || 45;
-    companion.remainingSeconds = companion.durationMinutes * 60;
-    companion.elapsedSeconds = 0;
-    companion.finished = false;
-    companion.settlement = null;
-    renderCompanion();
-    return;
-  }
-  if (event.target.closest('[data-cmp-again]')) {
-    stopCompanionTick();
-    companion.remainingSeconds = companion.durationMinutes * 60;
-    companion.elapsedSeconds = 0;
-    companion.finished = false;
-    companion.settlement = null;
-    renderCompanion();
-    return;
-  }
-  if (event.target.closest('[data-cmp-settings]')) {
-    companion.settingsOpen = !companion.settingsOpen;
-    renderCompanion();
-    return;
-  }
-  if (event.target.closest('[data-cmp-ledger-toggle]')) {
-    companion.ledgerOpen = !companion.ledgerOpen;
-    renderCompanion();
-    return;
-  }
-  const presetBtn = event.target.closest('[data-xy-log-preset]');
-  if (presetBtn) {
-    const form = presetBtn.closest('[data-xy-log-form]');
-    const input = form?.querySelector('input[name="minutes"]');
-    if (input) input.value = presetBtn.dataset.xyLogPreset;
-    return;
-  }
-  const logDelBtn = event.target.closest('[data-xy-log-del]');
-  if (logDelBtn) {
-    commitXieyi(removeTimeLog(xieyiState, logDelBtn.dataset.xyLogDel));
-    renderCompanion();
-  }
-});
-$('companionStage')?.addEventListener('submit', event => {
-  const logForm = event.target.closest('[data-xy-log-form]');
-  if (!logForm) return;
-  event.preventDefault();
-  handleXieyiLogSubmit(logForm);
-});
-$('companionStage')?.addEventListener('input', event => {
-  if (event.target.id === 'cmpTitleInput') companion.customTitle = event.target.value;
-  const slider = event.target.closest('[data-cmp-sound]');
-  if (slider) {
-    const val = Number(slider.value) / 100;
-    companion.audioLevels[slider.dataset.cmpSound] = val;
-    soundscape.setChannel(slider.dataset.cmpSound, val);
-  }
-});
-$('companionStage')?.addEventListener('change', event => {
-  if (event.target.id === 'cmpTaskSelect') companion.selectedTaskId = event.target.value;
-  if (event.target.matches('[data-cmp-chime]')) companion.chimeOn = event.target.checked;
-});
-
 // ---- 今日与六司（v4）------------------------------------------------------------------------
 lifePanel = createLifePanel({
   storage, tell,
@@ -5839,6 +5665,9 @@ lifePanel = createLifePanel({
   wakeClock() { const start = snapshot.daily_window?.[(new Date(Date.now() + OFFSET).getUTCDay() + 6) % 7]?.start; return start ? Number(start.slice(0, 2)) + Number(start.slice(3)) / 60 - 0.5 : null; },
   useDefaultWindow() { commit(setDailyWindow(snapshot, DEFAULT_WINDOW)); tell('先按这个作息算空闲，随时可以在铺纸里改。'); },
   openDay: day => { showWeek(weekStart(Date.parse(`${day}T00:00:00+08:00`))); },
-  openFocus: () => openCompanionModal(),
-  openInk(text, send = true) { window.SixuRouter?.go('import'); $('noticeText').value = text; if (send) $('noticeForm').requestSubmit?.(); else $('noticeText').focus(); },
+  openFocus: () => study.show(),
+  openInk, say: sayFromToday,
 });
+// 今日的落笔框要先画出来，抽屉才认得出那个入口。
+inkPanel = createInkPanel({ onRail: setRail });
+answerCaller();
