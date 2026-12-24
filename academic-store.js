@@ -1,5 +1,6 @@
 /**
- * 学业数据的本机存储（第二阶段）。每个账号一个独立的键，未登录另有一个；不进清单快照、不随工作区同步、不进恢复码。
+ * 学业数据的本机存储（第二阶段）。每个账号一个独立的键，未登录另有一个；不进清单快照、不进恢复码。
+ * 登录后由 academic-sync.js 存进账号，走自己的通道，不和日程混在一起。
  * 每次改动都从存储里重读再写，两个标签页交替编辑不会互相覆盖整份。读不懂的内容原样留着，不当成空白覆盖掉。
  */
 import { designate, designated, groupsForAttempt, groupsForSubstitution, newId, normalizeAttempt, normalizePlan, normalizeSubstitution, planKey, sameAttempt, validCredits, validMinimum } from './academic-import.js';
@@ -16,7 +17,7 @@ export function academicScope(session) {
 export const emptyAcademic = () => ({ schema: 1, active: '', plans: [], attempts: [], substitutions: [], actions: [] });
 export const isEmptyAcademic = state => !state.plans.length && !state.attempts.length && !state.substitutions.length;
 
-function normalizeState(raw) {
+export function normalizeState(raw) {
   const plans = [];
   for (const entry of Array.isArray(raw.plans) ? raw.plans : []) {
     const plan = normalizePlan(entry?.plan);
@@ -31,7 +32,8 @@ function normalizeState(raw) {
     actions: (Array.isArray(raw.actions) ? raw.actions : []).filter(item => item && typeof item.task_id === 'string') };
 }
 
-export function createAcademicStore({ storage, scope }) {
+/** saved()：用户改动存好之后叫一声，同步那边据此去传。 */
+export function createAcademicStore({ storage, scope, saved = () => {} }) {
   const key = (owner = scope()) => `${ACADEMIC_KEY_PREFIX}${owner}`;
   function read(owner = scope()) {
     let raw = null;
@@ -52,6 +54,7 @@ export function createAcademicStore({ storage, scope }) {
     if (current.error) throw new Error(current.error);
     const next = normalizeState(change(current.state) || current.state);
     try { storage.setItem(key(owner), JSON.stringify({ ...next, owner })); } catch { throw new Error('浏览器没有存下这次改动，可能空间已满。原来的内容没有变。'); }
+    saved();
     return next;
   }
   function remove(owner = scope()) { storage?.removeItem(key(owner)); }

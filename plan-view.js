@@ -112,8 +112,9 @@ export function answerMarkup(plan, attempts, substitutions, query, entry = 0) {
 // ---- 页头与要用户定的事 --------------------------------------------------------------------------------------
 const picker = set => `<span class="pl-pick" role="group" aria-label="${esc(set.name)}修哪一组">${set.options.map(option => `<button type="button" data-pl-pick="${esc(option.id)}" aria-pressed="${option.id === set.picked}" title="${esc(option.label)}">${esc(option.short)}</button>`).join('')}</span>`;
 const listed = names => (names.length > 2 ? `${names[0]}到${names[names.length - 1]}` : names.join('和'));
-export function askMarkup(model, hushed) {
-  const lines = model.waiting.map(set => `<li><p><b>${esc(set.name)}是${'零一二三四五六七八九十'[set.options.length] || set.options.length}选一。</b>你修的是哪一组？选好以后，其余几组不算缺。</p>${picker(set)}</li>`);
+export function askMarkup(model, hushed, doubts = []) {
+  const lines = doubts.length ? [`<li><p><b>有 ${doubts.length} 处，两台设备记得不一样。</b>先照这台的：${doubts.map(item => `${esc(item.what)}这台是${esc(item.mine)}，另一台是${esc(item.theirs)}`).join('；')}。不对的话，点那一门改过来。</p><span class="pl-acts"><button type="button" class="primary-button" data-pl="doubts-seen">核对过了</button></span></li>`] : [];
+  lines.push(...model.waiting.map(set => `<li><p><b>${esc(set.name)}是${'零一二三四五六七八九十'[set.options.length] || set.options.length}选一。</b>你修的是哪一组？选好以后，其余几组不算缺。</p>${picker(set)}</li>`));
   if (model.overdue.length && !hushed.has('overdue')) {
     const names = [...new Set([...model.overdue].sort((a, b) => compareTerms(a.term, b.term)).map(course => termName(course.term, model.entry)))];
     lines.push(`<li><p><b>${esc(listed(names))}还有 ${model.overdue.length} 门没记录。</b>都过了就一次点红；有没过的，先单独点出来。</p><span class="pl-acts"><button type="button" class="primary-button" data-pl="all-passed">都过了，点红</button><button type="button" class="text-button" data-pl-hush="overdue">先不点</button></span></li>`);

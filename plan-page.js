@@ -6,7 +6,7 @@ import { GROUP_STATES } from './academic-progress.js';
 import { openingTerm, planModel, termName } from './plan-core.js';
 import { SAID, answerMarkup, askMarkup, flowerCard, groupMarkup, headMarkup, hitsMarkup, legend, tabsMarkup, termMarkup, treeMarkup, treeShape } from './plan-view.js';
 
-export function createPlanPage({ root, panel, tell, paint, classes = () => [], now = () => Date.now() }) {
+export function createPlanPage({ root, panel, tell, paint, doubts = () => [], settled = () => {}, classes = () => [], now = () => Date.now() }) {
   const ui = { view: 'term', term: null, openGroup: '', filter: '', query: '', openElective: {}, hushed: new Set(), card: '', fresh: null, sure: false };
   let model = null; let data = null; let stand = new Map(); let held = {}; let opening = 0; let plan = null; let owner = null;
   const part = name => root()?.querySelector(`.pl-${name}`);
@@ -62,7 +62,7 @@ export function createPlanPage({ root, panel, tell, paint, classes = () => [], n
     const turned = model && stand.size ? model.list.filter(course => (stand.get(course.id) || 'none') !== course.status).map(course => course.id) : [];
     ui.fresh = turned.length && turned.length < 60 ? new Set(turned) : null;
     host.classList.toggle('is-bare', !model); host.classList.toggle('is-bulk', turned.length > 2);
-    drawHead(); drawTree(); put('ask-host', model ? askMarkup(model, ui.hushed) : ''); put('tab-host', model ? tabsMarkup(ui.view, { marked: model.list.filter(course => course.status !== 'none' && course.inPlan !== false).length, sure: ui.sure }) : ''); drawBody();
+    drawHead(); drawTree(); put('ask-host', model ? askMarkup(model, ui.hushed, doubts()) : ''); put('tab-host', model ? tabsMarkup(ui.view, { marked: model.list.filter(course => course.status !== 'none' && course.inPlan !== false).length, sure: ui.sure }) : ''); drawBody();
     if (turned.length) shed(turned.filter(id => model.list.find(course => course.id === id)?.status === 'passed'));
     stand = new Map((model?.list || []).map(course => [course.id, course.status])); ui.fresh = null; hideCard();
   }
@@ -101,6 +101,7 @@ export function createPlanPage({ root, panel, tell, paint, classes = () => [], n
     const undo = panel.reset(marked.map(course => course.id)); if (undo) tell(text(marked.length), '', { label: '撤销', run: undo });
   }
   const chores = {
+    'doubts-seen': () => settled(),
     reset: ({ id }) => wipe(model.list.filter(course => course.id === id), () => '重置了，回到没记录。'),
     'term-reset': ({ id }) => wipe(model.terms.find(item => item.key === id)?.courses || [], count => `${termName(id, model.entry)}的 ${count} 门都回到没记录。`),
     'reset-all': () => { if (!ui.sure) { ui.sure = true; render(); return; } ui.sure = false; wipe(model.list, count => `${count} 门都回到没记录。`); },

@@ -1,7 +1,8 @@
 // Serialise reads and writes per signed-in session. Re-read local state at dispatch and after a merge.
 // clean(): nothing here differs from the cloud copy last seen, so a silent push would only bump the revision.
+// paths: which record this channel carries (the workspace by default; academic-sync.js brings its own).
 // held(): the user still has to say which copy to keep; nothing is sent until then.
-export function createWorkspaceSync({ session, payload, request, merge, saved, failed, clean = () => false, held = () => false, settled = () => {}, timers = globalThis }) {
+export function createWorkspaceSync({ session, payload, request, merge, saved, failed, clean = () => false, held = () => false, settled = () => {}, timers = globalThis, paths = { read: '/api/v3/workspace', write: '/api/v3/workspace/sync' } }) {
   let tail = Promise.resolve();
   let timer;
   let generation = 0;
@@ -34,11 +35,11 @@ export function createWorkspaceSync({ session, payload, request, merge, saved, f
         const body = { ...payload(), merge_strategy: 'strict' };
         let result;
         try {
-          result = await request('/api/v3/workspace/sync', body, base, 20000);
+          result = await request(paths.write, body, base, 20000);
         } catch (error) {
           if (!current()) return;
           if (error.status !== 409 || attempt) return failed(error, silent);
-          const remote = error.serverWorkspace || await request('/api/v3/workspace', undefined, base, 15000).catch(() => null);
+          const remote = error.serverWorkspace || await request(paths.read, undefined, base, 15000).catch(() => null);
           if (!current()) return;
           if (!remote || !Number.isInteger(remote.revision) || remote.revision < payload().base_revision) {
             return failed(error, silent);
@@ -61,7 +62,7 @@ export function createWorkspaceSync({ session, payload, request, merge, saved, f
     const current = guard();
     async function look() {
       if (!current() || held()) return;
-      const remote = await request('/api/v3/workspace', undefined, base, 15000).catch(() => null);
+      const remote = await request(paths.read, undefined, base, 15000).catch(() => null);
       if (!current() || held() || !remote || !Number.isInteger(remote.revision)) return;
       if (remote.revision > payload().base_revision) merge(remote, true);
       if (!held() && !clean()) schedule();

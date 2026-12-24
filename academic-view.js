@@ -97,9 +97,9 @@ const planGuide = `<div class="ac-guide"><h3>怎么把培养方案放进来</h3>
       <li><p>回到这里选中它，核对一遍，确认导入。</p><button type="button" class="primary-button" data-ac="pick-file">选文件</button></li></ol>
     <p class="ac-muted">没装过学校同步助手，或者不在这台电脑上：可以<button type="button" class="text-button" data-ac="new-plan">自己一组一组填</button>，也可以<button type="button" class="text-button" data-ac="template">下载空白样板</button>填好再选进来。</p></div>`;
 
-export function academicPlanMarkup({ state, plan, conflicts = [], error, owner, guestWaiting, ui, draftHtml, left }) {
+export function academicPlanMarkup({ state, plan, conflicts = [], error, place, signed, guestWaiting, ui, draftHtml, left }) {
   const head = `<section class="ac-panel"><header class="ac-head"><div><h3>方案与修读记录</h3><p class="ac-muted">学校的要求和你的修读情况都在这里改。</p></div></header>
-    <p class="ac-local"><b>只存在这台设备 · 暂不同步</b><span>${esc(owner)}。换账号看到的是各自的一份；不随清单备份和恢复码带走，请单独导出。</span></p>`;
+    <p class="ac-local"><b>${esc(place.title)}</b><span>${esc(place.text)}它不在清单备份和恢复码里，想留底请单独导出。</span></p>`;
   if (error) return `${head}<p class="ac-issue is-error">${esc(error)}</p><div class="ac-bar"><button type="button" data-ac="export-raw">导出原始内容</button><button type="button" class="danger-text" data-ac="delete-all">删除重来</button></div></section>`;
   if (draftHtml) return `${head}</section>${draftHtml}`;
   const form = ui.form;
@@ -114,7 +114,7 @@ export function academicPlanMarkup({ state, plan, conflicts = [], error, owner, 
     <div class="ac-bar">${plan ? '<button type="button" data-ac="pick-file">再选一个文件</button><button type="button" data-ac="new-plan">手动新建方案</button>' : ''}<button type="button" data-ac="toggle-import" aria-expanded="${Boolean(ui.importOpen)}">粘贴内容</button><input type="file" data-ac-file accept=".json,application/json" hidden>${plan || state.attempts.length ? '<button type="button" data-ac="export">导出一份</button>' : ''}${plan ? '<a class="primary-button button-link" href="#/calendar" data-ac-goto="audit">去核算</a>' : ''}</div>
     ${ui.importError ? `<p class="ac-issue is-error" role="alert">${esc(ui.importError)}</p>` : ''}
     ${ui.importOpen ? `<div class="ac-import"><label for="acImportText">把文件里的内容整段粘贴进来</label><textarea id="acImportText" rows="5" data-ac-import spellcheck="false" placeholder='{"schema_version": 1, "plan": …}'>${esc(ui.importText)}</textarea>
-      <p class="ac-muted">认得三种：同步助手取的、司序导出的、照样板填好的。只在这台设备上读，不上传。成绩单 PDF 和截图目前读不了。</p>
+      <p class="ac-muted">认得三种：同步助手取的、司序导出的、照样板填好的。文件本身不上传，只取方案和修读记录。成绩单 PDF 和截图目前读不了。</p>
       <div class="ac-bar"><button type="button" class="primary-button" data-ac="preview-text">预览</button>${plan ? '<button type="button" class="text-button" data-ac="template">下载空白样板</button>' : ''}</div></div>` : ''}
   </section>
   ${conflicts.length ? conflictMarkup(plan, conflicts) : ''}
@@ -129,7 +129,7 @@ export function academicPlanMarkup({ state, plan, conflicts = [], error, owner, 
     ${form?.type === 'attempt' && !form.id ? attemptForm(plan, null) : '<button type="button" class="ac-add" data-ac="add-attempt">＋ 加一条修读记录</button>'}</section>
   ${state.substitutions.length ? `<section class="ac-panel"><header class="ac-head"><div><h3>替代声明 <small>${state.substitutions.length} 条</small></h3><p class="ac-muted">只是声明，不代表学校已经同意。认定之前，相关课程组会标成待核。</p></div></header>
     <ul class="ac-rows">${state.substitutions.map(item => `<li><span class="ac-row-main"><b>${esc(courseName(item.from_course_id))} 替代 ${esc(courseName(item.to_course_id))}</b><small>${esc(item.from_course_id)} → ${esc(item.to_course_id)}</small></span><span class="ac-tag is-pending">${SUBSTITUTION_LABEL[item.status]}</span><span class="ac-ops"><button type="button" class="text-button is-danger" data-ac="delete-substitution" data-id="${esc(item.id)}" aria-label="删除替代声明">删除</button></span></li>`).join('')}</ul></section>` : ''}
-  ${state.plans.length || state.attempts.length ? '<div class="ac-bar is-end"><button type="button" class="danger-text" data-ac="delete-all">删除这台设备上的全部学业数据</button></div>' : ''}`;
+  ${state.plans.length || state.attempts.length ? '<div class="ac-bar is-end"><button type="button" class="danger-text" data-ac="delete-all">' + (signed ? '删除账号里的全部培养方案与修读记录' : '删除这台设备上的全部学业数据') + '</button></div>' : ''}`;
 }
 
 /** 后端的原因里用编号指代课程与记录，换成人认得的课名与学期。 */

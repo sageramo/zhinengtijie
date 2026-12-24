@@ -141,6 +141,7 @@ function canon(value, skip = STAMPS) {
   return `{${Object.keys(value).filter(key => !skip.has(key) && !isEmpty(value[key])).sort().map(key => `${JSON.stringify(key)}:${canon(value[key])}`).join(',')}}`;
 }
 const same = (a, b) => canon(a) === canon(b);
+export { same as sameValue, mergeValue }; // 培养方案那条通道（academic-sync.js）用同一套对照
 const PARTS = ['snapshot', 'xieyi', 'focus', 'calibration', 'memory'];
 const partCanon = part => (isRecord(part) ? canon(part, new Set([...STAMPS, ...OWN])) : canon(part));
 /** 两份工作区的内容是否一样。空的一节（云端没存过）写作 {} 或 null 都算一样。 */
@@ -152,7 +153,7 @@ export const sameWorkspace = (a, b) => PARTS.every(part => {
 const keyOf = list => (list.every(item => isRecord(item) && typeof item.id === 'string') ? 'id'
   : list.every(item => isRecord(item) && typeof item.field === 'string') ? 'field' : null);
 // 这些字段成对才有意义：两边各改了其中一个时整对照本机，免得拼出结束早于开始。
-const PAIRS = [['start_at', 'end_at'], ['start', 'end'], ['from', 'until'], ['weekdays', 'week_interval'], ['estimate_minutes', 'min_block_minutes', 'splittable'], ['status', 'linkId']];
+const PAIRS = [['start_at', 'end_at'], ['start', 'end'], ['from', 'until'], ['weekdays', 'week_interval'], ['estimate_minutes', 'min_block_minutes', 'splittable'], ['status', 'linkId'], ['kind', 'min_courses', 'min_credits']];
 
 function mergeValue(base, local, server) {
   if (same(local, server)) return local;

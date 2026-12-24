@@ -3,7 +3,7 @@
  * 写日程只走 deps.tasks（既有任务入口）；这里没有第二条云端写入通道。
  */
 import { applyDraft, checkDraft, compareTerms, groupConflicts, exportAcademic, academicTemplate, parseAcademicText, planKey, summaryText } from './academic-import.js';
-import { GUEST_SCOPE, academicScope, activePicks, activePlan, activeResult, assignGroup, createAcademicStore, isEmptyAcademic, markCourse, pickGroup, removeAttempt, removeCourse, removeGroup, removePlan, removeSubstitution, saveAttempt, saveCourse, saveGroup, savePlan } from './academic-store.js';
+import { GUEST_SCOPE, academicScope, activePicks, activePlan, activeResult, assignGroup, createAcademicStore, emptyAcademic, isEmptyAcademic, markCourse, pickGroup, removeAttempt, removeCourse, removeGroup, removePlan, removeSubstitution, saveAttempt, saveCourse, saveGroup, savePlan } from './academic-store.js';
 import { blockedBy, buildRequest, courseStates, createAcademicProgress, fingerprint, leftOut } from './academic-progress.js';
 import { readTerm, settlePlan, termNow } from './plan-core.js';
 import { academicBoardMarkup, academicPlanMarkup, draftMarkup, PLAN_COMMAND } from './academic-view.js';
@@ -39,10 +39,10 @@ function keepFocus(paint) {
   [...doc.querySelectorAll('[data-ac]')].find(el => el.dataset.ac === ac && (el.dataset.id || '') === id && (el.dataset.group || '') === group)?.focus({ preventScroll: true });
 }
 
-export function createAcademicPanel({ storage, session, base, request, ensureHealth, tell, confirm, login, go, render: paint, download, tasks, slots, imported = () => {}, now = () => Date.now() }) {
+export function createAcademicPanel({ storage, session, base, request, ensureHealth, tell, confirm, login, go, render: paint, download, tasks, slots, imported = () => {}, saved = () => {}, cloudLine = () => '', refetch = () => {}, now = () => Date.now() }) {
   const render = () => keepFocus(paint);
   const scope = () => academicScope(session());
-  const store = createAcademicStore({ storage, scope });
+  const store = createAcademicStore({ storage, scope, saved });
   const freshUi = () => ({ form: null, importOpen: false, importText: '', importError: '', draft: null, openGroup: '', view: 'group', todo: null, payloadOpen: false, trace: '' });
   let ui = freshUi();
   let owner = scope();
@@ -89,6 +89,8 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
     ui = freshUi();
     error = '';
   }
+  /** 撤销只退回这几门：点过之后，别的设备刚并进来的记录不能跟着没了。 */
+  const putBack = (before, ids) => { const gone = new Set(ids); return held => ({ ...held, attempts: [...held.attempts.filter(item => !gone.has(item.course_id)), ...before.filter(item => gone.has(item.course_id))] }); };
   function change(edit, message) {
     try { store.update(edit); } catch (failure) { tell(failure.message, 'error'); return false; }
     ui.form = null;
@@ -226,13 +228,17 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
     'preview-todo': ({ key }) => { const days = remainingWeek(now()); ui.todo = { key, day: (days[1] || days[0]).value, slot: 'bu' }; },
   };
   function removeAll() {
-    if (!confirm('删除这台设备上、当前账号名下的全部培养方案与修读记录？删除后找不回来，需要的话请先导出。已加入日程的待办不受影响。')) return;
+    const signed = scope() !== GUEST_SCOPE; const broken = Boolean(load().error);
+    if (!confirm(broken && signed ? '删掉这台设备上读不出来的这一份？账号里要是还有，会重新取回来。'
+      : `删除${signed ? '账号里' : '这台设备上'}的全部培养方案与修读记录？${signed ? '登录同一个账号的别的设备上也会跟着没有。' : ''}删除后找不回来，需要的话请先导出。已加入日程的待办不受影响。`)) return;
     progress.cancel();
-    store.remove();
+    // 登录时留下一份空的：同步那边才知道是用户删的，不是浏览器弄丢的。
+    if (broken || !signed) store.remove(); else { try { store.update(emptyAcademic); } catch (failure) { tell(failure.message, 'error'); return; } }
     ui = freshUi();
     error = '';
-    tell('学业数据已从这台设备删除。');
+    tell(broken && signed ? '已删掉，正在看账号里还有没有。' : '培养方案与修读记录已删除。');
     render();
+    if (broken && signed) refetch();
   }
   const commands = {
     'switch-plan': ({ id }) => { progress.cancel(); ui.openGroup = ''; ui.todo = null; change(state => ({ ...state, active: id })); },
@@ -243,7 +249,7 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
     'delete-attempt': ({ id }) => { if (confirm('删除这条修读记录？')) change(state => removeAttempt(state, id), '修读记录已删除。'); },
     'delete-substitution': ({ id }) => { if (confirm('删除这条替代声明？删除后，相关课程组会按没有替代来核算。')) change(state => removeSubstitution(state, id), '替代声明已删除。'); },
     'delete-all': removeAll,
-    'adopt-guest': () => { if (!confirm('把未登录时整理的学业内容搬到当前账号名下？搬走后，未登录状态下就看不到了。')) return; try { store.adoptGuest(); tell('已搬到当前账号。仍只存在这台设备上。'); } catch (failure) { tell(failure.message, 'error'); } render(); },
+    'adopt-guest': () => { if (!confirm('把未登录时整理的学业内容搬到当前账号名下？搬走后，未登录状态下就看不到了。')) return; try { store.adoptGuest(); tell('已搬到当前账号，登录同一个账号的设备都能看到。'); } catch (failure) { tell(failure.message, 'error'); } render(); },
     export: () => download(`司序学业-${beijing(now()).slice(0, 10)}.json`, exportAcademic(load().state, now())),
     'export-raw': () => download('司序学业-原始内容.txt', load().raw || ''),
     template: () => download('司序学业-空白样板.json', academicTemplate()),
@@ -269,6 +275,8 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
   return {
     sync,
     trace,
+    /** 正填着表单、正核对导入：别处的改动先存下，等填完再重画。 */
+    busy: () => Boolean(ui.form || ui.draft || (ui.importOpen && ui.importText)),
     stopped: () => progress.cancel(),
     onClick(event) {
       const go1 = event.target.closest('[data-ac-goto]');
@@ -290,11 +298,11 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
       const data = Object.fromEntries(new (form.ownerDocument.defaultView?.FormData || FormData)(form));
       const type = form.dataset.acForm;
       if (type === 'todo') confirmTodo(data.day, data.slot);
-      if (type === 'plan') change(state => savePlan(state, { ...data, isNew: form.dataset.new === 'true' }), '方案已保存在本机。');
+      if (type === 'plan') change(state => savePlan(state, { ...data, isNew: form.dataset.new === 'true' }), '方案已保存。');
       if (type === 'group') change(state => saveGroup(state, { ...data, id: form.dataset.id }), '课程组已保存。');
       if (type === 'course') change(state => saveCourse(state, form.dataset.group, { ...data, oldId: form.dataset.id }), '课程已保存。');
       if (type === 'assign') { if (!data.group_id) tell('请先选一个课程组，或选取消指定。', 'warning'); else change(state => assignGroup(state, form.dataset.kind, form.dataset.id, data.group_id === 'none' ? '' : data.group_id.slice(3)), '归组已定下，可以重新核算。'); }
-      if (type === 'attempt') change(state => saveAttempt(state, { ...data, id: form.dataset.id, title: form.dataset.title }), '修读记录已保存在本机。');
+      if (type === 'attempt') change(state => saveAttempt(state, { ...data, id: form.dataset.id, title: form.dataset.title }), '修读记录已保存。');
     },
     onInput(event) {
       const { target } = event;
@@ -322,7 +330,7 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
       const signed = scope() !== GUEST_SCOPE;
       const guest = signed && isEmptyAcademic(state) && !broken ? store.read(GUEST_SCOPE) : null;
       return academicPlanMarkup({ state, plan, conflicts: plan ? groupConflicts(plan, state.attempts, state.substitutions) : [], error: broken, ui, left: plan ? leftOut(plan, state.attempts, state.substitutions) : { missing: state.attempts.filter(item => !item.course_id), outside: [] },
-        owner: signed ? `当前归在账号 ${session().user?.display_name || session().user?.email || ''} 名下` : '当前未登录，归在这台设备的未登录空间',
+        place: signed ? { title: '跟着账号走', text: `${cloudLine()}登录 ${session().user?.display_name || session().user?.email || '同一个账号'} 的设备看到的是同一份。` } : { title: '只存在这台设备', text: '登录以后可以搬到账号名下，换一台设备也看得到。' }, signed,
         guestWaiting: Boolean(guest && !guest.error && !isEmptyAcademic(guest.state)),
         draftHtml: ui.draft ? draftHtml() : '' });
     },
@@ -347,13 +355,13 @@ export function createAcademicPanel({ storage, session, base, request, ensureHea
       const { state, plan } = current(); const today = termNow(now()); const before = state.attempts;
       const termOf = id => { const at = plan?.courses.find(course => course.id === id)?.term || ''; if (!readTerm(at)) return at || today; return status === 'in_progress' || compareTerms(at, today) > 0 ? today : at; };
       const done = change(held => ids.reduce((next, id) => markCourse(next, id, status, termOf(id)), held));
-      return done ? () => change(held => ({ ...held, attempts: before }), '已撤销。') : null;
+      return done ? () => change(putBack(before, ids), '已撤销。') : null;
     },
     /** 这几门的修读记录全清掉，回到没记录；返回撤销用的函数。 */
     reset(ids) {
       sync();
       const before = current().state.attempts; const gone = new Set(ids);
-      return change(held => ({ ...held, attempts: held.attempts.filter(item => !gone.has(item.course_id)) })) ? () => change(held => ({ ...held, attempts: before }), '已撤销。') : null;
+      return change(held => ({ ...held, attempts: held.attempts.filter(item => !gone.has(item.course_id)) })) ? () => change(putBack(before, ids), '已撤销。') : null;
     },
     pick(groupId) { sync(); return change(state => pickGroup(state, groupId)); },
     /** 培养方案页与知己用：选定后的方案、修读记录，和还算数的那次核算结论。 */

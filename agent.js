@@ -10,6 +10,7 @@ import { createLifePanel } from './life-panel.js';
 import { createInkPanel } from './ink-panel.js';
 import { entryText } from './life-parse.js';
 import { academicScope } from './academic-store.js';
+import { createAcademicSync } from './academic-sync.js';
 import { createNotebookPanel } from './notebook-panel.js';
 import { extractNotice } from './notice-extraction.js';
 import { createCalendarRefresh } from './calendar-refresh.js';
@@ -618,7 +619,7 @@ function storeCloudBase() {
   } catch { /* 存不下：留着旧的那份，照样配得上 */ }
 }
 function changeSession(next) {
-  workspaceSync.reset();
+  workspaceSync.reset(); academicSync.reset();
   authSession = next;
   writeAuth(storage, next);
   cloudBase = readCloudBase(); // 同一个账号重新登录，接着用上次的基线
@@ -659,8 +660,15 @@ function downloadText(name, text, type = 'application/json') {
   window.setTimeout(() => window.URL.revokeObjectURL(url), 0);
 }
 const taskWhen = task => { const [, m, d] = personalDay(task).split('-').map(Number); return m ? `${m}月${d}日 ${SLOT_NAMES[xieyiState.slots?.[task.id]] || ''}`.trim() : '日程'; };
+/** 培养方案与修读记录跟账号走：自己一条通道、自己的版本号，见 academic-sync.js。 */
+const academicSync = createAcademicSync({
+  storage, request, tell, timers: window,
+  session: () => authSession, base: () => apiBase,
+  changed: () => { if (!academicPanel.busy()) renderAcademic(); },
+});
 const academicPanel = createAcademicPanel({
   storage, request, ensureHealth, tell,
+  saved: () => academicSync.schedule(), cloudLine: () => academicSync.line(), refetch: () => { void academicSync.pull(); },
   session: () => authSession, base: () => apiBase,
   confirm: message => window.confirm(message),
   login() { showEnter(); },
@@ -695,7 +703,7 @@ const academicPanel = createAcademicPanel({
 });
 /** 培养方案单独一页（plan-page.js）。课表里眼下正在上的课，用来认出哪些在修。 */
 const planPage = createPlanPage({
-  root: () => $('planView'), panel: academicPanel, tell, paint,
+  root: () => $('planView'), panel: academicPanel, tell, paint, doubts: () => academicSync.doubts(), settled: () => academicSync.settled(),
   classes: () => { const today = localDate(Date.now()); return snapshot.routines.filter(routine => routine.from <= today && (!routine.until || routine.until >= today)).map(routine => routine.title); },
 });
 /** 只在学业数据、账号或服务变了时重画方案那一页：别的刷新不会打断正在填的表单。没翻到那一页就先不画。 */
@@ -4098,7 +4106,7 @@ $('apiForm').addEventListener('submit', async event => {
   const ticket = ++connectionSequence;
   try {
     const nextBase = normalizeApiBase($('apiBase').value.trim());
-    if (nextBase !== apiBase) { workspaceSync.reset(); discardCalendar(); }
+    if (nextBase !== apiBase) { workspaceSync.reset(); academicSync.reset(); discardCalendar(); }
     apiBase = nextBase;
     cloudBase = readCloudBase(); siceState.serverRevision = cloudBase?.revision ?? 0; cloudChoice = null; showCloudChoice(); // 换了服务，基线各归各的
     serviceClient.resetHealth();
@@ -4818,6 +4826,7 @@ function pullCloud() {
   if (wait > 0 || typing()) { pullTimer = window.setTimeout(pullCloud, Math.max(wait, 2000)); return; }
   lastPull = Date.now();
   void workspaceSync.pull();
+  void academicSync.pull();
   void pullInbox();
 }
 /** 在别处点过「知道了」的、刚到的，也跟上；页面开着时过了点的提醒，顺手撤掉。 */
@@ -4840,6 +4849,7 @@ document.addEventListener('visibilitychange', pullCloud);
 
 async function refreshCloudAgentState() {
   if (!authSession?.token) return;
+  void academicSync.pull();
   const current = workspaceSync.guard();
   const [profRes, inboxRes, subRes, wsRes, govRes] = await Promise.allSettled([
     request('/api/v3/agent/profile', undefined, apiBase, 15000),
@@ -4923,7 +4933,7 @@ function scanLocalDeadlinesToInbox() {
 
 async function onAccountClick(event) {
   if (event.target.closest('[data-sice-sync="now"]')) {
-    await syncWorkspaceToCloud({ silent: false });
+    await Promise.all([syncWorkspaceToCloud({ silent: false }), academicSync.pull()]);
     return;
   }
   if (event.target.closest('[data-sice-pw-toggle]')) {
